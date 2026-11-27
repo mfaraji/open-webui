@@ -441,11 +441,11 @@
 							: 'w-full'}"
 					>
 						<div
-							class="rounded-3xl {($settings?.chatBubble ?? true)
-								? `max-w-[90%] px-4 py-1.5  bg-gray-50 dark:bg-gray-850 ${
+							class="min-w-0 [overflow-wrap:anywhere] {($settings?.chatBubble ?? true)
+								? `max-w-[95%] sm:max-w-[90%] rounded-2xl bg-[var(--ashpazi-selected)] px-4 py-2 text-[var(--ashpazi-text)] ${
 										message.files ? (isOwn ? 'rounded-se-lg' : 'rounded-ss-lg') : ''
 									}`
-								: ' w-full'}"
+								: 'w-full border-s-2 border-[var(--ashpazi-primary)] ps-3'}"
 						>
 							{#if message.content}
 								{#if $settings?.renderMarkdownInUserMessages ?? true}
@@ -493,7 +493,7 @@
 
 			{#if edit !== true && !(message?.meta?.internal === true && message?.meta?.type === 'subagent') && !(message?.meta?.internal === true && message?.meta?.type === 'timer')}
 				<div
-					class="flex items-center {($settings?.chatBubble ?? true)
+					class="flex flex-wrap items-center {($settings?.chatBubble ?? true)
 						? isOwn
 							? 'justify-end'
 							: 'justify-start'

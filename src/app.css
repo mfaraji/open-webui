@@ -246,6 +246,12 @@ kbd,
 	line-height: calc(20px * var(--app-text-scale, 1));
 }
 
+@media (pointer: coarse) {
+	#sidebar-chat-item {
+		min-height: max(44px, calc(32px * var(--app-text-scale, 1)));
+	}
+}
+
 #sidebar-chat-item input {
 	/* editing state input height is kept in sync */
 	min-height: calc(20px * var(--app-text-scale, 1));

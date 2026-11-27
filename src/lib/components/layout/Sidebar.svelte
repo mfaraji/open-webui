@@ -1340,7 +1340,7 @@
 			aria-label={$i18n.t('Chat history')}
 			aria-hidden={!$showSidebar}
 			inert={!$showSidebar}
-			class="h-screen max-h-[100dvh] min-h-screen select-none {$mobile
+			class="h-dvh select-none {$mobile
 				? visible
 					? 'bg-gray-50 dark:bg-gray-950 z-50'
 					: 'bg-transparent z-0 pointer-events-none'
@@ -1352,7 +1352,7 @@
 			data-state={$showSidebar}
 		>
 			<div
-				class=" my-auto flex flex-col justify-between h-screen max-h-[100dvh] w-[var(--sidebar-width)] overflow-x-hidden scrollbar-hidden z-50 border-e border-gray-50 dark:border-gray-850/30"
+				class=" my-auto flex flex-col justify-between h-full w-[var(--sidebar-width)] overflow-x-hidden scrollbar-hidden z-50 border-e border-gray-50 dark:border-gray-850/30"
 			>
 				<div
 					class="sidebar {$mobile
@@ -1435,6 +1435,52 @@
 					{/key}
 				{/if}
 
+				<div class="grid shrink-0 gap-2 border-b border-[var(--ashpazi-border)] px-2 py-3" style:display={inboxOpened ? 'none' : undefined}>
+					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
+						<a
+							id="sidebar-new-chat-button"
+							class="group grow flex items-center gap-2 rounded-xl px-3 py-2 min-h-10 pointer-coarse:min-h-11 font-medium bg-[var(--ashpazi-primary)] text-[var(--ashpazi-on-primary)] hover:bg-[var(--ashpazi-primary-hover)] shadow-sm transition focus-ring"
+							href="/"
+							draggable="false"
+							on:click={newChatHandler}
+							aria-label={$i18n.t('New Chat')}
+						>
+							<div class="self-center flex size-4 shrink-0 items-center justify-center">
+								<EditPencilIcon className=" size-4" strokeWidth="1.75" />
+							</div>
+
+							<div class="flex flex-1 self-center translate-y-[0.5px]">
+								<div class=" self-center text-sm leading-5">{$i18n.t('New Chat')}</div>
+							</div>
+
+							<HotkeyHint name="newChat" className=" hover-reveal !text-[var(--ashpazi-on-primary)] " />
+						</a>
+					</div>
+
+					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
+						<button
+							id="sidebar-search-button"
+							class="group grow flex items-center gap-2 rounded-xl border border-[var(--ashpazi-border)] bg-[var(--ashpazi-surface)] px-3 py-2 pointer-coarse:min-h-11 hover:bg-gray-100 dark:hover:bg-gray-900 transition focus-ring"
+							on:click={() => {
+								showSearch.set(true);
+							}}
+							draggable="false"
+							aria-label={$i18n.t('Search chats')}
+						>
+							<div class="self-center flex size-4 shrink-0 items-center justify-center">
+								<SearchIcon strokeWidth="1.5" className="size-4" />
+							</div>
+
+							<div class="flex flex-1 self-center translate-y-[0.5px]">
+								<div class=" self-center text-[0.8125rem] leading-5">
+									{$i18n.t('Search chats')}
+								</div>
+							</div>
+							<HotkeyHint name="search" className=" hover-reveal " />
+						</button>
+					</div>
+				</div>
+
 				<div
 					class="relative flex flex-col flex-1 overflow-y-auto scrollbar-hidden space-y-1.5 {$mobile
 						? 'pt-1.5'
@@ -1448,51 +1494,6 @@
 						}
 					}}
 				>
-					<div class="pb-1">
-						<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
-							<a
-								id="sidebar-new-chat-button"
-								class="group grow flex items-center gap-2 rounded-xl px-3 py-2 min-h-10 pointer-coarse:min-h-11 font-medium bg-[var(--ashpazi-primary)] text-[var(--ashpazi-on-primary)] hover:bg-[var(--ashpazi-primary-hover)] shadow-sm transition focus-ring"
-								href="/"
-								draggable="false"
-								on:click={newChatHandler}
-								aria-label={$i18n.t('New Chat')}
-							>
-								<div class="self-center flex size-4 shrink-0 items-center justify-center">
-									<EditPencilIcon className=" size-4" strokeWidth="1.75" />
-								</div>
-
-								<div class="flex flex-1 self-center translate-y-[0.5px]">
-									<div class=" self-center text-sm leading-5">{$i18n.t('New Chat')}</div>
-								</div>
-
-								<HotkeyHint name="newChat" className=" hover-reveal !text-[var(--ashpazi-on-primary)] " />
-							</a>
-						</div>
-
-						<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
-							<button
-								id="sidebar-search-button"
-								class="group grow flex items-center gap-2 rounded-xl px-3 py-1.5 pointer-coarse:min-h-11 hover:bg-gray-100 dark:hover:bg-gray-900 transition focus-ring"
-								on:click={() => {
-									showSearch.set(true);
-								}}
-								draggable="false"
-								aria-label={$i18n.t('Search chats')}
-							>
-								<div class="self-center flex size-4 shrink-0 items-center justify-center">
-									<SearchIcon strokeWidth="1.5" className="size-4" />
-								</div>
-
-								<div class="flex flex-1 self-center translate-y-[0.5px]">
-									<div class=" self-center text-[0.8125rem] leading-5">
-										{$i18n.t('Search chats')}
-									</div>
-								</div>
-								<HotkeyHint name="search" className=" hover-reveal " />
-							</button>
-						</div>
-					</div>
 
 					{#if $visiblePinnedModels.length > 0}
 						<SidebarSection
