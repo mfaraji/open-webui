@@ -249,6 +249,15 @@ def _get_content_from_url_sync(request, url: str, config: dict):
     # Validate URL before making any request (blocks private IPs, non-HTTP, filter list)
     validate_url(url)
 
+    # ChatGPT share pages return an empty bot-shell to generic loaders; read the embedded conversation.
+    from open_webui.retrieval.web.chatgpt_share import ChatGPTShareError, is_chatgpt_share_url, load_chatgpt_share
+
+    if is_chatgpt_share_url(url):
+        try:
+            return load_chatgpt_share(url, config['web.loader.ssl_verification'])
+        except ChatGPTShareError as error:
+            raise HTTPException(status_code=400, detail=str(error))
+
     # Send YouTube URLs directly to YoutubeLoader; probing youtu.be can misclassify its 303 as binary.
     if is_youtube_url(url):
         loader = get_loader(request, url, config)

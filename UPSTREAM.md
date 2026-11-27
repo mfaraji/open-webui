@@ -34,12 +34,13 @@ Never rebase published `main`. During a conflict, accept new upstream behavior f
   - Search: `utils/search_text.py` plus `routers/search.py` and `models/chats.py` matching (Persian/Arabic variants, half-spaces); tests in `backend/tests`.
   - HTML preview: `utils/messagePreview.ts`, `Artifacts.svelte`, and the `getContents` branch in `Chat.svelte`.
   - Assistant naming: `utils/modelNames.ts` (Dana/دانا default, picker aliases) used by `ResponseMessage.svelte`, the model picker and a few chat components.
+- ChatGPT share links (`#https://chatgpt.com/share/...` and the fetch-URL tool): `retrieval/web/chatgpt_share.py` plus a hook right after `validate_url()` in `_get_content_from_url_sync` (`retrieval/utils.py`). The generic loader gets an empty bot-shell from chatgpt.com, so this fetches the share page with a browser User-Agent through the SSRF-safe session and decodes the React Router turbo-stream data embedded in it. It depends on ChatGPT's page format (`loaderData[...].serverResponse.data`); drift shows up as "Could not read the conversation from this ChatGPT link". Tests: `backend/tests/test_chatgpt_share.py`.
 - Do not statically alias or change Telegram, scheduling, automation or gateway code for presentation work; none of the above touches them.
 
 When a patch changes upstream behavior, document the new baseline in this file and preserve a focused commit per concern where practical.
 
 ## Required regression checks
 
-Run `npm run check`, `npm run test:frontend`, `npx eslint . --no-fix`, and `npm run build`. Smoke-test Persian and English at mobile and desktop widths in light, dark, and OLED modes: authentication, chat/composer, mixed-language Markdown/code, sidebar, settings, workspace/admin, dialogs/menus, Drive attachment, and PWA installation.
+Run `pytest backend/tests/test_chatgpt_share.py backend/tests/test_search_text.py`, `npm run check`, `npm run test:frontend`, `npx eslint . --no-fix`, and `npm run build`. Smoke-test Persian and English at mobile and desktop widths in light, dark, and OLED modes: authentication, chat/composer, mixed-language Markdown/code, sidebar, settings, workspace/admin, dialogs/menus, Drive attachment, and PWA installation.
 
 After deployment, verify through TLS that `/manifest.json`, `/static/web-app-manifest-512x512.png`, and `/.well-known/assetlinks.json` return the expected Ashpazi assets. Do not statically alias Open WebUI-owned manifest or icon routes from the private deployment directory.
