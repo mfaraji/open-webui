@@ -1,0 +1,24 @@
+{
+ "key": "gpt-6.2-sol__01-weather-text__0",
+ "scenario": "01-weather-text",
+ "model": "gpt-6.2-sol",
+ "project": "desktop",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 5315,
+ "heapMB": 21.32,
+ "domNodes": 1273,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

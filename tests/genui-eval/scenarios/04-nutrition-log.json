@@ -1,0 +1,121 @@
+{
+ "id": "04-nutrition-log",
+ "title": "Nutrition log → calorie and macronutrient summary",
+ "category": "nutrition",
+ "source": "json",
+ "messages": [
+  {
+   "role": "user",
+   "content": "How am I doing on my nutrition today?"
+  }
+ ],
+ "tool": {
+  "name": "get_nutrition_log",
+  "description": "Food log and daily targets for a date (JSON).",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "date"
+   ]
+  },
+  "arguments": {
+   "date": "2026-11-30"
+  },
+  "output": {
+   "date": "2026-11-30",
+   "targets": {
+    "kcal": 2200,
+    "protein_g": 140,
+    "carbs_g": 250,
+    "fat_g": 70
+   },
+   "entries": [
+    {
+     "time": "08:10",
+     "meal": "Breakfast",
+     "item": "Greek yogurt with oats and berries",
+     "kcal": 420,
+     "protein_g": 28,
+     "carbs_g": 55,
+     "fat_g": 9
+    },
+    {
+     "time": "12:45",
+     "meal": "Lunch",
+     "item": "Chicken rice bowl",
+     "kcal": 680,
+     "protein_g": 45,
+     "carbs_g": 78,
+     "fat_g": 18
+    },
+    {
+     "time": "16:00",
+     "meal": "Snack",
+     "item": "Apple and almonds",
+     "kcal": 260,
+     "protein_g": 7,
+     "carbs_g": 28,
+     "fat_g": 15
+    },
+    {
+     "time": "19:30",
+     "meal": "Dinner",
+     "item": "Salmon, potatoes, salad",
+     "kcal": 610,
+     "protein_g": 38,
+     "carbs_g": 45,
+     "fat_g": 28
+    }
+   ],
+   "totals": {
+    "kcal": 1970,
+    "protein_g": 118,
+    "carbs_g": 206,
+    "fat_g": 70
+   },
+   "water_ml": 1800
+  }
+ },
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "progress",
+   "metric",
+   "chart",
+   "gauge"
+  ],
+  "facts": [
+   "1970|1,970",
+   "2200|2,200",
+   "118",
+   "140",
+   "206",
+   "70"
+  ],
+  "derived": [
+   230,
+   22,
+   44,
+   0,
+   89.5,
+   90,
+   84.3,
+   84,
+   82.4,
+   82,
+   100,
+   89.55,
+   84.29,
+   10.5,
+   15.7,
+   17.6,
+   18
+  ],
+  "interactions": {}
+ }
+}

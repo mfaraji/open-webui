@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-carbon__09a-mortgage-calculator__0",
+ "scenario": "09a-mortgage-calculator",
+ "model": "gemini-4-carbon",
+ "project": "mobile",
+ "expectedBlocks": 3,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": true,
+ "renderMs": 569,
+ "pageLoadMs": 25107,
+ "heapMB": 23.27,
+ "domNodes": 2008,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 1,
+  "ok": 1,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

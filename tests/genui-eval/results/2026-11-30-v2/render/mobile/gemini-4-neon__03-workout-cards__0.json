@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__03-workout-cards__0",
+ "scenario": "03-workout-cards",
+ "model": "gemini-4-neon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 671,
+ "pageLoadMs": 5197,
+ "heapMB": 22.65,
+ "domNodes": 1776,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

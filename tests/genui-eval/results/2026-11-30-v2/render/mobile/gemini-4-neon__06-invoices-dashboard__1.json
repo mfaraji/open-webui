@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__06-invoices-dashboard__1",
+ "scenario": "06-invoices-dashboard",
+ "model": "gemini-4-neon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 845,
+ "pageLoadMs": 5285,
+ "heapMB": 22.17,
+ "domNodes": 1685,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 7,
+  "ok": 7,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 3
+ },
+ "errors": []
+}

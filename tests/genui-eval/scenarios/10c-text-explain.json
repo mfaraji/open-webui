@@ -1,0 +1,20 @@
+{
+ "id": "10c-text-explain",
+ "title": "Short explanation stays text",
+ "category": "text",
+ "source": "none",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Why is the sky blue? Keep it short."
+  }
+ ],
+ "expect": {
+  "ui": "forbidden",
+  "facts": [
+   "scatter"
+  ],
+  "derived": [],
+  "interactions": {}
+ }
+}

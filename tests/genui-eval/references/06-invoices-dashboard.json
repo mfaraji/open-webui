@@ -1,0 +1,35 @@
+{
+ "scenario": "06-invoices-dashboard",
+ "model": "gpt-6.2-sol",
+ "run": "2026-11-30-v2",
+ "rep": 0,
+ "content": "Blue Fjord AS and Delta Studio have overdue invoices. Corvid Labs is the next payment due, on December 1. The Acme GmbH draft is excluded from the outstanding balance.\n\n```genui\n{\"v\":1,\"title\":\"Client invoice overview\",\"root\":{\"type\":\"card\",\"title\":\"Client invoices\",\"subtitle\":\"As of November 30, 2026 · 7 invoices across 4 clients · EUR\",\"children\":[{\"type\":\"grid\",\"cols\":{\"base\":2,\"md\":4},\"children\":[{\"type\":\"metric\",\"label\":\"Paid\",\"value\":9900,\"unit\":\"EUR\",\"format\":\"currency\",\"tone\":\"success\",\"caption\":\"2 invoices\"},{\"type\":\"metric\",\"label\":\"Outstanding\",\"value\":8210,\"unit\":\"EUR\",\"format\":\"currency\",\"caption\":\"4 invoices, including overdue\"},{\"type\":\"metric\",\"label\":\"Overdue\",\"value\":3110,\"unit\":\"EUR\",\"format\":\"currency\",\"tone\":\"danger\",\"caption\":\"2 invoices\"},{\"type\":\"metric\",\"label\":\"Draft\",\"value\":2600,\"unit\":\"EUR\",\"format\":\"currency\",\"caption\":\"1 invoice, not sent\"}]},{\"type\":\"table\",\"sortable\":true,\"columns\":[{\"label\":\"Invoice\"},{\"label\":\"Client\"},{\"label\":\"Amount (EUR)\",\"align\":\"end\",\"format\":\"number\"},{\"label\":\"Due date\"},{\"label\":\"Status\"}],\"rows\":[[\"INV-1042\",\"Blue Fjord AS\",2350,\"2026-10-31\",\"Overdue\"],[\"INV-1046\",\"Delta Studio\",760,\"2026-11-19\",\"Overdue\"],[\"INV-1044\",\"Corvid Labs\",3900,\"2026-12-01\",\"Sent\"],[\"INV-1045\",\"Blue Fjord AS\",1200,\"2026-12-10\",\"Sent\"],[\"INV-1047\",\"Acme GmbH\",2600,\"2026-12-25\",\"Draft\"],[\"INV-1041\",\"Acme GmbH\",4800,\"2026-10-15\",\"Paid\"],[\"INV-1043\",\"Acme GmbH\",5100,\"2026-11-14\",\"Paid\"]]}]}}\n```",
+ "output": [
+  {
+   "type": "function_call",
+   "call_id": "call_eval",
+   "name": "list_invoices",
+   "arguments": "{}"
+  },
+  {
+   "type": "function_call_output",
+   "call_id": "call_eval",
+   "output": [
+    {
+     "type": "input_text",
+     "text": "{\"currency\": \"EUR\", \"as_of\": \"2026-11-30\", \"invoices\": [{\"number\": \"INV-1041\", \"client\": \"Acme GmbH\", \"issued\": \"2026-09-15\", \"due\": \"2026-10-15\", \"amount\": 4800.0, \"status\": \"paid\", \"paid_on\": \"2026-10-10\"}, {\"number\": \"INV-1042\", \"client\": \"Blue Fjord AS\", \"issued\": \"2026-10-01\", \"due\": \"2026-10-31\", \"amount\": 2350.0, \"status\": \"overdue\"}, {\"number\": \"INV-1043\", \"client\": \"Acme GmbH\", \"issued\": \"2026-10-15\", \"due\": \"2026-11-14\", \"amount\": 5100.0, \"status\": \"paid\", \"paid_on\": \"2026-11-12\"}, {\"number\": \"INV-1044\", \"client\": \"Corvid Labs\", \"issued\": \"2026-11-01\", \"due\": \"2026-12-01\", \"amount\": 3900.0, \"status\": \"sent\"}, {\"number\": \"INV-1045\", \"client\": \"Blue Fjord AS\", \"issued\": \"2026-11-10\", \"due\": \"2026-12-10\", \"amount\": 1200.0, \"status\": \"sent\"}, {\"number\": \"INV-1046\", \"client\": \"Delta Studio\", \"issued\": \"2026-10-20\", \"due\": \"2026-11-19\", \"amount\": 760.0, \"status\": \"overdue\"}, {\"number\": \"INV-1047\", \"client\": \"Acme GmbH\", \"issued\": \"2026-11-25\", \"due\": \"2026-12-25\", \"amount\": 2600.0, \"status\": \"draft\"}]}"
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "Blue Fjord AS and Delta Studio have overdue invoices. Corvid Labs is the next payment due, on December 1. The Acme GmbH draft is excluded from the outstanding balance.\n\n```genui\n{\"v\":1,\"title\":\"Client invoice overview\",\"root\":{\"type\":\"card\",\"title\":\"Client invoices\",\"subtitle\":\"As of November 30, 2026 · 7 invoices across 4 clients · EUR\",\"children\":[{\"type\":\"grid\",\"cols\":{\"base\":2,\"md\":4},\"children\":[{\"type\":\"metric\",\"label\":\"Paid\",\"value\":9900,\"unit\":\"EUR\",\"format\":\"currency\",\"tone\":\"success\",\"caption\":\"2 invoices\"},{\"type\":\"metric\",\"label\":\"Outstanding\",\"value\":8210,\"unit\":\"EUR\",\"format\":\"currency\",\"caption\":\"4 invoices, including overdue\"},{\"type\":\"metric\",\"label\":\"Overdue\",\"value\":3110,\"unit\":\"EUR\",\"format\":\"currency\",\"tone\":\"danger\",\"caption\":\"2 invoices\"},{\"type\":\"metric\",\"label\":\"Draft\",\"value\":2600,\"unit\":\"EUR\",\"format\":\"currency\",\"caption\":\"1 invoice, not sent\"}]},{\"type\":\"table\",\"sortable\":true,\"columns\":[{\"label\":\"Invoice\"},{\"label\":\"Client\"},{\"label\":\"Amount (EUR)\",\"align\":\"end\",\"format\":\"number\"},{\"label\":\"Due date\"},{\"label\":\"Status\"}],\"rows\":[[\"INV-1042\",\"Blue Fjord AS\",2350,\"2026-10-31\",\"Overdue\"],[\"INV-1046\",\"Delta Studio\",760,\"2026-11-19\",\"Overdue\"],[\"INV-1044\",\"Corvid Labs\",3900,\"2026-12-01\",\"Sent\"],[\"INV-1045\",\"Blue Fjord AS\",1200,\"2026-12-10\",\"Sent\"],[\"INV-1047\",\"Acme GmbH\",2600,\"2026-12-25\",\"Draft\"],[\"INV-1041\",\"Acme GmbH\",4800,\"2026-10-15\",\"Paid\"],[\"INV-1043\",\"Acme GmbH\",5100,\"2026-11-14\",\"Paid\"]]}]}}\n```"
+    }
+   ]
+  }
+ ]
+}

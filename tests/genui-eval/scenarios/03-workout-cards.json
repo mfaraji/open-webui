@@ -1,0 +1,54 @@
+{
+ "id": "03-workout-cards",
+ "title": "Workout instructions → exercise cards",
+ "category": "fitness",
+ "source": "text",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Give me today's workout from my plan."
+  }
+ ],
+ "tool": {
+  "name": "get_workout_plan",
+  "description": "The user's workout for a given day (plain text).",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "day": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "day"
+   ]
+  },
+  "arguments": {
+   "day": "today"
+  },
+  "output": "Plan: Strength Base, week 3, day 2 (Lower body). Estimated 50 min.\nWarm-up: 8 min easy bike + leg swings.\n1. Goblet squat — 4 sets x 8 reps, 20 kg, rest 90 s. Cue: chest up, knees track over toes.\n2. Romanian deadlift — 3 x 10, 40 kg, rest 90 s. Cue: hinge at hips, soft knees, bar close to legs.\n3. Walking lunge — 3 x 12 per leg, bodyweight, rest 60 s. Cue: long stride, back knee just above floor.\n4. Glute bridge — 3 x 15, 30 kg, rest 60 s. Cue: squeeze at top for 1 s.\n5. Plank — 3 x 45 s, rest 45 s. Cue: neutral spine.\nCool-down: 5 min stretching (hamstrings, hip flexors).\nNote: last session the RDL felt heavy; keep 40 kg until form is solid."
+ },
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "card",
+   "carousel",
+   "collapsible",
+   "timeline",
+   "table"
+  ],
+  "facts": [
+   "Goblet squat",
+   "Romanian deadlift",
+   "lunge",
+   "Glute bridge",
+   "Plank",
+   "90",
+   "45"
+  ],
+  "derived": [
+   5
+  ],
+  "interactions": {}
+ }
+}

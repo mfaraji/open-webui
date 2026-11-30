@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-carbon__01-weather-text__0",
+ "scenario": "01-weather-text",
+ "model": "gemini-4-carbon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 589,
+ "pageLoadMs": 5110,
+ "heapMB": 23.18,
+ "domNodes": 1402,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 2
+ },
+ "errors": []
+}

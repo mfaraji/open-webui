@@ -1,3 +1,4 @@
+// @ts-nocheck -- runs in the Playwright image (see genui.e2e.ts); its types are not installed in the app.
 import { defineConfig, devices } from '@playwright/test';
 
 // The app under test is a Vite dev server on the host (dev-only /genui-playground route).

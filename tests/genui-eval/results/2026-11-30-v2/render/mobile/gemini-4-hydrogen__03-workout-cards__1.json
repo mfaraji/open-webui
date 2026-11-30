@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-hydrogen__03-workout-cards__1",
+ "scenario": "03-workout-cards",
+ "model": "gemini-4-hydrogen",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 583,
+ "pageLoadMs": 5232,
+ "heapMB": 22.04,
+ "domNodes": 1123,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

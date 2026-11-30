@@ -307,3 +307,57 @@ test.describe('security', () => {
 		expect(await page.evaluate(() => (Object.prototype as any).polluted)).toBeUndefined();
 	});
 });
+
+test.describe('local calculations and tool requests', () => {
+	const metric = (page: Page, id: string) => page.locator(`[data-genui-id="${id}"]`);
+
+	test('calculations follow sliders, segmented controls and number inputs without a model call', async ({ page }) => {
+		await open(page, 'fixture=calculator');
+		await expect(metric(page, 'payment')).toContainText('2,216.58');
+		await expect(metric(page, 'loan')).toContainText('360,000');
+		await expect(page.locator('[data-genui-id="high-rate"]')).toHaveCount(0);
+
+		const rate = page.getByRole('slider', { name: 'Interest rate' });
+		await rate.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(metric(page, 'payment')).toContainText('2,275.44');
+
+		await page.getByRole('radio', { name: '15 years' }).click();
+		await expect(metric(page, 'payment')).not.toContainText('2,275.44');
+
+		await page.getByLabel('Down payment (%)').fill('25');
+		await expect(metric(page, 'loan')).toContainText('337,500');
+
+		for (let i = 0; i < 4; i++) await rate.press('ArrowRight');
+		await expect(page.locator('[data-genui-id="high-rate"]')).toBeVisible();
+		expect(await messages(page)).toEqual([]);
+	});
+
+	test('unit conversion with numeric options', async ({ page }) => {
+		await open(page, 'fixture=calculator');
+		await expect(metric(page, 'temp')).toContainText('21');
+		await page.getByRole('radio', { name: '°F' }).click();
+		await expect(metric(page, 'temp')).toContainText('69.8');
+	});
+
+	test('a tool request only fills the composer with the request and its arguments', async ({ page }) => {
+		await open(page, 'fixture=calculator');
+		await page.getByRole('button', { name: "Check today's rates" }).click();
+		const sent = await messages(page);
+		expect(sent).toHaveLength(1);
+		expect(sent[0].type).toBe('input:prompt');
+		expect(sent[0].text).toContain("Get today's mortgage rates for a 30-year loan");
+		expect(sent[0].text).toContain('[tool: get_rates {"term":30}]');
+	});
+
+	test('tables filter and sort locally', async ({ page }) => {
+		await open(page, 'fixture=calculator');
+		const table = page.locator('[data-genui-id="invoices"]');
+		await expect(table.locator('tbody tr')).toHaveCount(4);
+		await table.getByRole('searchbox', { name: 'Filter rows' }).fill('acme');
+		await expect(table.locator('tbody tr')).toHaveCount(2);
+		await table.getByRole('searchbox').fill('');
+		await table.getByRole('button', { name: 'Amount' }).click();
+		await expect(table.locator('tbody tr').first()).toContainText('INV-2');
+	});
+});

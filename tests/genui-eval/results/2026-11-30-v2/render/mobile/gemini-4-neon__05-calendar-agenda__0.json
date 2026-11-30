@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__05-calendar-agenda__0",
+ "scenario": "05-calendar-agenda",
+ "model": "gemini-4-neon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 595,
+ "pageLoadMs": 4922,
+ "heapMB": 21.49,
+ "domNodes": 893,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-argon__08-architecture-diagram__1",
+ "scenario": "08-architecture-diagram",
+ "model": "gemini-4-argon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 721,
+ "pageLoadMs": 5687,
+ "heapMB": 25.37,
+ "domNodes": 4470,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 1,
+  "ok": 1,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

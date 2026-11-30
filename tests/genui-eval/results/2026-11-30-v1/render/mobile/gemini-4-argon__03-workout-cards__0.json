@@ -1,0 +1,39 @@
+{
+ "key": "gemini-4-argon__03-workout-cards__0",
+ "scenario": "03-workout-cards",
+ "model": "gemini-4-argon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 1444,
+ "pageLoadMs": 6515,
+ "heapMB": 22.14,
+ "domNodes": 1301,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 7,
+  "smallTargetSamples": [
+   "input[16x16] ",
+   "input[16x16] ",
+   "input[16x16] ",
+   "input[16x16] ",
+   "input[16x16] "
+  ],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 4,
+  "ok": 4,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

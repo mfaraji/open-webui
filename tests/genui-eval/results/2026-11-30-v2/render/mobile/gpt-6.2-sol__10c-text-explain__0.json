@@ -1,0 +1,24 @@
+{
+ "key": "gpt-6.2-sol__10c-text-explain__0",
+ "scenario": "10c-text-explain",
+ "model": "gpt-6.2-sol",
+ "project": "mobile",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 3141,
+ "heapMB": 20.02,
+ "domNodes": 346,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

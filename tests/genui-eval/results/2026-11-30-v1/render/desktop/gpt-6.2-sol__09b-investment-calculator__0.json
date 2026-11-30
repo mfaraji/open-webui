@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-sol__09b-investment-calculator__0",
+ "scenario": "09b-investment-calculator",
+ "model": "gpt-6.2-sol",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 366,
+ "pageLoadMs": 4978,
+ "heapMB": 21.94,
+ "domNodes": 944,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 4,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

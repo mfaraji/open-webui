@@ -1,0 +1,35 @@
+{
+ "scenario": "01-weather-text",
+ "model": "gemini-4-hydrogen",
+ "run": "2026-11-30-v2",
+ "rep": 0,
+ "content": "Tabriz is cool and partly cloudy today, with snow expected Monday and Tuesday alongside a road ice warning from Monday evening through Wednesday morning. Skies clear up by Thursday with slightly milder afternoons heading into Friday.\n\n```genui\n{\"v\":1,\"title\":\"Tabriz Weather\",\"actions\":{\"refresh\":{\"type\":\"tool\",\"tool\":\"get_weather\",\"args\":{\"city\":\"Tabriz\",\"days\":5},\"text\":\"Refresh the weather forecast for Tabriz\"}},\"root\":{\"type\":\"card\",\"title\":\"Tabriz, IR\",\"subtitle\":\"Partly cloudy · OpenMeteo, updated 2026-11-30 09:40 local\",\"icon\":\"cloud-sun\",\"children\":[{\"type\":\"stack\",\"gap\":\"md\",\"children\":[{\"type\":\"row\",\"gap\":\"xs\",\"align\":\"center\",\"children\":[{\"type\":\"icon\",\"name\":\"alert\",\"tone\":\"warning\",\"size\":\"sm\",\"label\":\"Weather alert\"},{\"type\":\"text\",\"value\":\"Road ice warning: Mon 18:00 to Wed 10:00\",\"tone\":\"warning\",\"size\":\"sm\",\"weight\":\"medium\"}]},{\"type\":\"grid\",\"cols\":{\"base\":2,\"md\":4},\"gap\":\"sm\",\"children\":[{\"type\":\"metric\",\"label\":\"Now\",\"value\":4,\"unit\":\"°C\",\"caption\":\"Feels like 1°C\",\"icon\":\"thermometer\"},{\"type\":\"metric\",\"label\":\"Today\",\"value\":\"9° / -2°C\",\"caption\":\"10% precipitation\"},{\"type\":\"metric\",\"label\":\"Wind\",\"value\":\"NE 14 km/h\",\"caption\":\"Humidity 71% · UV 1\",\"icon\":\"wind\"},{\"type\":\"metric\",\"label\":\"Daylight\",\"value\":\"07:02 – 16:51\",\"caption\":\"Sunrise – Sunset\",\"icon\":\"sun\"}]},{\"type\":\"chart\",\"kind\":\"line\",\"title\":\"Temperature forecast (°C)\",\"labels\":[\"Today\",\"Mon Dec 1\",\"Tue Dec 2\",\"Wed Dec 3\",\"Thu Dec 4\",\"Fri Dec 5\"],\"unit\":\"°C\",\"height\":\"sm\",\"legend\":true,\"series\":[{\"name\":\"High\",\"data\":[9,7,5,6,8,10],\"tone\":\"warning\"},{\"name\":\"Low\",\"data\":[-2,-3,-4,-5,-3,-1],\"tone\":\"info\"}]},{\"type\":\"table\",\"caption\":\"Daily forecast\",\"columns\":[{\"label\":\"Day\"},{\"label\":\"Conditions\"},{\"label\":\"High (°C)\",\"align\":\"end\",\"format\":\"integer\"},{\"label\":\"Low (°C)\",\"align\":\"end\",\"format\":\"integer\"},{\"label\":\"Precip.\",\"align\":\"end\"}],\"rows\":[[\"Today\",\"Partly cloudy\",9,-2,\"10%\"],[\"Mon Dec 1\",\"Light snow showers\",7,-3,\"60%\"],[\"Tue Dec 2\",\"Snow\",5,-4,\"80%\"],[\"Wed Dec 3\",\"Cloudy\",6,-5,\"20%\"],[\"Thu Dec 4\",\"Sunny\",8,-3,\"0%\"],[\"Fri Dec 5\",\"Sunny\",10,-1,\"0%\"]]},{\"type\":\"row\",\"justify\":\"end\",\"children\":[{\"type\":\"button\",\"label\":\"Refresh forecast\",\"icon\":\"refresh\",\"variant\":\"secondary\",\"on\":{\"click\":\"refresh\"}}]}]}]}}\n```",
+ "output": [
+  {
+   "type": "function_call",
+   "call_id": "call_eval",
+   "name": "get_weather",
+   "arguments": "{\"city\": \"Tabriz\", \"days\": 5}"
+  },
+  {
+   "type": "function_call_output",
+   "call_id": "call_eval",
+   "output": [
+    {
+     "type": "input_text",
+     "text": "Weather for Tabriz, IR (source: OpenMeteo, updated 2026-11-30 09:40 local)\nNow: 4°C, feels like 1°C, partly cloudy. Humidity 71%. Wind NE 14 km/h. UV index 1.\nToday: high 9°C / low -2°C, 10% chance of precipitation. Sunrise 07:02, sunset 16:51.\nForecast:\n- Mon Dec 1: high 7°C, low -3°C, light snow showers, precipitation 60%\n- Tue Dec 2: high 5°C, low -4°C, snow, precipitation 80%\n- Wed Dec 3: high 6°C, low -5°C, cloudy, precipitation 20%\n- Thu Dec 4: high 8°C, low -3°C, sunny, precipitation 0%\n- Fri Dec 5: high 10°C, low -1°C, sunny, precipitation 0%\nAlert: Road ice warning from Mon 18:00 to Wed 10:00."
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "Tabriz is cool and partly cloudy today, with snow expected Monday and Tuesday alongside a road ice warning from Monday evening through Wednesday morning. Skies clear up by Thursday with slightly milder afternoons heading into Friday.\n\n```genui\n{\"v\":1,\"title\":\"Tabriz Weather\",\"actions\":{\"refresh\":{\"type\":\"tool\",\"tool\":\"get_weather\",\"args\":{\"city\":\"Tabriz\",\"days\":5},\"text\":\"Refresh the weather forecast for Tabriz\"}},\"root\":{\"type\":\"card\",\"title\":\"Tabriz, IR\",\"subtitle\":\"Partly cloudy · OpenMeteo, updated 2026-11-30 09:40 local\",\"icon\":\"cloud-sun\",\"children\":[{\"type\":\"stack\",\"gap\":\"md\",\"children\":[{\"type\":\"row\",\"gap\":\"xs\",\"align\":\"center\",\"children\":[{\"type\":\"icon\",\"name\":\"alert\",\"tone\":\"warning\",\"size\":\"sm\",\"label\":\"Weather alert\"},{\"type\":\"text\",\"value\":\"Road ice warning: Mon 18:00 to Wed 10:00\",\"tone\":\"warning\",\"size\":\"sm\",\"weight\":\"medium\"}]},{\"type\":\"grid\",\"cols\":{\"base\":2,\"md\":4},\"gap\":\"sm\",\"children\":[{\"type\":\"metric\",\"label\":\"Now\",\"value\":4,\"unit\":\"°C\",\"caption\":\"Feels like 1°C\",\"icon\":\"thermometer\"},{\"type\":\"metric\",\"label\":\"Today\",\"value\":\"9° / -2°C\",\"caption\":\"10% precipitation\"},{\"type\":\"metric\",\"label\":\"Wind\",\"value\":\"NE 14 km/h\",\"caption\":\"Humidity 71% · UV 1\",\"icon\":\"wind\"},{\"type\":\"metric\",\"label\":\"Daylight\",\"value\":\"07:02 – 16:51\",\"caption\":\"Sunrise – Sunset\",\"icon\":\"sun\"}]},{\"type\":\"chart\",\"kind\":\"line\",\"title\":\"Temperature forecast (°C)\",\"labels\":[\"Today\",\"Mon Dec 1\",\"Tue Dec 2\",\"Wed Dec 3\",\"Thu Dec 4\",\"Fri Dec 5\"],\"unit\":\"°C\",\"height\":\"sm\",\"legend\":true,\"series\":[{\"name\":\"High\",\"data\":[9,7,5,6,8,10],\"tone\":\"warning\"},{\"name\":\"Low\",\"data\":[-2,-3,-4,-5,-3,-1],\"tone\":\"info\"}]},{\"type\":\"table\",\"caption\":\"Daily forecast\",\"columns\":[{\"label\":\"Day\"},{\"label\":\"Conditions\"},{\"label\":\"High (°C)\",\"align\":\"end\",\"format\":\"integer\"},{\"label\":\"Low (°C)\",\"align\":\"end\",\"format\":\"integer\"},{\"label\":\"Precip.\",\"align\":\"end\"}],\"rows\":[[\"Today\",\"Partly cloudy\",9,-2,\"10%\"],[\"Mon Dec 1\",\"Light snow showers\",7,-3,\"60%\"],[\"Tue Dec 2\",\"Snow\",5,-4,\"80%\"],[\"Wed Dec 3\",\"Cloudy\",6,-5,\"20%\"],[\"Thu Dec 4\",\"Sunny\",8,-3,\"0%\"],[\"Fri Dec 5\",\"Sunny\",10,-1,\"0%\"]]},{\"type\":\"row\",\"justify\":\"end\",\"children\":[{\"type\":\"button\",\"label\":\"Refresh forecast\",\"icon\":\"refresh\",\"variant\":\"secondary\",\"on\":{\"click\":\"refresh\"}}]}]}]}}\n```"
+    }
+   ]
+  }
+ ]
+}

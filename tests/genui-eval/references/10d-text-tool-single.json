@@ -1,0 +1,35 @@
+{
+ "scenario": "10d-text-tool-single",
+ "model": "gemini-4-argon",
+ "run": "2026-11-30-v2",
+ "rep": 0,
+ "content": "It is currently **3:42 PM JST (15:42)** on Monday, November 30, 2026, in Tokyo (UTC+9).",
+ "output": [
+  {
+   "type": "function_call",
+   "call_id": "call_eval",
+   "name": "get_time",
+   "arguments": "{\"timezone\": \"Asia/Tokyo\"}"
+  },
+  {
+   "type": "function_call_output",
+   "call_id": "call_eval",
+   "output": [
+    {
+     "type": "input_text",
+     "text": "2026-11-30 15:42 JST (UTC+9)"
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "It is currently **3:42 PM JST (15:42)** on Monday, November 30, 2026, in Tokyo (UTC+9)."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-astra__06-invoices-dashboard__0",
+ "scenario": "06-invoices-dashboard",
+ "model": "gpt-6.2-astra",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 1217,
+ "pageLoadMs": 6206,
+ "heapMB": 21.86,
+ "domNodes": 1137,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

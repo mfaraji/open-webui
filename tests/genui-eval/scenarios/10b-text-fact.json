@@ -1,0 +1,20 @@
+{
+ "id": "10b-text-fact",
+ "title": "Single fact stays text",
+ "category": "text",
+ "source": "none",
+ "messages": [
+  {
+   "role": "user",
+   "content": "What's the capital of Australia?"
+  }
+ ],
+ "expect": {
+  "ui": "forbidden",
+  "facts": [
+   "Canberra"
+  ],
+  "derived": [],
+  "interactions": {}
+ }
+}

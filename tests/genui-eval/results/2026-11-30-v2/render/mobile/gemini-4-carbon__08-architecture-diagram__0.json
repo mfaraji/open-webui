@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-carbon__08-architecture-diagram__0",
+ "scenario": "08-architecture-diagram",
+ "model": "gemini-4-carbon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 684,
+ "pageLoadMs": 5574,
+ "heapMB": 25.52,
+ "domNodes": 4413,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

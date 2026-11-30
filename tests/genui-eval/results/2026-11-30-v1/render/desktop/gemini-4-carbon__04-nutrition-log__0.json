@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-carbon__04-nutrition-log__0",
+ "scenario": "04-nutrition-log",
+ "model": "gemini-4-carbon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 811,
+ "pageLoadMs": 7859,
+ "heapMB": 22.1,
+ "domNodes": 1535,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 3,
+  "ok": 3,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

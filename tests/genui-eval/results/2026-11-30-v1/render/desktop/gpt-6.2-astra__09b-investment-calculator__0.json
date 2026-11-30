@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-astra__09b-investment-calculator__0",
+ "scenario": "09b-investment-calculator",
+ "model": "gpt-6.2-astra",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 722,
+ "pageLoadMs": 5278,
+ "heapMB": 21.79,
+ "domNodes": 896,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 4,
+  "sliders": 2,
+  "messages": 0
+ },
+ "errors": []
+}

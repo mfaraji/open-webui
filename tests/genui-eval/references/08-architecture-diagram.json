@@ -1,0 +1,19 @@
+{
+ "scenario": "08-architecture-diagram",
+ "model": "gemini-4-argon",
+ "run": "2026-11-30-v2",
+ "rep": 0,
+ "content": "Here is the architecture diagram of your Open WebUI setup, showing the request flow from the browser through Nginx, the LLM and tool gateways, and the shared Postgres and Redis backing services.\n\n```genui\n{\"v\":1,\"title\":\"Open WebUI Architecture\",\"root\":{\"type\":\"card\",\"title\":\"Open WebUI & LiteLLM Stack\",\"subtitle\":\"Request routing, tool execution, and shared data stores\",\"icon\":\"globe\",\"children\":[{\"type\":\"diagram\",\"syntax\":\"mermaid\",\"source\":\"flowchart LR\\n    Browser[\\\"Browsers\\\"] -->|HTTPS / WS| Nginx[\\\"nginx Reverse Proxy\\\"]\\n    Nginx -->|HTTP / WS| OWUI[\\\"Open WebUI\\\"]\\n\\n    subgraph Core[\\\"Core Services\\\"]\\n        OWUI\\n        LiteLLM[\\\"LiteLLM Proxy\\\"]\\n        MCP[\\\"MCP Gateway\\\"]\\n    end\\n\\n    subgraph Data[\\\"Shared Data Stores\\\"]\\n        PG[(\\\"Postgres\\\")]\\n        Redis[(\\\"Redis\\\")]\\n    end\\n\\n    subgraph Providers[\\\"LLM Providers\\\"]\\n        OpenAI[\\\"OpenAI\\\"]\\n        Vertex[\\\"Vertex AI Gemini\\\"]\\n    end\\n\\n    subgraph Integrations[\\\"External Tools\\\"]\\n        GWS[\\\"Google Workspace\\\"]\\n        TG[\\\"Telegram\\\"]\\n    end\\n\\n    OWUI -->|Model calls| LiteLLM\\n    LiteLLM -->|Routes| OpenAI\\n    LiteLLM -->|Routes| Vertex\\n\\n    OWUI -->|Tool calls| MCP\\n    MCP --> GWS\\n    MCP --> TG\\n\\n    OWUI -->|Chat history| PG\\n    OWUI -->|WebSockets| Redis\\n    LiteLLM -->|Spend logs| PG\\n    LiteLLM -->|Routing state| Redis\"}]}}\n```",
+ "output": [
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "Here is the architecture diagram of your Open WebUI setup, showing the request flow from the browser through Nginx, the LLM and tool gateways, and the shared Postgres and Redis backing services.\n\n```genui\n{\"v\":1,\"title\":\"Open WebUI Architecture\",\"root\":{\"type\":\"card\",\"title\":\"Open WebUI & LiteLLM Stack\",\"subtitle\":\"Request routing, tool execution, and shared data stores\",\"icon\":\"globe\",\"children\":[{\"type\":\"diagram\",\"syntax\":\"mermaid\",\"source\":\"flowchart LR\\n    Browser[\\\"Browsers\\\"] -->|HTTPS / WS| Nginx[\\\"nginx Reverse Proxy\\\"]\\n    Nginx -->|HTTP / WS| OWUI[\\\"Open WebUI\\\"]\\n\\n    subgraph Core[\\\"Core Services\\\"]\\n        OWUI\\n        LiteLLM[\\\"LiteLLM Proxy\\\"]\\n        MCP[\\\"MCP Gateway\\\"]\\n    end\\n\\n    subgraph Data[\\\"Shared Data Stores\\\"]\\n        PG[(\\\"Postgres\\\")]\\n        Redis[(\\\"Redis\\\")]\\n    end\\n\\n    subgraph Providers[\\\"LLM Providers\\\"]\\n        OpenAI[\\\"OpenAI\\\"]\\n        Vertex[\\\"Vertex AI Gemini\\\"]\\n    end\\n\\n    subgraph Integrations[\\\"External Tools\\\"]\\n        GWS[\\\"Google Workspace\\\"]\\n        TG[\\\"Telegram\\\"]\\n    end\\n\\n    OWUI -->|Model calls| LiteLLM\\n    LiteLLM -->|Routes| OpenAI\\n    LiteLLM -->|Routes| Vertex\\n\\n    OWUI -->|Tool calls| MCP\\n    MCP --> GWS\\n    MCP --> TG\\n\\n    OWUI -->|Chat history| PG\\n    OWUI -->|WebSockets| Redis\\n    LiteLLM -->|Spend logs| PG\\n    LiteLLM -->|Routing state| Redis\"}]}}\n```"
+    }
+   ]
+  }
+ ]
+}

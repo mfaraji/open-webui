@@ -1,0 +1,24 @@
+{
+ "key": "gemini-4-carbon__10d-text-tool-single__0",
+ "scenario": "10d-text-tool-single",
+ "model": "gemini-4-carbon",
+ "project": "mobile",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 4026,
+ "heapMB": 20.1,
+ "domNodes": 383,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

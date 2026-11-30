@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-carbon__02-financials-json__1",
+ "scenario": "02-financials-json",
+ "model": "gemini-4-carbon",
+ "project": "desktop",
+ "expectedBlocks": 2,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 566,
+ "pageLoadMs": 23659,
+ "heapMB": 21.85,
+ "domNodes": 892,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 1,
+  "ok": 1,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

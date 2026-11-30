@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-hydrogen__04-nutrition-log__1",
+ "scenario": "04-nutrition-log",
+ "model": "gemini-4-hydrogen",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 713,
+ "pageLoadMs": 4674,
+ "heapMB": 23.32,
+ "domNodes": 1572,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 6,
+  "ok": 6,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 3
+ },
+ "errors": []
+}

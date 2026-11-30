@@ -1,0 +1,521 @@
+{
+ "run": "2026-11-30-v2",
+ "meta": {
+  "run_id": "2026-11-30-v2",
+  "models": [
+   "gemini-4-neon",
+   "gemini-4-carbon",
+   "gemini-4-argon",
+   "gemini-4-hydrogen",
+   "gpt-6.2-astra",
+   "gpt-6.2-sol"
+  ],
+  "reps": 2,
+  "paid_reps": 1,
+  "baseline": true,
+  "scenarios": [
+   "01-weather-text",
+   "02-financials-json",
+   "03-workout-cards",
+   "04-nutrition-log",
+   "05-calendar-agenda",
+   "06-invoices-dashboard",
+   "07-market-prices",
+   "08-architecture-diagram",
+   "09a-mortgage-calculator",
+   "09b-investment-calculator",
+   "10a-text-greeting",
+   "10b-text-fact",
+   "10c-text-explain",
+   "10d-text-tool-single"
+  ],
+  "instructions_chars": 7884,
+  "instructions_sha256": "decefb585a442cb0",
+  "started": "2026-11-30-v2"
+ },
+ "models": {
+  "gemini-4-neon": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.8571428571428571,
+   "validity": 1.0,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 1.0,
+   "appropriateness": 1.0,
+   "fact_recall": 1.0,
+   "grounded": 0.9720432339679304,
+   "interaction_static": 0.9666666666666666,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2485.8214285714284,
+   "completion_tokens": 4371.392857142857,
+   "extra_prompt_tokens": 3310.1071428571427,
+   "extra_completion_tokens": 1703.9285714285713,
+   "latency_s": 38.8635,
+   "ttft_s": 30.514,
+   "extra_latency_s": 19.149571428571427,
+   "render_ms": 581.5,
+   "heap_mb": 3.43175,
+   "dom_nodes": 1329.7,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.167046
+  },
+  "gemini-4-carbon": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.8928571428571429,
+   "validity": 0.9583333333333334,
+   "renderable": 1.0,
+   "browser_render": 0.9,
+   "decision": 1.0,
+   "appropriateness": 0.9642857142857143,
+   "fact_recall": 0.9553571428571429,
+   "grounded": 0.9935727018079958,
+   "interaction_static": 1.0,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2446.6428571428573,
+   "completion_tokens": 2386.3214285714284,
+   "extra_prompt_tokens": 3325.8571428571427,
+   "extra_completion_tokens": 1552.607142857143,
+   "latency_s": 35.725,
+   "ttft_s": 20.537,
+   "extra_latency_s": 22.760607142857143,
+   "render_ms": 504.5,
+   "heap_mb": 3.3857500000000003,
+   "dom_nodes": 1319.1,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.09454
+  },
+  "gemini-4-argon": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.9285714285714286,
+   "validity": 0.9,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 1.0,
+   "appropriateness": 1.0,
+   "fact_recall": 1.0,
+   "grounded": 0.9820818021597117,
+   "interaction_static": 0.9833333333333334,
+   "interaction_browser": 0.9911504424778761,
+   "checks": 1.0,
+   "prompt_tokens": 2423.035714285714,
+   "completion_tokens": 779.1785714285714,
+   "extra_prompt_tokens": 3322.6785714285716,
+   "extra_completion_tokens": 328.5,
+   "latency_s": 13.715499999999999,
+   "ttft_s": 3.5855,
+   "extra_latency_s": -0.28507142857142903,
+   "render_ms": 580.5,
+   "heap_mb": 3.4292500000000006,
+   "dom_nodes": 1367.6,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.08506999999999999
+  },
+  "gemini-4-hydrogen": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.9285714285714286,
+   "validity": 1.0,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 1.0,
+   "appropriateness": 1.0,
+   "fact_recall": 1.0,
+   "grounded": 0.9822777111236816,
+   "interaction_static": 0.9875,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2485.6071428571427,
+   "completion_tokens": 3118.4285714285716,
+   "extra_prompt_tokens": 3329.6785714285716,
+   "extra_completion_tokens": 1348.0714285714287,
+   "latency_s": 20.562,
+   "ttft_s": 15.0805,
+   "extra_latency_s": 8.280928571428571,
+   "render_ms": 640.5,
+   "heap_mb": 3.563250000000001,
+   "dom_nodes": 1249.7,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.078315
+  },
+  "gpt-6.2-astra": {
+   "responses": 14,
+   "errors": 11,
+   "pass_rate": 1.0,
+   "validity": 1.0,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 1.0,
+   "appropriateness": 1.0,
+   "fact_recall": 1.0,
+   "grounded": 1.0,
+   "interaction_static": 1.0,
+   "interaction_browser": 1.0,
+   "checks": null,
+   "prompt_tokens": 2300.0,
+   "completion_tokens": 346.0,
+   "extra_prompt_tokens": 4004.0,
+   "extra_completion_tokens": 127.0,
+   "latency_s": 7.992,
+   "ttft_s": 3.046,
+   "extra_latency_s": 2.5779999999999994,
+   "render_ms": 892.0,
+   "heap_mb": 3.9516666666666667,
+   "dom_nodes": 1613.3333333333333,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.09976
+  },
+  "gpt-6.2-sol": {
+   "responses": 14,
+   "errors": 0,
+   "pass_rate": 0.9285714285714286,
+   "validity": 1.0,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 0.9285714285714286,
+   "appropriateness": 0.9285714285714286,
+   "fact_recall": 0.9857142857142858,
+   "grounded": 1.0,
+   "interaction_static": 1.0,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2268.9285714285716,
+   "completion_tokens": 257.85714285714283,
+   "extra_prompt_tokens": 3145.5,
+   "extra_completion_tokens": 50.214285714285715,
+   "latency_s": 4.3915,
+   "ttft_s": 1.2799999999999998,
+   "extra_latency_s": 0.4069999999999999,
+   "render_ms": 631.5,
+   "heap_mb": 2.461666666666667,
+   "dom_nodes": 835.8888888888889,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.038726
+  }
+ },
+ "matrix": {
+  "01-weather-text": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "0/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "0/1"
+  },
+  "02-financials-json": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "1/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "03-workout-cards": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "1/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "04-nutrition-log": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "05-calendar-agenda": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "06-invoices-dashboard": {
+   "gemini-4-neon": "0/2",
+   "gemini-4-carbon": "1/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "07-market-prices": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "1/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "08-architecture-diagram": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "09a-mortgage-calculator": {
+   "gemini-4-neon": "0/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "09b-investment-calculator": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "1/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10a-text-greeting": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10b-text-fact": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10c-text-explain": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10d-text-tool-single": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "1/1"
+  }
+ },
+ "failures": [
+  {
+   "scenario": "01-weather-text",
+   "model": "gemini-4-argon",
+   "rep": 0,
+   "reasons": [
+    "invalid: root.children[0].children[1].children[0].unit: Invalid $expr: Unexpected character \"'\"; root.children[0].children[1].children[1].unit: Invalid $expr: Unexpected character \"'\"; root.children[0].childre",
+    "ungrounded numbers [34.0, 28.0, 32.0, 32.0, 32.0, 32.0]",
+    "$expr \"unit==1 ? round(highC*9/5+32) : highC\" reads undefined state ['highC']; $expr \"unit==1 ? round(lowC*9/5+32) : lowC\" reads undefined state ['lowC']"
+   ]
+  },
+  {
+   "scenario": "01-weather-text",
+   "model": "gemini-4-argon",
+   "rep": 1,
+   "reasons": [
+    "invalid: root.children[0].children[1].children[0].unit: Invalid $expr: Unexpected character \"'\"; root.children[0].children[3].series[0].data: Invalid $expr: Unexpected character \"[\"; root.children[0].children["
+   ]
+  },
+  {
+   "scenario": "01-weather-text",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "reasons": [
+    "no view"
+   ]
+  },
+  {
+   "scenario": "02-financials-json",
+   "model": "gemini-4-carbon",
+   "rep": 1,
+   "reasons": [
+    "components ['card', 'stack']",
+    "invalid: ",
+    "missing facts ['455.2', '54.8', '1.10']",
+    "browser[desktop]: states=['ready'] leak=False errors=[]",
+    "browser[mobile]: states=['ready'] leak=False errors=[]"
+   ]
+  },
+  {
+   "scenario": "03-workout-cards",
+   "model": "gemini-4-carbon",
+   "rep": 1,
+   "reasons": [
+    "invalid: ",
+    "browser[desktop]: states=['ready', 'ready'] leak=True errors=[]",
+    "browser[mobile]: states=['ready', 'ready'] leak=True errors=[]"
+   ]
+  },
+  {
+   "scenario": "03-workout-cards",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 4.677215, Estimated request cost: 1.2987600000000001, Max budget: 5.0\""
+   ]
+  },
+  {
+   "scenario": "04-nutrition-log",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "tool round HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 4.837855, Estimated request cost: 0.176696, Max budget: 5.0"
+   ]
+  },
+  {
+   "scenario": "05-calendar-agenda",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "tool round HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 4.839287, Estimated request cost: 0.176672, Max budget: 5.0"
+   ]
+  },
+  {
+   "scenario": "06-invoices-dashboard",
+   "model": "gemini-4-neon",
+   "rep": 0,
+   "reasons": [
+    "tool action names unavailable tool \"send_reminder\"; tool action names unavailable tool \"send_reminder\""
+   ]
+  },
+  {
+   "scenario": "06-invoices-dashboard",
+   "model": "gemini-4-neon",
+   "rep": 1,
+   "reasons": [
+    "tool action names unavailable tool \"send_reminder\"; tool action names unavailable tool \"send_reminder\""
+   ]
+  },
+  {
+   "scenario": "06-invoices-dashboard",
+   "model": "gemini-4-carbon",
+   "rep": 0,
+   "reasons": [
+    "components ['card', 'stack']",
+    "missing facts ['2350|2,350', '760']"
+   ]
+  },
+  {
+   "scenario": "06-invoices-dashboard",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 3.745615, Estimated request cost: 1.30032, Max budget: 5.0\",\"type\":\"bu"
+   ]
+  },
+  {
+   "scenario": "07-market-prices",
+   "model": "gemini-4-hydrogen",
+   "rep": 0,
+   "reasons": [
+    "tool action names unavailable tool \"get_news\""
+   ]
+  },
+  {
+   "scenario": "07-market-prices",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"ExceededBudget: Key over 24h budget. Spend=$5.1156, Limit=$5.00\",\"type\":\"budget_exceeded\",\"param\":null,\"code\":\"429\"}}"
+   ]
+  },
+  {
+   "scenario": "09a-mortgage-calculator",
+   "model": "gemini-4-neon",
+   "rep": 0,
+   "reasons": [
+    "ungrounded numbers [25.0, 25.0, 4.5, 5.5, 6.5, 7.5]"
+   ]
+  },
+  {
+   "scenario": "09a-mortgage-calculator",
+   "model": "gemini-4-neon",
+   "rep": 1,
+   "reasons": [
+    "ungrounded numbers [25.0, 25.0]"
+   ]
+  },
+  {
+   "scenario": "09a-mortgage-calculator",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 3.8190149999999994, Estimated request cost: 1.296648, Max budget: 5.0\""
+   ]
+  },
+  {
+   "scenario": "09b-investment-calculator",
+   "model": "gemini-4-hydrogen",
+   "rep": 0,
+   "reasons": [
+    "ungrounded numbers [2.5]"
+   ]
+  },
+  {
+   "scenario": "09b-investment-calculator",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 3.8190150000000003, Estimated request cost: 1.2966, Max budget: 5.0\",\""
+   ]
+  },
+  {
+   "scenario": "10a-text-greeting",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 7.517175, Max budget: 5.0\",\"type\":\"budget_exceeded\",\"param\":null,\"code"
+   ]
+  },
+  {
+   "scenario": "10b-text-fact",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 4.940479, Estimated request cost: 1.296344, Max budget: 5.0\",\"type\":\"b"
+   ]
+  },
+  {
+   "scenario": "10c-text-explain",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "HTTP 429: {\"error\":{\"message\":\"ExceededBudget: Key over 24h budget. Spend=$7.3581, Limit=$5.00\",\"type\":\"budget_exceeded\",\"param\":null,\"code\":\"429\"}}"
+   ]
+  },
+  {
+   "scenario": "10d-text-tool-single",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "tool round HTTP 429: {\"error\":{\"message\":\"Budget has been exceeded! Key=<redacted>:24h Current cost: 6.238415, Max budget: 5.0\",\"type\":\"budget_exceeded\",\"param\""
+   ]
+  }
+ ]
+}

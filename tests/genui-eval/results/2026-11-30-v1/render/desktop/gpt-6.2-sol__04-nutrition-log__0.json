@@ -1,0 +1,24 @@
+{
+ "key": "gpt-6.2-sol__04-nutrition-log__0",
+ "scenario": "04-nutrition-log",
+ "model": "gpt-6.2-sol",
+ "project": "desktop",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 4243,
+ "heapMB": 21.13,
+ "domNodes": 1056,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

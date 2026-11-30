@@ -20,8 +20,15 @@
 	const name = params.get('fixture') ?? 'weather';
 	const stream = params.get('stream') === '1';
 	const interactive = params.get('interactive') !== '0';
-	const full = fixtures[`/src/lib/genui/__tests__/fixtures/${name}.md`] ?? `Unknown fixture ${name}`;
-	const output = outputs[`/src/lib/genui/__tests__/fixtures/${name}.output.json`] ?? [];
+	// Evaluation mode: tests/genui-e2e/eval.e2e.ts injects a recorded model response.
+	const evalInput = (window as unknown as { __genuiEvalInput?: { content: string; output: unknown[] } })
+		.__genuiEvalInput;
+	const full = evalInput
+		? evalInput.content
+		: (fixtures[`/src/lib/genui/__tests__/fixtures/${name}.md`] ?? `Unknown fixture ${name}`);
+	const output = evalInput
+		? evalInput.output
+		: (outputs[`/src/lib/genui/__tests__/fixtures/${name}.output.json`] ?? []);
 
 	setContext('genui-message', { output, interactive });
 

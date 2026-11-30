@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__04-nutrition-log__0",
+ "scenario": "04-nutrition-log",
+ "model": "gemini-4-neon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 334,
+ "pageLoadMs": 3049,
+ "heapMB": 21.99,
+ "domNodes": 1435,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 7,
+  "ok": 7,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 2
+ },
+ "errors": []
+}
