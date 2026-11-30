@@ -1,6 +1,7 @@
 # ADR 0006: Views never execute tools; prompts fill the composer by default
 
-**Status:** accepted
+**Status:** accepted; amended by [ADR 0011](0011-server-backed-interactions.md), which adds a `tool`
+action that composes a chat message and therefore keeps this ADR's guarantees.
 
 ## Context
 

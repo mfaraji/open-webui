@@ -12,7 +12,10 @@ JavaScript runs, MCP servers stay unchanged, and no extra LLM call is made by de
 | [security.md](security.md) | Threat model, mitigations, residual risks |
 | [streaming-persistence.md](streaming-persistence.md) | Streaming, storage, reload, history replay |
 | [operations.md](operations.md) | Overhead, configuration reference, runbook, tests |
-| [adr/](adr/) | Architecture decision records 0001–0009 |
+| [model-instructions.md](model-instructions.md) | The generated model instructions: structure, principles, settings, size |
+| [evaluation.md](evaluation.md) | Evaluation scenarios, metrics, how to run, regression tests |
+| [compatibility.md](compatibility.md) | Latest cross-model evaluation results |
+| [adr/](adr/) | Architecture decision records 0001–0012 |
 
 ## Enabling and operating
 
@@ -93,6 +96,19 @@ few lines.
 | Tests | Unit (Vitest, pytest), integration (filter hooks, router import in the image), schema/validation, security and browser end-to-end tests (Playwright) |
 | Low-maintenance packaging | Small core touch points (listed below); everything else is in new directories |
 
+### Third brief: model intelligence and evaluation
+
+| Requirement | How it is met |
+|---|---|
+| Presentation principles | "When to use a view" and "Data fidelity" sections of the generated instructions (model-instructions.md maps each principle to its text) |
+| Domain-independent behaviour | No topic routing; guidance is by data shape. Plain-text and JSON tool results are both covered; `$tool` binds JSON without copying |
+| Local interactions (conversion, sorting, filtering, calculations) | `$expr` bounded calculations (ADR 0010), sortable and searchable tables, tabs/segmented + `when` |
+| Server-backed interactions (refresh, more detail, approved MCP tools) | `tool` action composing a chat message, so the existing tool permissions and approval mode apply (ADR 0011) |
+| Never bypass permissions or confirmations | Tool requests fill the composer by default; sending needs `fill_or_send` and a confirmation of the exact text; admins can disable tool requests |
+| Evaluation fixtures for the 10 scenarios, multiple providers | `tests/genui-eval/scenarios` (14 incl. four text-only controls); runs against Gemini and OpenAI models through LiteLLM |
+| Metrics | Validity, rendering (validator and browser), fact recall and grounding, appropriateness, interaction reliability (static and browser), tokens and latency vs baseline, heap and DOM, axe, mobile layout, per-model matrix (evaluation.md) |
+| Automated regression tests and reference conversations | `tests/genui-eval/references` + `test_references.py`, `eval.e2e.ts` over the references, shared `$expr` vectors |
+
 ## Architecture
 
 ```mermaid
@@ -130,13 +146,13 @@ admin:   GenUISettings.svelte ─► /api/v1/genui/settings ─► Config + filt
 
 ```
 backend/open_webui/genui/          catalog_v1.json (shared contract), catalog.py, validator.py,
-                                   projection.py, settings.py, prompt.py, hooks.py (filter),
-                                   installer.py, router.py
-backend/tests/test_genui.py
+                                   projection.py, expr.py, settings.py, prompt.py, hooks.py
+                                   (filter), installer.py, router.py
+backend/tests/test_genui.py, genui_expr_cases.json (shared $expr vectors)
 src/lib/genui/                     self-contained renderer
   fence.ts  GenUIFence.svelte      eager, tiny: fence detection and placeholder
   protocol/                        catalog.ts, types.ts, parse.ts, validate.ts, bindings.ts,
-                                   refs.ts, projection.ts, format.ts, policy.ts
+                                   expr.ts, refs.ts, projection.ts, format.ts, policy.ts
   runtime.ts                       state, actions, link/image policy, host interface
   genui.css                        scoped theme variables, container queries
   components/                      GenUIBlock, Node, registry, layout/ data/ content/ input/
@@ -144,7 +160,8 @@ src/lib/genui/                     self-contained renderer
   admin/GenUISettings.svelte       admin panel
   __tests__/                       Vitest + fixtures (*.json, *.md)
 src/routes/genui-playground/       dev-only harness (404 in builds)
-tests/genui-e2e/                   Playwright runner (own package.json + Dockerfile)
+tests/genui-e2e/                   Playwright runner (own package.json + Dockerfile), eval.e2e.ts
+tests/genui-eval/                  evaluation scenarios, scorer, runner, report, references
 docs/generative-ui/                these documents
 ```
 

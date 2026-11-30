@@ -113,6 +113,7 @@ Shared value sets:
 | Type | Props (* required) | Effect |
 |---|---|---|
 | `prompt` | `text`*: text<br>`send`: boolean<br>`confirm`: text | put text in the chat composer for the user to send (send:true asks the user to confirm, then sends); every action accepts confirm:"question" for sensitive steps |
+| `tool` | `tool`*: tool<br>`args`: args<br>`text`*: text<br>`send`: boolean<br>`confirm`: text | ask the assistant to run a tool available in this chat (refresh data, fetch detail); becomes a chat message, so the user's tool permissions and approvals apply |
 | `setState` | `key`*: key<br>`value`*: json<br>`confirm`: text | set a local state key |
 | `reset` | `confirm`: text | restore the initial state |
 | `link` | `url`*: url<br>`confirm`: text | open an https URL in a new tab |
@@ -135,6 +136,8 @@ Prop types:
 | `rows` | An array of arrays, up to `maxRows`. Object rows use their values; nested objects are shown as JSON text. |
 | `options` | Strings, or `{label, value}` objects (≤50). |
 | `json` | Any JSON value. Used by `setState`. |
+| `tool` | A tool name matching `[A-Za-z0-9_.:-]{1,128}`. |
+| `args` | A JSON object of tool arguments, ≤4 KB and nesting depth ≤3. String values may contain `{{key}}` templates; a value that is exactly `"{{key}}"` keeps the state value's type. Invalid arguments drop the whole action. |
 
 ## Bindings and templates
 
@@ -146,12 +149,41 @@ or json, a value may be a binding instead of a literal:
 | `{"$state": "key"}` | The current local state value |
 | `{"$data": "/json/pointer"}` | An RFC 6901 pointer into the envelope's `data` |
 | `{"$tool": "name", "path": "/pointer", "call": -1}` | The JSON result of a tool call **in the same assistant message**. The name matches exactly, or as the suffix `_<name>` of an MCP tool `<server>_<tool>`. `call` indexes repeated calls; -1, the newest, is the default. |
+| `{"$expr": "formula"}` | A calculation over local state (see [Calculations](#calculations-expr)). Allowed only for text, number, boolean, strings and values props. |
 
 - Bound values are sanitised again against the target prop's type. Tool data cannot inject
   invalid tones, URLs, nodes or further bindings, and a value that fails is shown as `—`.
 - Tab panels cannot be bound.
 - `{{key}}` inside text props, prompt text and confirm text is replaced with the state value.
-  Only plain keys are allowed; there are no expressions.
+  Only plain keys are allowed; calculations use `$expr`, never templates.
+
+## Calculations (`$expr`)
+
+`$expr` gives views local interactivity (calculators, unit conversion, totals, what-if
+sliders) without a model call. It is a closed, bounded language implemented by a hand-written
+parser in `protocol/expr.ts` and mirrored in `genui/expr.py`; shared test vectors
+(`backend/tests/genui_expr_cases.json`) keep the two in step.
+
+| Element | Syntax |
+|---|---|
+| Literals | numbers (`3`, `0.25`, `1e6`), `true`, `false`; constants `PI`, `E` |
+| Variables | state keys only (numeric strings from inputs are coerced; anything else is `null`) |
+| Operators | `+ - * / % ^` (power, right associative), `== != < <= > >=`, `&& \|\| !`, `cond ? a : b` |
+| Functions | `min max abs round(x, digits) floor ceil sqrt pow exp log log10 clamp(x, lo, hi) if(c, a, b) sum avg count at(list, i) range(start, stop, step)` |
+| Lists | `range()` and list-valued state produce lists; arithmetic and functions apply per item (`round(p * (1 + r/100) ^ range(0, n + 1))` is a series for a chart) |
+
+- There are no strings, member access, indexing syntax, assignment, loops, lambdas or
+  user-defined functions. Options that a formula depends on use numeric values (`unit == 1`).
+- Bounds: ≤500 characters, ≤200 syntax nodes, lists ≤2,000 items. Division by zero, overflow,
+  NaN and missing variables yield `null`, which renders as `—`; one bad formula never breaks a
+  view. Results are tidied to 12 significant digits.
+- `when` also accepts `{"$expr": "rate > 7"}` (optionally with `"not": true`).
+- The result is sanitised against the target prop like any other binding.
+
+```json
+{"type":"metric","label":"Monthly payment","format":"currency","unit":"USD",
+ "value":{"$expr":"round(loan*(rate/1200)/(1-(1+rate/1200)^-(years*12)), 2)"}}
+```
 
 ## Local state and inputs
 
@@ -176,9 +208,12 @@ or json, a value may be a binding instead of a literal:
 | `reset` | Restores the initial state. | Always allowed |
 | `link` | Opens an https URL in a new tab (`noopener,noreferrer`). | `actions.link`: off \| allowlist \| confirm (asks for hosts outside the allowlist) \| allow |
 | `copy` | Copies interpolated text to the clipboard. | `actions.copy` |
+| `tool` | Composes a chat message: `text`, a blank line, then `[tool: <name> <args JSON>]`. It is filled into the composer (or, with `send: true` and `fill_or_send`, sent after the user confirms the exact text). The model then calls the tool through the normal tool loop. | `actions.tools` (and `actions.prompt` not `off`). Disabled in read-only views. |
 
-Views can never call tools, fetch URLs or run code. Work that needs a tool goes through a prompt
-the user sends, so the normal tool permissions and approval flow apply.
+Views can never call tools, fetch URLs or run code. Server-backed interactions (refreshing data,
+more detail, running an approved MCP tool) go through a chat message, so the user's model and
+tool permissions, Open WebUI's tool-approval mode and the model's own judgement all still apply.
+See [ADR 0011](adr/0011-server-backed-interactions.md).
 
 ## Accessibility
 
@@ -216,6 +251,11 @@ the user sends, so the normal tool permissions and approval flow apply.
      `stack` of its valid children, or by a `text` node built from its `text`, `value`,
      `label` or `title`; otherwise it is removed.
    - Only a missing or unsupported `v`, or an unusable root, fails the whole block.
+   - Recovery for slips seen in evaluation (both validators): when a finished block (ending in
+     `}` or `]`) fails to parse, its trailing closing brackets are rebuilt from the bracket
+     stack once; a truncated block is never completed. Physical alignment words map to logical
+     values (`left`→`start`, `right`→`end`, `middle`→`center`), and component type names are
+     trimmed. Recovered specs go through the same validation as any other.
 3. **Render.** A Svelte error boundary falls back to the text projection
    (`projection.ts`, also reachable through "View as text"). If the admin disables Generative UI,
    every block renders as that text.

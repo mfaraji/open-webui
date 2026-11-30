@@ -15,16 +15,18 @@
 
 ### Tokens
 
-- **Instructions:** measured with `build_instructions` in the app image.
+- **Instructions:** measured with `build_instructions` in the app image (o200k tokenizer).
 
-  | Configuration | Characters | ≈ Tokens (chars / 4) |
+  | Configuration | Characters | Tokens |
   |---|---|---|
-  | All 33 components (default) | 5,808 | ~1,450 |
-  | 7 components (card, grid, metric, chart, table, text, button) | 4,619 | ~1,150 |
+  | All 33 components (default) | 7,670 | 1,955 |
+  | 7 components (card, grid, metric, chart, table, text, button) | 6,212 | 1,561 |
 
+  The text grew from about 1,450 tokens when the presentation principles, data-fidelity rules
+  and interaction guidance (calculations, tool requests) were added. The real per-request
+  overhead measured against a no-instructions baseline is in [compatibility.md](compatibility.md).
   They are appended at the end of the system prompt and are identical across turns, so provider
-  prompt caching applies where available. Most of the fixed part is rules, the icon list and the
-  example. Disabling components or actions shrinks it.
+  prompt caching applies where available. Disabling components or actions shrinks them.
 - **Output:** a view typically costs 150–1,500 tokens. `$tool` and `$data` bindings avoid
   re-emitting large tool arrays.
 - **History:** each earlier view is replayed as a summary of at most about 150 tokens instead of
