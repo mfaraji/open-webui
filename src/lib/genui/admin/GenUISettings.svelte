@@ -260,6 +260,12 @@
 				<AdminSettingRow label={$i18n.t('Allow forms')}>
 					<Switch bind:state={settings.actions.forms} ariaLabel={$i18n.t('Allow forms')} />
 				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('Allow tool requests')}
+					description={$i18n.t('Buttons may ask the assistant to run a tool from the chat, such as refreshing data. The request goes through the normal chat, so tool permissions and approvals still apply.')}
+				>
+					<Switch bind:state={settings.actions.tools} ariaLabel={$i18n.t('Allow tool requests')} />
+				</AdminSettingRow>
 				<AdminSettingRow label={$i18n.t('Allow copy to clipboard')}>
 					<Switch bind:state={settings.actions.copy} ariaLabel={$i18n.t('Allow copy to clipboard')} />
 				</AdminSettingRow>

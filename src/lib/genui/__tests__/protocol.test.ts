@@ -4,7 +4,7 @@ import { isFenceClosed, isGenUILang, stripGenUIFences } from '../fence';
 import { evaluateWhen, interpolate, resolvePointer, resolveProp } from '../protocol/bindings';
 import { catalog } from '../protocol/catalog';
 import { formatValue } from '../protocol/format';
-import { GenUIParseError, parseSpecText } from '../protocol/parse';
+import { GenUIParseError, parseSpecText, repairClosers } from '../protocol/parse';
 import { DEFAULT_POLICY, normalizePolicy } from '../protocol/policy';
 import { projectSpec } from '../protocol/projection';
 import { collectToolResults, lookupTool } from '../protocol/refs';
@@ -22,7 +22,7 @@ describe('catalog', () => {
 		const known = new Set([
 			'text', 'markdown', 'string', 'number', 'boolean', 'enum', 'tone', 'format', 'icon', 'url',
 			'image', 'key', 'id', 'cols', 'date', 'nodes', 'list', 'strings', 'values', 'rows',
-			'options', 'events', 'json', 'when', 'a11y'
+			'options', 'events', 'json', 'when', 'a11y', 'tool', 'args'
 		]);
 		const walk = (props: Record<string, { type: string; fields?: Record<string, unknown> }>) => {
 			for (const def of Object.values(props)) {
@@ -340,5 +340,28 @@ describe('message text', () => {
 		expect(hasGenUIFence(message)).toBe(true);
 		expect(hasGenUIFence('```json\n{}\n```')).toBe(false);
 		expect(genuiToText(message, output)).toBe('Lead sentence.\n- High: 31 °C\n\nTail.');
+	});
+});
+
+describe('lenient recovery of common model slips', () => {
+	it('repairs misnested closing brackets at the end of a block', () => {
+		const good = '{"v":1,"root":{"type":"stack","children":[{"type":"text","value":"a"}]}}';
+		expect(parseSpecText('{"v":1,"root":{"type":"stack","children":[{"type":"text","value":"a"}]}]}', 65536)).toEqual(JSON.parse(good));
+		expect(parseSpecText('{"v":1,"root":{"type":"stack","children":[{"type":"text","value":"a"}]}', 65536)).toEqual(JSON.parse(good));
+		expect(() => parseSpecText('{"v":1,"root":{"type":"stack","children":[{"type":"text","value":"a"},', 65536)).toThrow(GenUIParseError);
+		expect(repairClosers('{"a":"}]"')).toBeNull();
+		expect(repairClosers('{"a":{"b":1}]')).toBe('{"a":{"b":1}}');
+		expect(repairClosers('{"a":1}')).toBeNull();
+		expect(() => parseSpecText('{"v":1,"root":{"type":"text","value":"unterminated', 65536)).toThrow(GenUIParseError);
+	});
+
+	it('maps physical alignment words and trims component types', () => {
+		const result = validateSpec(
+			{ v: 1, root: { type: ' table', columns: [{ label: 'A', align: 'right' }, { label: 'B', align: 'left' }], rows: [[1, 2]] } } as JsonValue,
+			DEFAULT_POLICY
+		);
+		expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([]);
+		expect(result.spec!.root.type).toBe('table');
+		expect((result.spec!.root.columns as { align: string }[]).map((c) => c.align)).toEqual(['end', 'start']);
 	});
 });

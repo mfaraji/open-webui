@@ -1,4 +1,5 @@
 import { catalog, RESERVED_NODE_KEYS, type PropDef } from './catalog';
+import { compileExpr, ExprError } from './expr';
 import { componentAllowed } from './policy';
 import type {
 	A11y,
@@ -15,6 +16,8 @@ import type {
 export const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const TOOL_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
+const MAX_ARGS_BYTES = 4096;
+const ENUM_ALIASES: Record<string, string> = { left: 'start', right: 'end', middle: 'center', centre: 'center' };
 const POINTER_RE = /^(\/([^/~]|~[01])*)*$/;
 const DATE_RE =
 	/^(\d{4}-\d{2}(-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?)?|\d{2}:\d{2}(:\d{2})?)$/;
@@ -27,12 +30,14 @@ const INVALID = Symbol('invalid');
 type Result<T = unknown> = T | typeof INVALID;
 
 const BINDABLE = new Set(['text', 'markdown', 'number', 'boolean', 'strings', 'values', 'rows', 'list', 'options', 'json']);
+/** Prop types a calculated ($expr) value may fill: scalars and number/label series. */
+const EXPR_TYPES = new Set(['text', 'number', 'boolean', 'strings', 'values']);
 
 const isObject = (value: unknown): value is Record<string, JsonValue> =>
 	!!value && typeof value === 'object' && !Array.isArray(value);
 
 export const isBinding = (value: unknown): boolean =>
-	isObject(value) && ('$state' in value || '$data' in value || '$tool' in value);
+	isObject(value) && ('$state' in value || '$data' in value || '$tool' in value || '$expr' in value);
 
 /** True for an https URL without embedded credentials. */
 export const safeHttpsUrl = (value: unknown): string | null => {
@@ -70,8 +75,26 @@ class Validator {
 		this.issues.push({ path, message, severity: 'warning' });
 	}
 
+	expr(source: unknown, path: string): Result<string> {
+		try {
+			compileExpr(source);
+			return source as string;
+		} catch (error) {
+			this.error(path, error instanceof ExprError ? `Invalid $expr: ${error.message}` : 'Invalid $expr');
+			return INVALID;
+		}
+	}
+
 	binding(value: Record<string, JsonValue>, path: string): Result<Record<string, JsonValue>> {
 		const keys = Object.keys(value);
+		if ('$expr' in value) {
+			if (keys.length !== 1) {
+				this.error(path, 'An $expr binding takes no other fields');
+				return INVALID;
+			}
+			const source = this.expr(value.$expr, path);
+			return source === INVALID ? INVALID : { $expr: source };
+		}
 		if ('$state' in value) {
 			if (keys.length !== 1 || typeof value.$state !== 'string' || !KEY_RE.test(value.$state)) {
 				this.error(path, 'Invalid $state binding');
@@ -132,6 +155,9 @@ class Validator {
 
 	prop(value: unknown, def: PropDef, path: string): Result {
 		if (isBinding(value)) {
+			if ('$expr' in (value as object) && !EXPR_TYPES.has(def.type)) {
+				return this.fail(path, '$expr can only fill text, number, boolean, labels or data values');
+			}
 			if (this.allowBindings && BINDABLE.has(def.type) && !def.fields?.children) {
 				return this.binding(value as Record<string, JsonValue>, path);
 			}
@@ -191,6 +217,10 @@ class Validator {
 				return this.events(value, def, path);
 			case 'json':
 				return value as JsonValue;
+			case 'tool':
+				return typeof value === 'string' && TOOL_RE.test(value) ? value : this.fail(path, 'Invalid tool name');
+			case 'args':
+				return this.args(value, path);
 			default:
 				return this.fail(path, `Unsupported prop type ${def.type}`);
 		}
@@ -203,6 +233,9 @@ class Validator {
 
 	oneOf(value: unknown, allowed: string[], path: string): Result<string> {
 		if (typeof value === 'string' && allowed.includes(value)) return value;
+		// Physical alignment words models often use for the logical (RTL-safe) values.
+		const alias = typeof value === 'string' && Object.prototype.hasOwnProperty.call(ENUM_ALIASES, value) ? ENUM_ALIASES[value] : null;
+		if (alias && allowed.includes(alias)) return alias;
 		return this.fail(path, `Expected one of: ${allowed.slice(0, 12).join(', ')}`);
 	}
 
@@ -265,6 +298,19 @@ class Validator {
 			.map((item) => (typeof item === 'string' ? item.slice(0, MAX_SHORT_STRING) : item === null ? '' : String(item)));
 	}
 
+	/** Tool arguments: small JSON objects; strings may carry {{key}} templates. */
+	args(value: unknown, path: string): Result {
+		if (!isObject(value)) return this.fail(path, 'Expected an object of tool arguments');
+		const text = JSON.stringify(value);
+		if (text.length > MAX_ARGS_BYTES) return this.fail(path, 'Tool arguments are too large');
+		const depth = (item: unknown, level: number): number =>
+			item && typeof item === 'object'
+				? 1 + Math.max(0, ...Object.values(item as object).map((child) => depth(child, level + 1)))
+				: 0;
+		if (depth(value, 0) > 3) return this.fail(path, 'Tool arguments are nested too deeply');
+		return JSON.parse(text) as JsonValue;
+	}
+
 	values(value: unknown, path: string): Result {
 		if (!Array.isArray(value)) return this.fail(path, 'Expected an array of numbers');
 		if (value.length > this.limits.maxPoints) this.warn(path, 'Data points truncated');
@@ -324,6 +370,11 @@ class Validator {
 	}
 
 	when(value: unknown, path: string): When | null {
+		if (isObject(value) && '$expr' in value) {
+			const source = this.expr(value.$expr, path);
+			if (source === INVALID) return null;
+			return value.not === true ? { $expr: source, not: true } : { $expr: source };
+		}
 		if (!isObject(value) || typeof value.$state !== 'string' || !KEY_RE.test(value.$state)) {
 			this.warn(path, 'Invalid when condition ignored');
 			return null;
@@ -384,7 +435,7 @@ class Validator {
 			this.degraded++;
 			return null;
 		}
-		const type = value.type;
+		const type = value.type.trim();
 		const def = catalog.components[type];
 		const allowed =
 			!!def && componentAllowed(this.policy, type) && (type !== 'form' || this.policy.actions.forms);
@@ -470,14 +521,18 @@ class Validator {
 		const disabled =
 			(value.type === 'prompt' && actions.prompt === 'off') ||
 			(value.type === 'link' && actions.link === 'off') ||
-			(value.type === 'copy' && !actions.copy);
+			(value.type === 'copy' && !actions.copy) ||
+			(value.type === 'tool' && (!actions.tools || actions.prompt === 'off'));
 		if (disabled) {
 			this.warn(path, `Action type "${value.type}" is disabled`);
 			return null;
 		}
 		const { type, ...props } = value;
 		const out = this.fields(props, catalog.actions[type as string].props, path);
-		return out === INVALID ? null : ({ type, ...out } as GenUIAction);
+		if (out === INVALID) return null;
+		// A tool request whose arguments were dropped would ask for something else entirely.
+		if (type === 'tool' && props.args !== undefined && out.args === undefined) return null;
+		return { type, ...out } as GenUIAction;
 	}
 
 	spec(raw: JsonValue): GenUISpec | null {

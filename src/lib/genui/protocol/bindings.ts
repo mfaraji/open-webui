@@ -1,5 +1,6 @@
 import type { PropDef } from './catalog';
 import { FORBIDDEN_KEYS } from './parse';
+import { exprTruthy, safeEvaluate } from './expr';
 import { lookupTool } from './refs';
 import { isBinding, KEY_RE, sanitizeBound } from './validate';
 import type { GenUIPolicy, JsonValue, ToolResult, When } from './types';
@@ -32,6 +33,7 @@ export const resolvePointer = (root: unknown, pointer: string | undefined): unkn
 };
 
 export const readBinding = (binding: Record<string, unknown>, ctx: BindingContext): unknown => {
+	if (typeof binding.$expr === 'string') return safeEvaluate(binding.$expr, ctx.state);
 	if (typeof binding.$state === 'string') {
 		return Object.prototype.hasOwnProperty.call(ctx.state, binding.$state) ? ctx.state[binding.$state] : undefined;
 	}
@@ -61,7 +63,12 @@ const sameValue = (a: unknown, b: unknown) =>
 	a === b || (a !== null && b !== null && typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
 
 export const evaluateWhen = (when: When | undefined, state: Record<string, JsonValue>): boolean => {
-	if (!when || !KEY_RE.test(when.$state)) return true;
+	if (!when) return true;
+	if (typeof when.$expr === 'string') {
+		const result = exprTruthy(safeEvaluate(when.$expr, state));
+		return when.not ? !result : result;
+	}
+	if (!when.$state || !KEY_RE.test(when.$state)) return true;
 	const value = state[when.$state];
 	let result: boolean;
 	if ('eq' in when) result = sameValue(value, when.eq);

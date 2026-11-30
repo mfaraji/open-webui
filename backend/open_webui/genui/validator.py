@@ -13,11 +13,14 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from open_webui.genui.catalog import get_catalog
+from open_webui.genui.expr import ExprError, compile_expr
 
 FORBIDDEN_KEYS = {'__proto__', 'constructor', 'prototype'}
 KEY_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,39}$')
 ID_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 TOOL_RE = re.compile(r'^[A-Za-z0-9_.:-]{1,128}$')
+MAX_ARGS_BYTES = 4096
+ENUM_ALIASES = {'left': 'start', 'right': 'end', 'middle': 'center', 'centre': 'center'}
 POINTER_RE = re.compile(r'^(/([^/~]|~[01])*)*$')
 DATE_RE = re.compile(
     r'^(\d{4}-\d{2}(-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?)?|\d{2}:\d{2}(:\d{2})?)$'
@@ -29,6 +32,8 @@ MAX_CELLS = 50
 MAX_JSON_DEPTH = 64
 
 BINDABLE = {'text', 'markdown', 'number', 'boolean', 'strings', 'values', 'rows', 'list', 'options', 'json'}
+# Prop types a calculated ($expr) value may fill.
+EXPR_TYPES = {'text', 'number', 'boolean', 'strings', 'values'}
 
 # ```genui ... ``` or ~~~genui ... ~~~ (an unclosed fence runs to the end of the text).
 FENCE_RE = re.compile(
@@ -93,17 +98,62 @@ def parse_spec_text(text: str, max_bytes: int) -> Any:
         raise GenUIParseError('Empty UI block')
     if len(trimmed.encode('utf-8')) > max_bytes:
         raise GenUIParseError(f'UI block exceeds {max_bytes} bytes')
+    def load(text):
+        return json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(GenUIParseError(c)))
+
     try:
-        parsed = json.loads(trimmed, parse_constant=lambda c: (_ for _ in ()).throw(GenUIParseError(c)))
+        parsed = load(trimmed)
     except GenUIParseError:
         raise GenUIParseError('Non-finite number')
     except (ValueError, RecursionError) as e:
-        raise GenUIParseError(f'Invalid JSON: {e}')
+        repaired = repair_closers(trimmed)
+        try:
+            parsed = load(repaired) if repaired else None
+        except (ValueError, RecursionError, GenUIParseError):
+            parsed = None
+        if parsed is None:
+            raise GenUIParseError(f'Invalid JSON: {e}')
     return _rebuild(parsed, 0)
 
 
+def repair_closers(text: str) -> str | None:
+    """Rebuild the trailing run of closing brackets from the bracket stack.
+
+    Long generated specs sometimes end with one bracket too many, too few or misordered
+    (`]}]}` vs `}]}}`). Mirrors repairClosers in protocol/parse.ts; the result is validated
+    like any other input, so a wrong guess can only fail validation, never widen it.
+    """
+    core = text.rstrip()
+    # Only when the model finished the block: a truncated body is never "completed".
+    if not core.endswith(('}', ']')):
+        return None
+    while core and core[-1] in ']} \n\r\t':
+        core = core[:-1]
+    stack: list[str] = []
+    in_string = escaped = False
+    for ch in core:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch in '{[':
+            stack.append('}' if ch == '{' else ']')
+        elif ch in '}]':
+            if not stack or stack.pop() != ch:
+                return None
+    if in_string or not stack:
+        return None
+    repaired = core + ''.join(reversed(stack))
+    return repaired if repaired != text.strip() else None
+
+
 def is_binding(value: Any) -> bool:
-    return isinstance(value, dict) and ('$state' in value or '$data' in value or '$tool' in value)
+    return isinstance(value, dict) and ('$state' in value or '$data' in value or '$tool' in value or '$expr' in value)
 
 
 def safe_https_url(value: Any) -> str | None:
@@ -152,8 +202,20 @@ class _Validator:
         self.issues.append({'path': path, 'message': message, 'severity': 'warning'})
 
     # -- props -------------------------------------------------------------------------------
+    def expr(self, source, path: str):
+        try:
+            compile_expr(source)
+        except ExprError as e:
+            return self.error(path, f'Invalid $expr: {e}')
+        return source
+
     def binding(self, value: dict, path: str):
         keys = list(value)
+        if '$expr' in value:
+            if len(keys) != 1:
+                return self.error(path, 'An $expr binding takes no other fields')
+            source = self.expr(value['$expr'], path)
+            return INVALID if source is INVALID else {'$expr': source}
         if '$state' in value:
             if len(keys) != 1 or not isinstance(value['$state'], str) or not KEY_RE.match(value['$state']):
                 return self.error(path, 'Invalid $state binding')
@@ -201,11 +263,17 @@ class _Validator:
     def one_of(self, value, allowed, path):
         if isinstance(value, str) and value in allowed:
             return value
+        # Physical alignment words models often use for the logical (RTL-safe) values.
+        alias = ENUM_ALIASES.get(value) if isinstance(value, str) else None
+        if alias and alias in allowed:
+            return alias
         return self.error(path, f'Expected one of: {", ".join(list(allowed)[:12])}')
 
     def prop(self, value, prop: dict, path: str):
         kind = prop['type']
         if is_binding(value):
+            if '$expr' in value and kind not in EXPR_TYPES:
+                return self.error(path, '$expr can only fill text, number, boolean, labels or data values')
             if self.allow_bindings and kind in BINDABLE and 'children' not in (prop.get('fields') or {}):
                 return self.binding(value, path)
             return self.error(path, 'Binding not allowed here')
@@ -266,7 +334,29 @@ class _Validator:
             return self.events(value, prop, path)
         if kind == 'json':
             return value
+        if kind == 'tool':
+            return value if isinstance(value, str) and TOOL_RE.match(value) else self.error(path, 'Invalid tool name')
+        if kind == 'args':
+            return self.args(value, path)
         return self.error(path, f'Unsupported prop type {kind}')
+
+    def args(self, value, path):
+        if not isinstance(value, dict):
+            return self.error(path, 'Expected an object of tool arguments')
+        text = json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+        if len(text) > MAX_ARGS_BYTES:
+            return self.error(path, 'Tool arguments are too large')
+
+        def depth(item):
+            if isinstance(item, dict):
+                return 1 + max([depth(v) for v in item.values()] or [0])
+            if isinstance(item, list):
+                return 1 + max([depth(v) for v in item] or [0])
+            return 0
+
+        if depth(value) > 3:
+            return self.error(path, 'Tool arguments are nested too deeply')
+        return json.loads(text)
 
     def cols(self, value, path):
         def valid(n):
@@ -383,6 +473,11 @@ class _Validator:
         return out
 
     def when(self, value, path):
+        if isinstance(value, dict) and '$expr' in value:
+            source = self.expr(value['$expr'], path)
+            if source is INVALID:
+                return None
+            return {'$expr': source, 'not': True} if value.get('not') is True else {'$expr': source}
         if not isinstance(value, dict) or not isinstance(value.get('$state'), str) or not KEY_RE.match(value['$state']):
             self.warn(path, 'Invalid when condition ignored')
             return None
@@ -457,7 +552,7 @@ class _Validator:
                 self.error(path, f'More than {self.limits["maxNodes"]} nodes')
             self.degraded += 1
             return None
-        type_ = value['type']
+        type_ = value['type'].strip()
         definition = self.catalog['components'].get(type_)
         if not self.component_allowed(type_):
             self.warn(path, f'Component "{type_}" is disabled' if definition else f'Unknown component "{type_}"')
@@ -545,12 +640,18 @@ class _Validator:
             (type_ == 'prompt' and actions.get('prompt') == 'off')
             or (type_ == 'link' and actions.get('link') == 'off')
             or (type_ == 'copy' and not actions.get('copy', True))
+            or (type_ == 'tool' and (not actions.get('tools', True) or actions.get('prompt') == 'off'))
         ):
             self.warn(path, f'Action type "{type_}" is disabled')
             return None
         props = {k: v for k, v in value.items() if k != 'type'}
         out = self.fields(props, self.catalog['actions'][type_]['props'], path)
-        return None if out is INVALID else {'type': type_, **out}
+        if out is INVALID:
+            return None
+        # A tool request whose arguments were dropped would ask for something else entirely.
+        if type_ == 'tool' and 'args' in props and 'args' not in out:
+            return None
+        return {'type': type_, **out}
 
     def spec(self, raw):
         if not isinstance(raw, dict):

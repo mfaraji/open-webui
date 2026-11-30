@@ -15,12 +15,13 @@
 	style="--g-cols-base:1;--g-cols-sm:{Math.min(cols, 2)};--g-cols-md:{cols};--g-cols-lg:{cols}"
 >
 	{#each items as item, index (index)}
-		<div class="flex min-w-0 items-start gap-2 rounded-lg px-3 py-2" style="background: var(--g-elevated)">
-			{#if item.icon}<Icon name={item.icon} size="sm" className="mt-0.5 genui-muted" />{/if}
-			<div class="min-w-0">
-				<dt class="text-xs genui-muted" dir="auto">{item.label}</dt>
-				<dd class="text-sm font-medium" dir="auto"><bdi>{item.value}</bdi></dd>
-			</div>
+		<!-- dt/dd must be direct children of the grouping div for valid definition-list semantics. -->
+		<div class="min-w-0 rounded-lg px-3 py-2" style="background: var(--g-elevated)">
+			<dt class="flex min-w-0 items-center gap-1.5 text-xs genui-muted">
+				{#if item.icon}<Icon name={item.icon} size="sm" className="shrink-0" />{/if}
+				<span dir="auto">{item.label}</span>
+			</dt>
+			<dd class="text-sm font-medium" dir="auto"><bdi>{item.value}</bdi></dd>
 		</div>
 	{/each}
 </dl>

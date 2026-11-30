@@ -11,7 +11,9 @@ export type Binding =
 
 /** Bounded show/hide condition; there is deliberately no expression language. */
 export interface When {
-	$state: string;
+	$state?: string;
+	/** Calculated condition (protocol/expr.ts). */
+	$expr?: string;
 	eq?: JsonValue;
 	neq?: JsonValue;
 	in?: JsonValue[];
@@ -78,6 +80,7 @@ export interface GenUIPolicy {
 		link: LinkMode;
 		copy: boolean;
 		forms: boolean;
+		tools: boolean;
 	};
 	resources: {
 		images: ImageMode;

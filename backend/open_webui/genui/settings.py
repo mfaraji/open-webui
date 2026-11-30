@@ -23,6 +23,9 @@ class ActionSettings(BaseModel):
     link: Literal['off', 'allowlist', 'confirm', 'allow'] = 'confirm'
     copy_: bool = Field(True, alias='copy')
     forms: bool = True
+    # Tool requests compose a chat message; the model then calls the tool through the normal
+    # tool loop, so the user's permissions and approval mode still apply.
+    tools: bool = True
 
     model_config = {'populate_by_name': True}
 
@@ -124,6 +127,7 @@ def client_policy(settings: GenUISettings) -> dict:
             'link': settings.actions.link,
             'copy': settings.actions.copy_,
             'forms': settings.actions.forms,
+            'tools': settings.actions.tools,
         },
         'resources': {'images': settings.resources.images, 'domains': list(settings.resources.domains)},
     }

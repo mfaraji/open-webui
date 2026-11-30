@@ -54,6 +54,23 @@ export const verbatim = (text: string) => {
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
+/** The machine-readable line a tool request appends to its chat message (see genui/prompt.py). */
+export const toolDirective = (tool: string, args: JsonValue) => `[tool: ${tool} ${JSON.stringify(args)}]`;
+
+/** Fill {{key}} templates in tool arguments; a value that is exactly "{{key}}" keeps the state type. */
+export const fillArgs = (value: JsonValue, state: Record<string, JsonValue>): JsonValue => {
+	if (typeof value === 'string') {
+		const whole = /^\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,39})\s*\}\}$/.exec(value);
+		if (whole) return Object.prototype.hasOwnProperty.call(state, whole[1]) ? state[whole[1]] : null;
+		return interpolate(value, state);
+	}
+	if (Array.isArray(value)) return value.map((item) => fillArgs(item, state));
+	if (value && typeof value === 'object') {
+		return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fillArgs(item, state)]));
+	}
+	return value;
+};
+
 export const createRuntime = (options: {
 	spec: GenUISpec;
 	policy: GenUIPolicy;
@@ -92,6 +109,7 @@ export const createRuntime = (options: {
 		if (action.type === 'prompt') return policy.actions.prompt !== 'off';
 		if (action.type === 'link') return policy.actions.link !== 'off';
 		if (action.type === 'copy') return policy.actions.copy;
+		if (action.type === 'tool') return policy.actions.tools && policy.actions.prompt !== 'off';
 		return true;
 	};
 
@@ -125,32 +143,46 @@ export const createRuntime = (options: {
 		state.update((current) => ({ ...current, [key]: value }));
 	};
 
+	/**
+	 * Prompts and tool requests only ever reach the model as an ordinary chat message: filled
+	 * into the composer, or (when the admin allows it) sent after the user confirms the exact text.
+	 */
+	const sendOrFill = async (text: string, send: boolean, confirmText: string) => {
+		if (!text) return;
+		if (send && policy.actions.prompt === 'fill_or_send') {
+			// Sending always shows the exact text first; the button label may not match it.
+			const ok = await confirm({
+				title: confirmText || t('Send this message?'),
+				message: verbatim(text),
+				confirmLabel: t('Send')
+			});
+			if (ok) host.submitPrompt(text);
+		} else {
+			host.fillPrompt(text);
+		}
+	};
+
 	const run = async (name: string | undefined) => {
 		if (!name || !canRun(name)) return;
 		const action = spec.actions[name];
 
 		// Model-declared confirmation for anything the model considers sensitive.
 		const confirmText = actionText(action, 'confirm');
-		if (confirmText && action.type !== 'prompt') {
+		if (confirmText && action.type !== 'prompt' && action.type !== 'tool') {
 			const ok = await confirm({ title: t('Please confirm'), message: confirmText });
 			if (!ok) return;
 		}
 
 		switch (action.type) {
-			case 'prompt': {
-				const text = actionText(action, 'text').trim().slice(0, MAX_PROMPT);
-				if (!text) return;
-				if (action.send === true && policy.actions.prompt === 'fill_or_send') {
-					// Sending always shows the exact text first; the button label may not match it.
-					const ok = await confirm({
-						title: confirmText || t('Send this message?'),
-						message: verbatim(text),
-						confirmLabel: t('Send')
-					});
-					if (ok) host.submitPrompt(text);
-				} else {
-					host.fillPrompt(text);
-				}
+			case 'prompt':
+				await sendOrFill(actionText(action, 'text').trim().slice(0, MAX_PROMPT), action.send === true, confirmText);
+				return;
+			case 'tool': {
+				const text = actionText(action, 'text').trim();
+				if (!text || typeof action.tool !== 'string') return;
+				const args = fillArgs((action.args ?? {}) as JsonValue, get(state));
+				const message = `${text}\n\n${toolDirective(action.tool, args)}`.slice(0, MAX_PROMPT);
+				await sendOrFill(message, action.send === true, confirmText);
 				return;
 			}
 			case 'setState': {

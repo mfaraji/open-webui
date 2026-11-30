@@ -213,6 +213,7 @@
 				"rows": { "type": "rows", "required": true, "desc": "array of arrays aligned with columns" },
 				"caption": { "type": "text" },
 				"sortable": { "type": "boolean" },
+				"search": { "type": "boolean", "desc": "show a filter box above the rows" },
 				"maxRows": { "type": "number", "min": 1, "max": 500, "desc": "rows shown before 'show more'" }
 			}
 		},
@@ -457,6 +458,16 @@
 			"desc": "put text in the chat composer for the user to send (send:true asks the user to confirm, then sends); every action accepts confirm:\"question\" for sensitive steps",
 			"props": {
 				"text": { "type": "text", "required": true },
+				"send": { "type": "boolean" },
+				"confirm": { "type": "text" }
+			}
+		},
+		"tool": {
+			"desc": "ask the assistant to run one of the tools available in this chat (refresh data, fetch more detail); it goes through the normal chat, so the user's tool permissions and approvals apply",
+			"props": {
+				"tool": { "type": "tool", "required": true, "desc": "exact tool name from this conversation" },
+				"args": { "type": "args", "desc": "tool arguments; string values accept {{key}} templates" },
+				"text": { "type": "text", "required": true, "desc": "the request in plain words, shown to the user" },
 				"send": { "type": "boolean" },
 				"confirm": { "type": "text" }
 			}

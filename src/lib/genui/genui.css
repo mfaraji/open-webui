@@ -29,6 +29,12 @@
 	overflow-wrap: anywhere;
 }
 
+/* Tables scroll horizontally instead; "anywhere" would shrink columns until words split. */
+.genui-root table {
+	overflow-wrap: break-word;
+	word-break: normal;
+}
+
 .dark .genui-root {
 	--g-text: var(--ashpazi-text, #e8eaed);
 	--g-muted: var(--ashpazi-muted, #a4abb3);

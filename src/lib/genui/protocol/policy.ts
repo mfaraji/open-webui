@@ -6,7 +6,7 @@ export const DEFAULT_POLICY: GenUIPolicy = {
 	enabled: true,
 	components: null,
 	limits: { ...catalog.limits },
-	actions: { prompt: 'fill', link: 'confirm', copy: true, forms: true },
+	actions: { prompt: 'fill', link: 'confirm', copy: true, forms: true, tools: true },
 	resources: { images: 'https', domains: [] }
 };
 
@@ -38,7 +38,8 @@ export const normalizePolicy = (raw: unknown): GenUIPolicy => {
 			prompt: pick(value.actions?.prompt, ['off', 'fill', 'fill_or_send'] as const, 'fill'),
 			link: pick(value.actions?.link, ['off', 'allowlist', 'confirm', 'allow'] as const, 'confirm'),
 			copy: value.actions?.copy !== false,
-			forms: value.actions?.forms !== false
+			forms: value.actions?.forms !== false,
+			tools: value.actions?.tools !== false
 		},
 		resources: {
 			images: pick(value.resources?.images, ['off', 'allowlist', 'https'] as const, 'https'),

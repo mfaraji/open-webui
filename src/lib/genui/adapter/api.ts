@@ -5,7 +5,7 @@ export interface GenUISettings {
 	mode: 'auto' | 'on_request';
 	components: string[] | null;
 	limits: Record<string, number>;
-	actions: { prompt: 'off' | 'fill' | 'fill_or_send'; link: 'off' | 'allowlist' | 'confirm' | 'allow'; copy: boolean; forms: boolean };
+	actions: { prompt: 'off' | 'fill' | 'fill_or_send'; link: 'off' | 'allowlist' | 'confirm' | 'allow'; copy: boolean; forms: boolean; tools: boolean };
 	resources: { images: 'off' | 'allowlist' | 'https'; domains: string[] };
 	compact_history: boolean;
 	app_servers: string[];

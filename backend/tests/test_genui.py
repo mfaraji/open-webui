@@ -111,7 +111,7 @@ def test_catalog_loads_and_is_consistent():
         assert definition['category'] in ('layout', 'data', 'content', 'input'), name
         for prop in definition['props'].values():
             assert 'type' in prop
-    assert set(catalog['actions']) == {'prompt', 'setState', 'reset', 'link', 'copy'}
+    assert set(catalog['actions']) == {'prompt', 'tool', 'setState', 'reset', 'link', 'copy'}
 
 
 # -- validator ---------------------------------------------------------------------------------
@@ -308,7 +308,7 @@ def test_settings_normalisation_and_policy():
     assert settings.limits == {'maxNodes': 10, 'maxRows': get_catalog()['limits']['maxRows']}
     policy = client_policy(settings)
     assert policy['limits']['maxNodes'] == 10 and policy['limits']['maxDepth'] == 12
-    assert policy['actions'] == {'prompt': 'fill_or_send', 'link': 'confirm', 'copy': False, 'forms': True}
+    assert policy['actions'] == {'prompt': 'fill_or_send', 'link': 'confirm', 'copy': False, 'forms': True, 'tools': True}
     assert policy['resources'] == {'images': 'allowlist', 'domains': ['example.com', 'cdn.example.org']}
     assert settings.default_models == ['a', 'b']
     assert GenUISettings.model_validate(settings.dump()) == settings
@@ -317,7 +317,7 @@ def test_settings_normalisation_and_policy():
 def test_instructions_follow_settings():
     full = build_instructions(GenUISettings())
     assert '```genui' in full and 'chart(' in full and 'calendar(' in full
-    assert len(full) / 4 < 1600, len(full)  # rough token budget for the full catalog
+    assert len(full) / 4 < 2000, len(full)  # rough token budget for the full catalog (~1,900 o200k tokens)
 
     limited = build_instructions(
         GenUISettings(components=['card', 'text', 'metric'], mode='on_request', actions={'prompt': 'off'})
@@ -464,3 +464,86 @@ def test_background_task_strip_regex_matches_middleware():
     pattern = r'(?m)^ {0,3}(`{3,}|~{3,})[ \t]*genui\b[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)'
     text = 'Lead.\n```genui\n{"v":1}\n```\nTail ```python\nx\n```'
     assert re.sub(pattern, '', text, flags=re.I).strip() == 'Lead.\n\nTail ```python\nx\n```'
+
+
+# -- calculations ($expr) and tool requests -------------------------------------------------
+
+from open_webui.genui.expr import ExprError, compile_expr, evaluate, safe_evaluate  # noqa: E402
+
+EXPR_CASES = json.loads((Path(__file__).parent / 'genui_expr_cases.json').read_text())
+
+
+def test_expr_matches_shared_vectors():
+    for source, expected in EXPR_CASES['valid']:
+        assert evaluate(compile_expr(source), EXPR_CASES['state']) == expected, source
+
+
+def test_expr_rejects_shared_invalid_vectors():
+    for source in EXPR_CASES['invalid']:
+        try:
+            compile_expr(source)
+        except ExprError:
+            continue
+        raise AssertionError(f'accepted {source!r}')
+
+
+def test_expr_bounds():
+    assert len(safe_evaluate('range(1000000)', {})) == 2000
+    assert safe_evaluate('+'.join(['a'] * 150), {'a': 1}) is None
+    assert safe_evaluate('__class__', {}) is None
+
+
+def test_expr_in_specs_validates_and_projects():
+    spec = {
+        'v': 1,
+        'state': {'amount': 100},
+        'root': {
+            'type': 'stack',
+            'children': [
+                {'type': 'metric', 'label': 'Total', 'value': {'$expr': 'amount * 1.2'}, 'when': {'$expr': 'amount > 50'}},
+                {'type': 'metric', 'label': 'Bad', 'value': {'$expr': 'alert(1)'}},
+                {'type': 'text', 'value': 'kept'},
+            ],
+        },
+    }
+    validated, issues = validate_spec(spec)
+    assert validated
+    assert any('Invalid $expr' in issue['message'] for issue in issues)
+    text = project_spec(validated)
+    assert 'Total: 120' in text and 'kept' in text
+
+
+def test_tool_actions_validate_and_follow_policy():
+    spec = {
+        'v': 1,
+        'actions': {
+            'refresh': {'type': 'tool', 'tool': 'get_forecast', 'args': {'city': '{{city}}'}, 'text': 'Refresh'},
+            'bad_name': {'type': 'tool', 'tool': 'rm -rf', 'text': 'x'},
+            'big': {'type': 'tool', 'tool': 'ok', 'text': 'x', 'args': {'blob': 'x' * 5000}},
+        },
+        'root': {'type': 'button', 'label': 'Refresh', 'on': {'click': 'refresh'}},
+    }
+    validated, _ = validate_spec(spec)
+    assert list(validated['actions']) == ['refresh']
+    policy = default_policy()
+    policy['actions'] = {**policy['actions'], 'tools': False}
+    assert validate_spec(spec, policy)[0]['actions'] == {}
+    assert client_policy(GenUISettings())['actions']['tools'] is True
+
+
+def test_lenient_recovery_of_common_model_slips():
+    good = {'v': 1, 'root': {'type': 'stack', 'children': [{'type': 'text', 'value': 'a'}]}}
+    assert parse_spec_text('{"v":1,"root":{"type":"stack","children":[{"type":"text","value":"a"}]}]}', 65536) == good
+    assert parse_spec_text('{"v":1,"root":{"type":"stack","children":[{"type":"text","value":"a"}]}', 65536) == good
+    try:
+        parse_spec_text('{"v":1,"root":{"type":"text","value":"unterminated', 65536)
+    except GenUIParseError:
+        pass
+    else:
+        raise AssertionError('unterminated string accepted')
+    spec, issues = validate_spec(
+        {'v': 1, 'root': {'type': ' table', 'columns': [{'label': 'A', 'align': 'right'}, {'label': 'B', 'align': 'left'}], 'rows': [[1, 2]]}}
+    )
+    assert not [i for i in issues if i['severity'] == 'error']
+    assert spec['root']['type'] == 'table'
+    assert [c['align'] for c in spec['root']['columns']] == ['end', 'start']

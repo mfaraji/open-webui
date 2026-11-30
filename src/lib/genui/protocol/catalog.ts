@@ -26,7 +26,9 @@ export type PropType =
 	| 'events'
 	| 'json'
 	| 'when'
-	| 'a11y';
+	| 'a11y'
+	| 'tool'
+	| 'args';
 
 export interface PropDef {
 	type: PropType;

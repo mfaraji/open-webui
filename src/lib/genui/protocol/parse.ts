@@ -31,9 +31,44 @@ export const parseSpecText = (text: string, maxBytes: number): JsonValue => {
 	try {
 		parsed = JSON.parse(trimmed);
 	} catch (error) {
-		throw new GenUIParseError(`Invalid JSON: ${(error as Error).message}`);
+		const repaired = repairClosers(trimmed);
+		try {
+			if (repaired === null) throw error;
+			parsed = JSON.parse(repaired);
+		} catch {
+			throw new GenUIParseError(`Invalid JSON: ${(error as Error).message}`);
+		}
 	}
 	return rebuild(parsed, 0);
+};
+
+/**
+ * Rebuild the trailing run of closing brackets from the bracket stack. Long generated specs
+ * sometimes end with one bracket too many, too few or misordered. Mirrors repair_closers in
+ * genui/validator.py; the result is validated like any input, so a wrong guess can only fail.
+ */
+export const repairClosers = (text: string): string | null => {
+	let core = text.trimEnd();
+	// Only when the model finished the block: a truncated body is never "completed".
+	if (!core.endsWith('}') && !core.endsWith(']')) return null;
+	while (core && ']} \n\r\t'.includes(core[core.length - 1])) core = core.slice(0, -1);
+	const stack: string[] = [];
+	let inString = false;
+	let escaped = false;
+	for (const ch of core) {
+		if (inString) {
+			if (escaped) escaped = false;
+			else if (ch === '\\') escaped = true;
+			else if (ch === '"') inString = false;
+		} else if (ch === '"') inString = true;
+		else if (ch === '{' || ch === '[') stack.push(ch === '{' ? '}' : ']');
+		else if (ch === '}' || ch === ']') {
+			if (stack.pop() !== ch) return null;
+		}
+	}
+	if (inString || !stack.length) return null;
+	const repaired = core + stack.reverse().join('');
+	return repaired === text.trim() ? null : repaired;
 };
 
 const MAX_JSON_DEPTH = 64;

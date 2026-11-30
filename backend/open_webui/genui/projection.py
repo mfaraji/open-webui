@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from open_webui.genui.catalog import get_catalog
+from open_webui.genui.expr import safe_evaluate, truthy
 from open_webui.genui.validator import FORBIDDEN_KEYS, is_binding
 
 MAX_PROJECTION = 4000
@@ -75,7 +76,9 @@ class _Resolver:
 
     def value(self, value: Any, prop: dict) -> Any:
         if is_binding(value):
-            if '$state' in value:
+            if '$expr' in value:
+                resolved = safe_evaluate(value['$expr'], self.state)
+            elif '$state' in value:
                 resolved = self.state.get(value['$state'])
             elif '$data' in value:
                 resolved = resolve_pointer(self.data, value['$data'])
@@ -102,6 +105,9 @@ class _Resolver:
 
 
 def _evaluate_when(when: Any, state: dict) -> bool:
+    if isinstance(when, dict) and isinstance(when.get('$expr'), str):
+        result = truthy(safe_evaluate(when['$expr'], state))
+        return not result if when.get('not') else result
     if not isinstance(when, dict) or not isinstance(when.get('$state'), str):
         return True
     value = state.get(when['$state'])

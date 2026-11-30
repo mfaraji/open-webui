@@ -151,3 +151,61 @@ describe('links and resources', () => {
 		expect(host.copy).toHaveBeenCalledWith('Copied Tabriz');
 	});
 });
+
+describe('tool requests', () => {
+	const TOOL_SPEC = {
+		v: 1,
+		state: { city: 'Tabriz', days: 3 },
+		actions: {
+			refresh: { type: 'tool', tool: 'get_forecast', args: { city: '{{city}}', days: '{{days}}', note: 'for {{city}}' }, text: 'Refresh the forecast' },
+			sendRefresh: { type: 'tool', tool: 'get_forecast', args: { city: '{{city}}' }, text: 'Refresh', send: true }
+		},
+		root: { type: 'text', value: 'x' }
+	};
+
+	const build = (policy: Partial<GenUIPolicy['actions']> = {}, interactive = true) => {
+		const merged: GenUIPolicy = { ...DEFAULT_POLICY, actions: { ...DEFAULT_POLICY.actions, ...policy } };
+		const spec = validateSpec(TOOL_SPEC as unknown as JsonValue, merged).spec!;
+		const host: GenUIHost = {
+			t: (key) => key,
+			locale: () => 'en-US',
+			fillPrompt: vi.fn(),
+			submitPrompt: vi.fn(),
+			copy: vi.fn(async () => {}),
+			notify: vi.fn(),
+			openUrl: vi.fn(),
+			components: {}
+		};
+		const confirm = vi.fn(async () => true);
+		return { spec, host, confirm, rt: createRuntime({ spec, policy: merged, host, tools: [], interactive, Node: null, confirm }) };
+	};
+
+	it('compose a chat message with the tool and typed arguments, filled not sent', async () => {
+		const { rt, host, confirm } = build();
+		await rt.run('refresh');
+		expect(host.fillPrompt).toHaveBeenCalledWith('Refresh the forecast\n\n[tool: get_forecast {"city":"Tabriz","days":3,"note":"for Tabriz"}]');
+		expect(host.submitPrompt).not.toHaveBeenCalled();
+		expect(confirm).not.toHaveBeenCalled();
+	});
+
+	it('send only after confirmation when the admin allows sending', async () => {
+		const { rt, host, confirm } = build({ prompt: 'fill_or_send' });
+		await rt.run('sendRefresh');
+		expect(confirm).toHaveBeenCalledOnce();
+		expect(host.submitPrompt).toHaveBeenCalledWith('Refresh\n\n[tool: get_forecast {"city":"Tabriz"}]');
+	});
+
+	it('are removed when tool requests or prompts are disabled, and unavailable read-only', () => {
+		expect(build({ tools: false }).spec.actions.refresh).toBeUndefined();
+		expect(build({ prompt: 'off' }).spec.actions.refresh).toBeUndefined();
+		expect(build({}, false).rt.canRun('refresh')).toBe(false);
+	});
+
+	it('reject invalid tool names and oversized arguments', () => {
+		const bad = validateSpec(
+			{ v: 1, actions: { a: { type: 'tool', tool: 'rm -rf', text: 'x' }, b: { type: 'tool', tool: 'ok', text: 'x', args: { blob: 'x'.repeat(5000) } } }, root: { type: 'text', value: 'x' } } as unknown as JsonValue,
+			DEFAULT_POLICY
+		);
+		expect(bad.spec!.actions).toEqual({});
+	});
+});

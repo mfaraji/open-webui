@@ -20,6 +20,16 @@
 	$: sortable = props.sortable !== false;
 	$: limit = typeof props.maxRows === 'number' ? props.maxRows : 50;
 
+	let query = '';
+	$: needle = query.trim().toLocaleLowerCase(rt.host.locale());
+	$: filtered = needle
+		? rows.filter((row) =>
+				row.some((cell, index) =>
+					display(cell, columns[index] ?? { label: '' }).toLocaleLowerCase(rt.host.locale()).includes(needle)
+				)
+			)
+		: rows;
+
 	let sortIndex: number | null = null;
 	let sortDir: 'ascending' | 'descending' = 'ascending';
 	let showAll = false;
@@ -42,8 +52,8 @@
 
 	$: sorted =
 		sortIndex === null
-			? rows
-			: [...rows].sort((a, b) => {
+			? filtered
+			: [...filtered].sort((a, b) => {
 					const result = compare(a[sortIndex!], b[sortIndex!]);
 					return sortDir === 'ascending' ? result : -result;
 				});
@@ -71,6 +81,20 @@
 					: String(value);
 </script>
 
+{#if props.search && rows.length > 0}
+	<div class="mb-1.5 flex items-center gap-2">
+		<input
+			type="search"
+			class="genui-field w-full max-w-xs"
+			placeholder={t('Filter rows')}
+			aria-label={t('Filter rows')}
+			bind:value={query}
+		/>
+		{#if needle}
+			<span class="text-xs genui-muted" aria-live="polite">{filtered.length} / {rows.length}</span>
+		{/if}
+	</div>
+{/if}
 <div class="genui-surface overflow-x-auto">
 	<table class="w-full border-collapse text-sm">
 		{#if props.caption}
@@ -81,14 +105,14 @@
 				{#each columns as column, index}
 					<th
 						scope="col"
-						class="px-3 py-2 font-medium whitespace-nowrap {ALIGN[column.align ?? 'start']}"
+						class="px-3 {sortable ? 'py-1' : 'py-2'} font-medium whitespace-nowrap {ALIGN[column.align ?? 'start']}"
 						style={column.highlight ? 'background: color-mix(in srgb, var(--g-accent) 10%, transparent)' : undefined}
 						aria-sort={sortIndex === index ? sortDir : sortable ? 'none' : undefined}
 					>
 						{#if sortable}
 							<button
 								type="button"
-								class="inline-flex items-center gap-1 hover:underline"
+								class="inline-flex min-h-6 min-w-6 items-center gap-1 hover:underline"
 								on:click={() => toggleSort(index)}
 							>
 								<span dir="auto">{column.label}</span>

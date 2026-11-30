@@ -39,7 +39,9 @@
 
 	$: kind = props.kind as string;
 	$: labels = (Array.isArray(props.labels) ? props.labels : []) as string[];
-	$: series = (props.series ?? []) as Series[];
+	// A series whose data failed validation or binding (e.g. an invalid $expr) arrives without
+	// data; render it as empty rather than failing the whole view.
+	$: series = ((props.series ?? []) as Series[]).map((s) => (Array.isArray(s?.data) ? s : { ...s, data: [] }));
 	$: height = HEIGHTS[props.height ?? 'md'] ?? 260;
 	$: radial = kind === 'pie' || kind === 'doughnut';
 	$: locale = rt.host.locale();

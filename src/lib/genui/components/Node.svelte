@@ -38,6 +38,7 @@
 		class="genui-node min-w-0 {hideClass} {node.span ? 'genui-span' : ''}"
 		style={node.span ? `--g-span:${node.span}` : undefined}
 		data-genui-type={node.type}
+		data-genui-id={node.id}
 		id={node.id ? `genui-${node.id}` : undefined}
 		role={node.a11y?.label ? 'group' : undefined}
 		aria-label={node.a11y?.label}
