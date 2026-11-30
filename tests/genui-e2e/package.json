@@ -1,0 +1,11 @@
+{
+	"name": "genui-e2e",
+	"private": true,
+	"description": "Browser end-to-end tests for Generative UI (runs in Docker; see README.md).",
+	"scripts": {
+		"test": "playwright test"
+	},
+	"devDependencies": {
+		"@playwright/test": "1.49.1"
+	}
+}
