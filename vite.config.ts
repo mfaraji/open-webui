@@ -48,6 +48,8 @@ export default defineConfig({
 		esbuildOptions: { target: 'es2022' }
 	},
 	server: {
+		// Generative UI: the component catalog is shared with the backend (dev server only).
+		fs: { allow: ['backend/open_webui/genui'] },
 		proxy: {
 			'/api': {
 				target: backendTarget,
