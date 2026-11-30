@@ -1,6 +1,6 @@
 # Upstream maintenance
 
-`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.11.3` plus these Ashpazi commits:
+`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.13.3` (`git describe`: `v0.13.3-39-gb7b61fa86` before Generative UI) plus Ashpazi commits; the earliest ones were:
 
 - `1cf40b72e` build: raise Node heap limit for frontend build
 - `5e01fe603` feat: add PWA install prompt
@@ -35,6 +35,7 @@ Never rebase published `main`. During a conflict, accept new upstream behavior f
   - HTML preview: `utils/messagePreview.ts`, `Artifacts.svelte`, and the `getContents` branch in `Chat.svelte`.
   - Assistant naming: `utils/modelNames.ts` (Dana/دانا default, picker aliases) used by `ResponseMessage.svelte`, the model picker and a few chat components.
 - ChatGPT share links (`#https://chatgpt.com/share/...` and the fetch-URL tool): `retrieval/web/chatgpt_share.py` plus a hook right after `validate_url()` in `_get_content_from_url_sync` (`retrieval/utils.py`). The generic loader gets an empty bot-shell from chatgpt.com, so this fetches the share page with a browser User-Agent through the SSRF-safe session and decodes the React Router turbo-stream data embedded in it. It depends on ChatGPT's page format (`loaderData[...].serverResponse.data`); drift shows up as "Could not read the conversation from this ChatGPT link". Tests: `backend/tests/test_chatgpt_share.py`.
+- Generative UI (branch `feat/generative-ui`; docs in `docs/generative-ui/`): new code lives in `src/lib/genui/`, `backend/open_webui/genui/` (shared contract `catalog_v1.json`), `src/routes/genui-playground/` (dev-only), `tests/genui-e2e/`. Core touch points, all marked "Generative UI": `MarkdownTokens.svelte` (2 imports + 3-line `genui` dispatch before the `code` branch), `ContentRenderer.svelte` (`setContext('genui-message', …)`), `ResponseMessage.svelte` (Copy → text projection, TTS skips views), `fa-IR`/`en-US` translation keys, `SettingsModal.svelte` / `routes/(app)/admin/+layout.svelte` / `AdminTabIcon.svelte` (admin tab), `vite.config.ts` (`server.fs.allow` for the catalog), `backend/open_webui/main.py` (router mount), `utils/middleware.py` `background_tasks_handler` (strip genui fences). Hotspots: marked token shape and the `done` prop in `MarkdownTokens`, `ContentRenderer` props (`output`, `allowEmbeds`, `compactPreview`), function/filter APIs (`Functions`, `load_function_module_by_id`, `defaultFilterIds`), `add_or_update_system_message`, outlet persistence. Reapply the hunks after taking upstream; `docs/generative-ui/README.md` lists them with purposes.
 - Do not statically alias or change Telegram, scheduling, automation or gateway code for presentation work; none of the above touches them.
 
 When a patch changes upstream behavior, document the new baseline in this file and preserve a focused commit per concern where practical.
@@ -44,3 +45,5 @@ When a patch changes upstream behavior, document the new baseline in this file a
 Run `pytest backend/tests/test_chatgpt_share.py backend/tests/test_search_text.py`, `npm run check`, `npm run test:frontend`, `npx eslint . --no-fix`, and `npm run build`. Smoke-test Persian and English at mobile and desktop widths in light, dark, and OLED modes: authentication, chat/composer, mixed-language Markdown/code, sidebar, settings, workspace/admin, dialogs/menus, Drive attachment, and PWA installation.
 
 After deployment, verify through TLS that `/manifest.json`, `/static/web-app-manifest-512x512.png`, and `/.well-known/assetlinks.json` return the expected Ashpazi assets. Do not statically alias Open WebUI-owned manifest or icon routes from the private deployment directory.
+
+For Generative UI also run `npx vitest run src/lib/genui`, the backend genui tests in the app image (`docs/generative-ui/operations.md#testing`) and the Playwright suite in `tests/genui-e2e` (desktop and mobile).
