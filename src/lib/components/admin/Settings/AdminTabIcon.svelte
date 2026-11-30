@@ -74,6 +74,8 @@
 	<WrenchAlt {className} {strokeWidth} />
 {:else if id === 'apps'}
 	<Grid {className} {strokeWidth} />
+{:else if id === 'genui'}
+	<Grid {className} {strokeWidth} />
 {:else if id === 'documents'}
 	<Document {className} {strokeWidth} />
 {:else if id === 'web'}

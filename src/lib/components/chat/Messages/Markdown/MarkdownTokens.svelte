@@ -46,6 +46,8 @@
 	import HtmlToken from './HTMLToken.svelte';
 	import Clipboard from '$lib/components/icons/Clipboard.svelte';
 	import ColonFenceBlock from './ColonFenceBlock.svelte';
+	import GenUIFence from '$lib/genui/GenUIFence.svelte';
+	import { isGenUILang } from '$lib/genui/fence';
 
 	export let id: string;
 	export let chatId = '';
@@ -221,6 +223,9 @@
 				{onSourceClick}
 			/>
 		</svelte:element>
+	{:else if token.type === 'code' && !markdown?.document && isGenUILang(token.lang)}
+		<!-- Generative UI (src/lib/genui): declarative ```genui blocks render as native components. -->
+		<GenUIFence id={`${id}-${tokenIdx}`} code={token?.text ?? ''} raw={token?.raw ?? ''} {done} />
 	{:else if token.type === 'code'}
 		{#if markdown?.document || token.codeBlockStyle !== 'indented'}
 			<CodeBlock

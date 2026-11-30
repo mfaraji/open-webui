@@ -16,7 +16,7 @@
 		showTabs,
 		showEmbeds
 	} from '$lib/stores';
-	import { onDestroy, onMount, tick, getContext } from 'svelte';
+	import { onDestroy, onMount, tick, getContext, setContext } from 'svelte';
 	const i18n = getContext('i18n');
 
 	import Markdown from './Markdown.svelte';
@@ -105,6 +105,17 @@
 	export let onTaskClick = (e) => {};
 	export let onToolCallResolved = (e) => {};
 	export let onSetInputText = (text) => {};
+
+	// Generative UI (src/lib/genui): ```genui blocks bind to this message's tool results and
+	// may run actions only in an interactive (non read-only, non preview) message.
+	setContext('genui-message', {
+		get output() {
+			return output;
+		},
+		get interactive() {
+			return allowEmbeds && !compactPreview;
+		}
+	});
 
 	/** @type {HTMLDivElement | undefined} */
 	let contentContainerElement;

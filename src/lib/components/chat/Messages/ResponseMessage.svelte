@@ -46,6 +46,7 @@
 		removeDetails,
 		removeAllDetails
 	} from '$lib/utils';
+	import { hasGenUIFence, stripGenUIFences } from '$lib/genui/fence';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import {
 		assistantName,
@@ -268,6 +269,10 @@
 
 	const copyToClipboard = async (text) => {
 		text = removeAllDetails(text);
+		// Generative UI: copy interactive views as readable text, not their JSON spec.
+		if (hasGenUIFence(text)) {
+			text = (await import('$lib/genui/text')).genuiToText(text, message.output, $i18n.language);
+		}
 
 		if (($config?.ui?.response_watermark ?? '').trim() !== '') {
 			text = `${text}\n\n${$config?.ui?.response_watermark}`;
@@ -301,7 +306,8 @@
 			: $config?.audio?.tts?.voice);
 
 	const speak = async () => {
-		const content = visibleResponseContent;
+		// Generative UI: read the prose aloud, not view specs.
+		const content = stripGenUIFences(visibleResponseContent);
 		if (!content.trim().length) {
 			toast.info($i18n.t('No content to speak'));
 			return;
