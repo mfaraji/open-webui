@@ -19,7 +19,7 @@ EXAMPLE = {
     'root': {
         'type': 'card',
         'title': 'Berlin',
-        'subtitle': 'Partly cloudy',
+        'subtitle': 'Partly cloudy · updated 14:00',
         'icon': 'cloud-sun',
         'children': [
             {
@@ -34,7 +34,7 @@ EXAMPLE = {
             {
                 'type': 'chart',
                 'kind': 'line',
-                'title': 'Hourly temperature',
+                'title': 'Hourly temperature (forecast)',
                 'labels': ['09', '12', '15', '18'],
                 'series': [{'name': '°C', 'data': [12, 17, 19, 15]}],
             },
@@ -83,25 +83,31 @@ def component_lines(settings: GenUISettings) -> list[str]:
     return lines
 
 
+def tools_enabled(settings: GenUISettings) -> bool:
+    return settings.actions.tools and settings.actions.prompt != 'off'
+
+
 def action_lines(settings: GenUISettings) -> list[str]:
     catalog = get_catalog()
     enabled = {
         'prompt': settings.actions.prompt != 'off',
+        'tool': tools_enabled(settings),
         'link': settings.actions.link != 'off',
         'copy': settings.actions.copy_,
+    }
+    sends = settings.actions.prompt == 'fill_or_send'
+    descriptions = {
+        'prompt': 'a follow-up question/request put in the composer'
+        + ('; send:true sends it after the user confirms' if sends else ' for the user to send'),
+        'tool': 'ask to run a tool available in this chat (refresh, more detail); becomes a chat message, so the '
+        "user's tool permissions apply",
     }
     lines = []
     for name, definition in catalog['actions'].items():
         if not enabled.get(name, True):
             continue
-        props = {k: v for k, v in definition['props'].items() if k != 'confirm'}
-        desc = definition['desc'].split(';')[0]
-        if name == 'prompt':
-            if settings.actions.prompt == 'fill_or_send':
-                desc = 'put text in the chat composer; with send:true the user confirms and it is sent'
-            else:
-                props.pop('send', None)
-                desc = 'put text in the chat composer for the user to send'
+        props = {k: v for k, v in definition['props'].items() if k != 'confirm' and not (k == 'send' and not sends)}
+        desc = descriptions.get(name) or definition['desc'].split(';')[0]
         lines.append(f'- {name}({",".join(_prop_sig(k, v) for k, v in props.items())}): {desc}')
     return lines
 
@@ -119,56 +125,97 @@ def _build_cached(_key: str, settings_json: str) -> str:
     settings = GenUISettings.model_validate_json(settings_json)
     catalog = get_catalog()
     limits = settings.effective_limits()
+    allowed = set(settings.components or catalog['components'])
     tones = '|'.join(catalog['tones'])
     formats = '|'.join(catalog['formats'])
     icons = ' '.join(catalog['icons'])
 
     if settings.mode == 'on_request':
         when = (
-            'Use it ONLY when the user explicitly asks for a visual, chart, table, dashboard or interactive view. '
-            'Otherwise answer in normal Markdown.'
+            'Use it ONLY when the user explicitly asks for a visual, chart, table, dashboard or interactive view; '
+            'otherwise answer in normal Markdown.'
         )
     else:
-        when = (
-            'Use it when it clearly helps: several numbers or series, comparisons, schedules/events, progress, '
-            'choices the user can act on. Prefer plain Markdown for short or conversational answers, single facts, '
-            'opinions, explanations, code, or when the user asks for text.'
-        )
+        when = 'Decide per answer whether a view materially improves understanding; most answers need none.'
+
+    # Presentation guidance only names components the admin left enabled.
+    def has(*names):
+        return any(name in allowed for name in names)
+
+    fits = [
+        ('chart', 'numbers over time or across categories: a chart (line/area for time, bar for categories; pie '
+         'only for parts of a whole) with headline metrics; a table alone hides the trend'),
+        ('progress', 'progress toward a target, budget or limit: progress bars or a gauge'),
+        ('metric', 'a few headline numbers: metrics in a grid, inside a card that summarises one subject'),
+        ('table', 'records compared across attributes (sortable; search:true for long lists)'),
+        ('timeline', 'agendas, schedules, plans and step sequences (calendar for dates across a month)'),
+        ('form', 'several inputs the user must provide at once'),
+        ('slider', 'what-if exploration and calculators: inputs bound to state plus $expr results'),
+        ('diagram', 'architectures, flows and relationships (mermaid)'),
+    ]
+    fit_lines = [f'  - {text}' for name, text in fits if has(name) and (name != 'form' or settings.actions.forms)]
 
     parts = [
         '## Interactive UI (genui)',
-        'You can show an interactive view inside your answer by writing a fenced code block with the language '
-        '`genui` containing ONE JSON object. The chat renders it as native, themed UI. ' + when,
-        'Rules:',
-        '- Write a short lead sentence in normal prose before the block; keep the key facts readable in prose too.',
-        '- Usually at most one block per answer. Never invent component types, props or data; use only real data '
-        '(from tools, the conversation or your knowledge) and say when values are estimates.',
+        'You can add an interactive view to an answer with a fenced code block of language `genui` containing ONE '
+        'JSON object; the chat renders it as native, themed UI. ' + when,
+        'When to use a view:',
+        '- Keep plain text for greetings, conversation, single facts, short answers, opinions, explanations, advice, '
+        'code, or when the user asks for text. When unsure, use text.',
+        '- Use a view when the content is structured enough that seeing or exploring it beats reading it:',
+        *fit_lines,
+        '- Every component must carry information: no decorative icons, badges or cards, no placeholder sections. '
+        'Do not repeat the same values in prose, metrics and a table; prose gives the takeaway (1–3 sentences '
+        'before the block), the view holds the detail.',
+        'Data fidelity:',
+        '- Use only data from tool results, the conversation or well-established facts. Never invent, estimate or '
+        'pad values, dates or rows to complete a chart or table: show what exists and say what is missing.',
+        '- Tool results may be plain text or JSON; extract values faithfully with their units. For JSON results, '
+        'bind large data with $tool instead of copying it.',
+        '- Preserve sources, timestamps ("as of", "updated") and uncertainty (forecast, estimate, ranges), e.g. in a '
+        'card subtitle, caption or text node.',
+        'Interactions:',
+        '- Local and instant (no new message): tabs/segmented + when to switch views, sortable/searchable tables, '
+        'inputs and sliders bound to state with {"$expr":"..."} results for calculations and unit conversion.',
+        '- $expr: numbers, state keys, + - * / % ^, comparisons, && || !, c ? a : b, and min max abs round(x,digits) '
+        'floor ceil sqrt pow exp log log10 clamp sum avg count at(list,i) range(start,stop,step). Operations on lists '
+        'apply per item: round(p*(1+r/100)^range(0,n+1)) is a series. Allowed in text, number, boolean, labels and '
+        'data props and as when:{"$expr":...}. No strings: give options numeric values (0/1, 15/30) when a formula '
+        'depends on the choice, e.g. unit==1 ? c*9/5+32 : c.',
+    ]
+    if tools_enabled(settings):
+        parts += [
+            '- Server-backed: a tool action asks to run a tool you were given in this conversation, by its exact name '
+            '(refresh data, more detail); never name a tool you do not have, use a prompt action instead. Both only '
+            'prepare a chat message for the user; never claim they ran.',
+            '- A user message ending in [tool: name {json args}] came from such a button: call that tool with those '
+            'arguments if you have it (otherwise say it is unavailable), then answer.',
+        ]
+    elif settings.actions.prompt != 'off':
+        parts.append(
+            '- Server-backed: a prompt action prepares a follow-up message (e.g. "Refresh the data"); never claim it ran.'
+        )
+    parts += [
+        'Format:',
         f'- Envelope: {{"v":1,"title":str,"state":{{key:value}},"data":{{...}},"actions":{{name:action}},"root":node}}. '
-        'Valid JSON only: no comments, no trailing commas.',
-        '- Node: {"type":..., props..., "children":[nodes]}. Every node may also have id, '
-        'when:{"$state":key,"eq"|"neq"|"in"|"not":...} (show conditionally), a11y:{label,description}, '
-        'hide:narrow|wide, span (grid column span).',
-        '- Compose from generic primitives (a weather answer = card + grid of metrics + chart + tabs; a comparison = '
-        'table; a plan = timeline). Keep it compact: '
-        f'≤{limits["maxNodes"]} nodes, depth ≤{limits["maxDepth"]}, ≤{limits["maxRows"]} table rows, '
+        'Valid compact JSON only (no indentation, comments or trailing commas). Usually one block per answer.',
+        '- Node: {"type":..., props..., "children":[nodes]}. Any node may add id, '
+        'when:{"$state":key,"eq"|"neq"|"in"|"not":...}, a11y:{label,description}, hide:narrow|wide, span. '
+        f'Limits: ≤{limits["maxNodes"]} nodes, depth ≤{limits["maxDepth"]}, ≤{limits["maxRows"]} rows, '
         f'≤{limits["maxPoints"]} chart points.',
         f'- tone: {tones}. format: {formats}. gap: none|xs|sm|md|lg. align/justify: start|center|end'
         f'|stretch|baseline|between|around. icon: {icons}.',
-        '- Text props accept text or numbers and {{key}} templates filled from state. Data props (value, labels, '
-        'data, rows, items, options…) also accept bindings: {"$state":key}, {"$data":"/json/pointer"} into "data", '
-        'or {"$tool":"<tool name>","path":"/json/pointer"} into a JSON result returned by a tool earlier in THIS '
-        'response. Prefer $tool for large tool data instead of copying numbers.',
-        '- Inputs (checkbox, slider, select, date, input, segmented, tabs) store their value in state via bind:key; '
-        'other nodes react via $state bindings, when, and {{key}} templates.',
+        '- Text props accept {{key}} templates from state. Data props also accept {"$state":key}, '
+        '{"$data":"/pointer"} into "data", {"$tool":"<tool name>","path":"/pointer"} into a JSON tool result from '
+        'THIS response, or {"$expr":...}. Inputs store values in state via bind:key.',
         'Components (* = required):',
         *component_lines(settings),
     ]
     actions = action_lines(settings)
     if actions:
         parts += [
-            'Actions: declare once in "actions", reference by name via on:{event:name}. Never create actions for things '
-            'you cannot do; work needing a tool goes through a prompt action the user sends. Any action accepts '
-            'confirm:"question" for sensitive or irreversible steps.',
+            'Actions: declare in "actions", reference via on:{event:name}. Add confirm:"question" for sensitive or '
+            'irreversible steps. Only offer actions that make sense for this answer.',
             *actions,
         ]
     else:
@@ -183,8 +230,12 @@ def _build_cached(_key: str, settings_json: str) -> str:
         example.pop('actions')
         example['root']['children'] = [c for c in example['root']['children'] if c['type'] != 'button']
     parts += [
-        '- Accessibility: give images alt text, charts a title, icons a label when they carry meaning.',
+        '- Accessibility: alt text for images, a title for charts, a label for meaningful icons.',
         'Example:',
         '```genui\n' + json.dumps(example, ensure_ascii=False, separators=(',', ':')) + '\n```',
     ]
     return '\n'.join(parts)
+
+
+if __name__ == '__main__':  # python -m open_webui.genui.prompt  → print the default instructions
+    print(build_instructions(GenUISettings()))
