@@ -111,6 +111,7 @@
 		{#if linkToken.noteId && !markdown?.document && markdown?.allowRemoteContent !== false}
 			<NoteLinkToken noteId={linkToken.noteId} href={linkToken.href} />
 		{:else if token.tokens && !linkToken.isAutolink}
+			<bdi><!-- ashpazi-hook: isolate link text from surrounding Persian/English -->
 			<a
 				href={linkToken.safeHref}
 				target="_blank"
@@ -120,7 +121,9 @@
 			>
 				<svelte:self id={`${id}-a`} tokens={token.tokens} {sourceIds} {onSourceClick} {done} />
 			</a>
+			</bdi>
 		{:else}
+			<bdi><!-- ashpazi-hook -->
 			<a
 				href={linkToken.safeHref}
 				target="_blank"
@@ -128,6 +131,7 @@
 				title={token.title}
 				on:click={(e) => handleLinkClick(e, linkToken.href)}>{linkToken.text}</a
 			>
+			</bdi>
 		{/if}
 	{:else if token.type === 'image'}
 		{#if terminalDocument?.localPath(token.href)}

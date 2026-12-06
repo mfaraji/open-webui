@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
+	import { hasConfiguredName } from '$ashpazi/lib/utils/modelNames'; // ashpazi-hook
 	export let onComment: (request: CommentsRequest) => void;
 	import { marked } from 'marked';
 
@@ -60,7 +61,9 @@
 	id="model-option-{index}"
 	role="option"
 	aria-selected={isSelected}
-	aria-label={$i18n.t('Select {{modelName}} model', { modelName: item.label })}
+	aria-label={$i18n.t('Select {{modelName}} model', {
+		modelName: item.label === item.value ? item.label : `${item.label} (${item.value})` // ashpazi-hook: show the exact ID
+	})}
 	aria-describedby={localizedDescription ? `model-description-${index}` : undefined}
 	class="focus-ring group/item relative flex h-8 w-full cursor-pointer select-none items-center rounded-xl px-2 text-left text-[0.8125rem] font-normal text-gray-700 outline-hidden transition-colors duration-75 dark:text-gray-100 {($settings?.highContrastMode ??
 	false)
@@ -105,7 +108,7 @@
 			<div class="flex items-center min-w-fit">
 				<Tooltip content={$user?.role === 'admin' ? (item?.value ?? '') : ''} placement="top-start">
 					<img
-						src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${item.model.id}&lang=${$i18n.language}`}
+						src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${item.model.id}${hasConfiguredName(item.model) ? `&lang=${$i18n.language}` : ''}`}
 						alt={$i18n.t('{{modelName}} profile image', { modelName: item.label })}
 						class="flex size-4 items-center rounded-full"
 						loading="lazy"

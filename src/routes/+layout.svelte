@@ -54,6 +54,9 @@
 	import { updated } from '$app/state';
 
 	import i18n, { initI18n, getLanguages, changeLanguage } from '$lib/i18n';
+	import { initAshpaziI18n } from '$ashpazi/lib/i18n/boot'; // ashpazi-hook
+	import PWAInstallPrompt from '$ashpazi/components/PWAInstallPrompt.svelte'; // ashpazi-hook
+	import ConnectionPill from '$ashpazi/components/ConnectionPill.svelte'; // ashpazi-hook
 
 	import '../tailwind.css';
 	import '../app.css';
@@ -180,8 +183,14 @@
 			}
 
 			disconnectWarningShown = true;
-			toast.warning($i18n.t('Connection lost. Reconnecting...'));
+			// ashpazi-hook: <ConnectionPill> replaces the toast, which vanishes while still offline
 		}, resumeDelay + DISCONNECT_TOAST_DELAY_MS);
+	};
+
+	// ashpazi-hook: skip socket.io's backoff when the page returns or the network comes back;
+	// mobile browsers often resume with a dead socket mid-reply.
+	const reconnectNow = () => {
+		if ($socket && !$socket.connected && localStorage.token) $socket.connect();
 	};
 
 	const setupSocket = async (enableWebsocket) => {
@@ -1276,6 +1285,7 @@
 
 			if ($socket && !$socket.connected) {
 				scheduleDisconnectToast();
+				reconnectNow(); // ashpazi-hook
 			}
 		};
 
@@ -1291,6 +1301,7 @@
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 		window.addEventListener('pagehide', handlePageHidden);
 		window.addEventListener('pageshow', handlePageVisible);
+		window.addEventListener('online', reconnectNow); // ashpazi-hook
 
 		// Call visibility change handler initially to set state on load
 		handleVisibilityChange();
@@ -1360,17 +1371,8 @@
 		// Initialize i18n even if we didn't get a backend config,
 		// so `/error` can show something that's not `undefined`.
 
-		await initI18n(backendConfig?.default_locale, backendConfig?.i18n ?? {});
-		if (!localStorage.locale) {
-			const languages = await getLanguages();
-			const browserLanguages = navigator.languages
-				? navigator.languages
-				: [navigator.language || navigator.userLanguage];
-			const lang = backendConfig?.default_locale
-				? backendConfig.default_locale
-				: bestMatchingLanguage(languages, browserLanguages, 'en-US');
-			await changeLanguage(lang);
-		}
+		// ashpazi-hook: locale order is URL > explicit choice > deployment default > browser
+		await initAshpaziI18n(backendConfig);
 
 		if (backendConfig) {
 			// Save Backend Status to Store
@@ -1470,6 +1472,7 @@
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			window.removeEventListener('pagehide', handlePageHidden);
 			window.removeEventListener('pageshow', handlePageVisible);
+			window.removeEventListener('online', reconnectNow); // ashpazi-hook
 			window.removeEventListener('beforeunload', beforeUnloadHandler);
 			unsubscribeQueueUser();
 		};
@@ -1549,6 +1552,9 @@
 		<CommentsHost />
 	</div>
 {/if}
+
+<PWAInstallPrompt /> <!-- ashpazi-hook -->
+<ConnectionPill warned={disconnectWarningShown} onRetry={reconnectNow} /> <!-- ashpazi-hook -->
 
 {#if $config?.features.enable_community_sharing}
 	<SyncStatsModal bind:show={showSyncStatsModal} eventData={syncStatsEventData} />

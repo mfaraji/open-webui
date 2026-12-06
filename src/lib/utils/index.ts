@@ -5,6 +5,7 @@ import sha256 from 'js-sha256';
 import { parse as parseYaml } from 'yaml';
 import DOMPurify, { type UponSanitizeAttributeHookEvent } from 'dompurify';
 import { WEBUI_BASE_URL } from '$lib/constants';
+import { getActiveLocale, patchRelativeTimeDigits } from '$ashpazi/lib/utils/hooks'; // ashpazi-hook
 import type { FileNavOpenRequest } from '$lib/stores';
 import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
 
@@ -18,6 +19,7 @@ dayjs.extend(relativeTime);
 dayjs.extend(isToday);
 dayjs.extend(isYesterday);
 dayjs.extend(localizedFormat);
+patchRelativeTimeDigits(dayjs); // ashpazi-hook: Persian digits in "13 hours ago"
 
 import { TTS_RESPONSE_SPLIT } from '$lib/types';
 
@@ -1214,7 +1216,7 @@ export const getPromptVariables = (user_name, user_location, user_email = '') =>
 		'{{CURRENT_TIME}}': getFormattedTime(),
 		'{{CURRENT_WEEKDAY}}': getWeekday(),
 		'{{CURRENT_TIMEZONE}}': getUserTimezone(),
-		'{{USER_LANGUAGE}}': localStorage.getItem('locale') || 'en-US'
+		'{{USER_LANGUAGE}}': getActiveLocale() // ashpazi-hook: the language actually shown, not just a saved choice
 	};
 };
 

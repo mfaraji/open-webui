@@ -10,7 +10,8 @@
 
 	import { toast } from 'svelte-sonner';
 
-	import { onMount, getContext } from 'svelte';
+	import { onMount, onDestroy, getContext } from 'svelte'; // ashpazi-hook: onDestroy
+	import { holdAuthLocale } from '$ashpazi/lib/i18n/authLocale'; // ashpazi-hook
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 
@@ -182,7 +183,12 @@
 
 	let onboarding = false;
 
+	const authLocale = holdAuthLocale(); // ashpazi-hook: the login page is always English
+	onDestroy(authLocale.restore); // ashpazi-hook
+
 	onMount(async () => {
+		await authLocale.hold(); // ashpazi-hook
+
 		const redirectPath = $page.url.searchParams.get('redirect');
 		const logout = $page.url.searchParams.get('state') === 'logout';
 

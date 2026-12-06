@@ -1,6 +1,7 @@
 <script lang="ts">
 	import MessageComposerShell from '$lib/components/common/MessageComposerShell.svelte';
 	import { toast } from 'svelte-sonner';
+	import { getActiveLocale } from '$ashpazi/lib/i18n/locale'; // ashpazi-hook
 	import { v4 as uuidv4 } from 'uuid';
 
 	import { tick, getContext, onMount } from 'svelte';
@@ -235,7 +236,7 @@
 		}
 
 		if (text.includes('{{USER_LANGUAGE}}')) {
-			const language = localStorage.getItem('locale') || 'en-US';
+			const language = getActiveLocale(); // ashpazi-hook
 			text = text.replaceAll('{{USER_LANGUAGE}}', language);
 		}
 

@@ -253,7 +253,7 @@
 			return _item;
 		}),
 		{
-			keys: ['value', 'tags', 'modelName'],
+			keys: ['value', 'label', 'tags', 'modelName'], // ashpazi-hook: search the shown label (aliases) too
 			threshold: 0.4
 		}
 	);
@@ -934,7 +934,7 @@
 				);
 			}}
 		>
-			<span class="min-w-0 flex-1 truncate">{triggerLabel}</span>
+			<span class="min-w-0 flex-1 truncate" dir="auto" title={triggerLabel}>{triggerLabel}</span> <!-- ashpazi-hook -->
 			<ChevronDown className="ml-1 size-2.5 shrink-0 self-center" strokeWidth="2.5" />
 		</div>
 	</button>
