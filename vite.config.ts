@@ -1,7 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import { resolveBuildInfo } from './scripts/build-info.js';
-import { ashpaziOverrides } from './src/ashpazi/build/vite-plugin';
+import { ashpaziOverrides } from './src/ashpazi/vite/vite-plugin';
 
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 

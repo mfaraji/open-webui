@@ -24,7 +24,7 @@ Frontend customisations live in `src/ashpazi`; upstream files carry only short, 
 
 | Part | Where | How it reaches the app |
 |---|---|---|
-| Component/module overrides | `src/ashpazi/overrides/<path under src/lib>` | `build/vite-plugin.ts` resolves any `src/lib/<path>` import to the override when one exists (works for `$lib/...` and relative imports). An override reaches the original with `import ... from '$lib/<path>?upstream'`. |
+| Component/module overrides | `src/ashpazi/overrides/<path under src/lib>` | `vite/vite-plugin.ts` resolves any `src/lib/<path>` import to the override when one exists (works for `$lib/...` and relative imports). An override reaches the original with `import ... from '$lib/<path>?upstream'`. |
 | Override ledger | `src/ashpazi/overrides/manifest.json` | Records the upstream git blob each override was copied from. `npm run ashpazi:check` lists overrides whose upstream file changed (review each against the upstream diff) or vanished (error). |
 | Theme | `src/ashpazi/theme/` (tokens, base, rtl, components, `theme.css` for Tailwind `@theme`) | `src/ashpazi/theme/index.css` imported once in `src/routes/+layout.svelte`; `theme.css` imported once in `src/tailwind.css`. |
 | Pre-paint boot | `static/ashpazi/boot.js` | `<script src="/ashpazi/boot.js">` in `src/app.html`, right after upstream's theme script: locale/direction, `data-theme`, browser theme colour, splash colours. |
