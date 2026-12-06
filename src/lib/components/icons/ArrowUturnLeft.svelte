@@ -3,7 +3,7 @@
 	export let strokeWidth = '1.5';
 </script>
 
-<svg
+<svg data-directional-icon
 	aria-hidden="true"
 	xmlns="http://www.w3.org/2000/svg"
 	fill="none"

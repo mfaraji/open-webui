@@ -769,7 +769,7 @@
 					aria-checked={multiSelected}
 					disabled={readonly || $selectionBusy}
 					aria-label={$i18n.t('Select {{name}}', { name: title })}
-					class="mr-2 flex size-3.5 shrink-0 self-center items-center justify-center rounded border disabled:opacity-40 {multiSelected
+					class="me-2 flex size-3.5 shrink-0 self-center items-center justify-center rounded border disabled:opacity-40 {multiSelected
 						? 'border-gray-900 bg-gray-900 text-white dark:border-gray-200 dark:bg-gray-200 dark:text-gray-900'
 						: 'border-gray-300 dark:border-gray-600'}"
 					on:click|stopPropagation={(event) => chatSelection?.select(id, event.shiftKey)}

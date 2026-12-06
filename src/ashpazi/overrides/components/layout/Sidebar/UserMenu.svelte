@@ -199,13 +199,13 @@
 
 								<Tooltip
 									content={$user?.status_message}
-									className="self-center line-clamp-2 flex-1 text-left"
+									className="self-center line-clamp-2 flex-1 text-start"
 								>
 									{$user?.status_message}
 								</Tooltip>
 							</button>
 
-							<div class="self-center mr-2">
+							<div class="self-center me-2">
 								<Tooltip content={$i18n.t('Clear status')}>
 									<button
 										role="menuitem"
