@@ -111,7 +111,7 @@
 		{#if linkToken.noteId && !markdown?.document && markdown?.allowRemoteContent !== false}
 			<NoteLinkToken noteId={linkToken.noteId} href={linkToken.href} />
 		{:else if token.tokens && !linkToken.isAutolink}
-			<bdi><!-- ashpazi-hook: isolate link text from surrounding Persian/English -->
+			<bdi><!-- dana-hook: isolate link text from surrounding Persian/English -->
 			<a
 				href={linkToken.safeHref}
 				target="_blank"
@@ -123,7 +123,7 @@
 			</a>
 			</bdi>
 		{:else}
-			<bdi><!-- ashpazi-hook -->
+			<bdi><!-- dana-hook -->
 			<a
 				href={linkToken.safeHref}
 				target="_blank"

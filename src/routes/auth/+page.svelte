@@ -10,8 +10,8 @@
 
 	import { toast } from 'svelte-sonner';
 
-	import { onMount, onDestroy, getContext } from 'svelte'; // ashpazi-hook: onDestroy
-	import { holdAuthLocale } from '$ashpazi/lib/i18n/authLocale'; // ashpazi-hook
+	import { onMount, onDestroy, getContext } from 'svelte'; // dana-hook: onDestroy
+	import { holdAuthLocale } from '$dana/lib/i18n/authLocale'; // dana-hook
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 
@@ -183,11 +183,11 @@
 
 	let onboarding = false;
 
-	const authLocale = holdAuthLocale(); // ashpazi-hook: the login page is always English
-	onDestroy(authLocale.restore); // ashpazi-hook
+	const authLocale = holdAuthLocale(); // dana-hook: the login page is always English
+	onDestroy(authLocale.restore); // dana-hook
 
 	onMount(async () => {
-		await authLocale.hold(); // ashpazi-hook
+		await authLocale.hold(); // dana-hook
 
 		const redirectPath = $page.url.searchParams.get('redirect');
 		const logout = $page.url.searchParams.get('state') === 'logout';

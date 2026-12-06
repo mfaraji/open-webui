@@ -253,7 +253,7 @@
 			return _item;
 		}),
 		{
-			keys: ['value', 'label', 'tags', 'modelName'], // ashpazi-hook: search the shown label (aliases) too
+			keys: ['value', 'label', 'tags', 'modelName'], // dana-hook: search the shown label (aliases) too
 			threshold: 0.4
 		}
 	);
@@ -934,7 +934,7 @@
 				);
 			}}
 		>
-			<span class="min-w-0 flex-1 truncate" dir="auto" title={triggerLabel}>{triggerLabel}</span> <!-- ashpazi-hook -->
+			<span class="min-w-0 flex-1 truncate" dir="auto" title={triggerLabel}>{triggerLabel}</span> <!-- dana-hook -->
 			<ChevronDown className="ms-1 size-2.5 shrink-0 self-center" strokeWidth="2.5" />
 		</div>
 	</button>

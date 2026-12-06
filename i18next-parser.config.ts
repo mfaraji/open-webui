@@ -21,8 +21,8 @@ export default {
 	namespaceSeparator: false,
 	output: 'src/lib/i18n/locales/$LOCALE/$NAMESPACE.json',
 	pluralSeparator: '_',
-	// src/ashpazi/** has its own catalogs (src/ashpazi/i18n); keep its keys out of upstream's files.
-	input: ['src/**/*.{js,ts,svelte}', '!src/ashpazi/**'],
+	// src/dana/** has its own catalogs (src/dana/i18n); keep its keys out of upstream's files.
+	input: ['src/**/*.{js,ts,svelte}', '!src/dana/**'],
 	sort: true,
 	verbose: true,
 	failOnWarnings: false,

@@ -7,7 +7,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	import Sidebar from '$lib/components/icons/Sidebar.svelte';
-	import AdminShell from '$ashpazi/components/admin/AdminShell.svelte'; // ashpazi-hook
+	import AdminShell from '$dana/components/admin/AdminShell.svelte'; // dana-hook
 
 	const i18n = getContext('i18n');
 
@@ -65,7 +65,7 @@
 					</div>
 				{/if}
 
-				<!-- ashpazi-hook: upstream's tab row stays but is hidden; <AdminShell> below has the grouped navigation -->
+				<!-- dana-hook: upstream's tab row stays but is hidden; <AdminShell> below has the grouped navigation -->
 				<div class="hidden">
 				<div class="flex w-full items-center">
 					<div
@@ -114,6 +114,6 @@
 			</div>
 		</nav>
 
-		<AdminShell><slot /></AdminShell> <!-- ashpazi-hook -->
+		<AdminShell><slot /></AdminShell> <!-- dana-hook -->
 	</div>
 {/if}

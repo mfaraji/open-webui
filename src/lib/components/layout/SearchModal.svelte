@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext, onDestroy, tick } from 'svelte';
-	import { localizeDigits } from '$ashpazi/lib/utils/digits'; // ashpazi-hook
+	import { localizeDigits } from '$dana/lib/utils/digits'; // dana-hook
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import { folders, mobile, settings, tags } from '$lib/stores';
@@ -587,7 +587,7 @@
 						>{loading
 							? $i18n.t('Searching…')
 							: results.length
-								? localizeDigits(`${results.length}${hasMore ? '+' : ''}`, $i18n.language) // ashpazi-hook: Persian digits
+								? localizeDigits(`${results.length}${hasMore ? '+' : ''}`, $i18n.language) // dana-hook: Persian digits
 								: ''}</span
 					>
 				</div>

@@ -113,7 +113,7 @@
 				AbortSignal.timeout(120000)
 			]);
 			const text = `${app.server_id}: ${name}\n${JSON.stringify(args ?? {}, null, 2)}`;
-			// ashpazi-hook: tools the (trusted) server flagged confirm inside the app instead of with this dialog
+			// dana-hook: tools the (trusted) server flagged confirm inside the app instead of with this dialog
 			if (
 				!(resource.auto_approve ?? []).includes(name) &&
 				!(await requestConfirmation($i18n.t('Tool call'), text, signal))

@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import './ashpazi/theme/theme.css'; /* ashpazi-hook: @theme additions (colour aliases, stream-dot) */
+@import './dana/theme/theme.css'; /* dana-hook: @theme additions (colour aliases, stream-dot) */
 
 @config '../tailwind.config.js';
 

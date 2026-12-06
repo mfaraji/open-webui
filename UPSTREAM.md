@@ -1,6 +1,6 @@
 # Upstream maintenance
 
-`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.13.3` plus the Ashpazi overlay (below) and these Ashpazi commits:
+`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.13.3` plus the Dana overlay (below) and these Ashpazi commits:
 
 - `1cf40b72e` build: raise Node heap limit for frontend build
 - `5e01fe603` feat: add PWA install prompt
@@ -16,27 +16,27 @@ git switch -c upgrade/open-webui-vX.Y.Z main
 git merge --no-ff vX.Y.Z
 ```
 
-Never rebase published `main`. During a conflict, accept new upstream behavior first and then reapply the smallest Ashpazi presentation or integration patch needed.
+Never rebase published `main`. During a conflict, accept new upstream behavior first and then reapply the smallest Dana presentation or integration patch needed.
 
-## Ashpazi overlay (`src/ashpazi`)
+## Dana overlay (`src/dana`)
 
-Frontend customisations live in `src/ashpazi`; upstream files carry only short, marked hook lines. After any upstream merge, work through this list instead of resolving conflicts file by file.
+Frontend customisations live in `src/dana`; upstream files carry only short, marked hook lines. After any upstream merge, work through this list instead of resolving conflicts file by file.
 
 | Part | Where | How it reaches the app |
 |---|---|---|
-| Component/module overrides | `src/ashpazi/overrides/<path under src/lib>` | `vite/vite-plugin.ts` resolves any `src/lib/<path>` import to the override when one exists (works for `$lib/...` and relative imports). An override reaches the original with `import ... from '$lib/<path>?upstream'`. |
-| Override ledger | `src/ashpazi/overrides/manifest.json` | Records the upstream git blob each override was copied from. `npm run ashpazi:check` lists overrides whose upstream file changed (review each against the upstream diff) or vanished (error). |
-| Theme | `src/ashpazi/theme/` (tokens, base, rtl, components, `theme.css` for Tailwind `@theme`) | `src/ashpazi/theme/index.css` imported once in `src/routes/+layout.svelte`; `theme.css` imported once in `src/tailwind.css`. |
-| Pre-paint boot | `static/ashpazi/boot.js` | `<script src="/ashpazi/boot.js">` in `src/app.html`, right after upstream's theme script: locale/direction, `data-theme`, browser theme colour, splash colours. |
-| Our modules | `src/ashpazi/{components,lib}`, alias `$ashpazi` | Imported by overrides and hook lines. |
-| Strings | `src/ashpazi/i18n/{en-US,fa-IR}.json` | Merged over the bundled catalogue in the `i18n/index.ts` override; excluded from `i18n:parse`. |
-| RTL class swaps | `scripts/ashpazi/rtl-codemod.mjs` over `rtl-codemod.files.json` | Not hand-edited. After a merge: take upstream's version of each listed file, run `node scripts/ashpazi/rtl-codemod.mjs`, commit separately. `--check` lists files not yet converted. |
+| Component/module overrides | `src/dana/overrides/<path under src/lib>` | `vite/vite-plugin.ts` resolves any `src/lib/<path>` import to the override when one exists (works for `$lib/...` and relative imports). An override reaches the original with `import ... from '$lib/<path>?upstream'`. |
+| Override ledger | `src/dana/overrides/manifest.json` | Records the upstream git blob each override was copied from. `npm run dana:check` lists overrides whose upstream file changed (review each against the upstream diff) or vanished (error). |
+| Theme | `src/dana/theme/` (tokens, base, rtl, components, `theme.css` for Tailwind `@theme`) | `src/dana/theme/index.css` imported once in `src/routes/+layout.svelte`; `theme.css` imported once in `src/tailwind.css`. |
+| Pre-paint boot | `static/dana/boot.js` | `<script src="/dana/boot.js">` in `src/app.html`, right after upstream's theme script: locale/direction, `data-theme`, browser theme colour, splash colours. |
+| Our modules | `src/dana/{components,lib}`, alias `$dana` | Imported by overrides and hook lines. |
+| Strings | `src/dana/i18n/{en-US,fa-IR}.json` | Merged over the bundled catalogue in the `i18n/index.ts` override; excluded from `i18n:parse`. |
+| RTL class swaps | `scripts/dana/rtl-codemod.mjs` over `rtl-codemod.files.json` | Not hand-edited. After a merge: take upstream's version of each listed file, run `node scripts/dana/rtl-codemod.mjs`, commit separately. `--check` lists files not yet converted. |
 
-`ASHPAZI_UI=0` (Docker build arg, default `1`) turns off overrides and the theme import for a plain-upstream UI. The hook lines, `boot.js` and the locale/Persian-digit behaviour they provide stay active; use it to compare layouts and to isolate regressions.
+`DANA_UI=0` (Docker build arg, default `1`) turns off overrides and the theme import for a plain-upstream UI. The hook lines, `boot.js` and the locale/Persian-digit behaviour they provide stay active; use it to compare layouts and to isolate regressions.
 
 ### Hook lines
 
-Every edit in an upstream file is marked `ashpazi-hook` (`npm run ashpazi:check -- --hooks` lists them). Re-apply from the diff against the upstream tag after a merge. Files with hooks:
+Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --hooks` lists them). Re-apply from the diff against the upstream tag after a merge. Files with hooks:
 
 - `src/routes/+layout.svelte` (theme CSS import, locale boot, reconnect on resume/online, PWA prompt, connection pill)
 - `src/routes/auth/+page.svelte` (login page always English), `src/routes/(app)/admin/+layout.svelte` (upstream tab row hidden, `AdminShell` navigation)
@@ -50,13 +50,13 @@ Every edit in an upstream file is marked `ashpazi-hook` (`npm run ashpazi:check 
 
 ### Overrides and why
 
-Copied verbatim from upstream with Ashpazi changes (Phase 3 of the redesign rewrites most of these): `layout/Sidebar.svelte`, `layout/Sidebar/{ChatItem,UserMenu}.svelte`, `chat/{MessageInput,Placeholder,Suggestions,ModelSelector,Artifacts}.svelte`, `chat/MessageInput/InputMenu.svelte`, `chat/Messages/{UserMessage,ResponseMessage}.svelte`, `chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte`, `chat/Settings/Integrations.svelte`, `common/{Dropdown,MobileSwipePanel}.svelte`, `i18n/index.ts`. Thin override: `utils/localizedContent.ts` (re-exports upstream; adds Persian-first prompt suggestions and makes `resolveLocalizedModelName` return the picker name with aliases, so every caller, including workspace pages, shows the same name).
+Copied verbatim from upstream with Dana changes (Phase 3 of the redesign rewrites most of these): `layout/Sidebar.svelte`, `layout/Sidebar/{ChatItem,UserMenu}.svelte`, `chat/{MessageInput,Placeholder,Suggestions,ModelSelector,Artifacts}.svelte`, `chat/MessageInput/InputMenu.svelte`, `chat/Messages/{UserMessage,ResponseMessage}.svelte`, `chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte`, `chat/Settings/Integrations.svelte`, `common/{Dropdown,MobileSwipePanel}.svelte`, `i18n/index.ts`. Thin override: `utils/localizedContent.ts` (re-exports upstream; adds Persian-first prompt suggestions and makes `resolveLocalizedModelName` return the picker name with aliases, so every caller, including workspace pages, shows the same name).
 
 ### Merging an upstream release
 
 1. `git merge --no-ff vX.Y.Z` on `upgrade/open-webui-vX.Y.Z`.
 2. For files listed in `rtl-codemod.files.json`: take upstream's version, rerun the codemod. Files with hook lines: take upstream's version, re-apply the hooks above.
-3. `npm run ashpazi:check`: for each drifted override, diff upstream between the old and new blob, merge the change into the override, then `node scripts/ashpazi/check-overrides.mjs --adopt`-style re-record (or `--record <path> --upstream-ref HEAD`).
+3. `npm run dana:check`: for each drifted override, diff upstream between the old and new blob, merge the change into the override, then `node scripts/dana/check-overrides.mjs --adopt`-style re-record (or `--record <path> --upstream-ref HEAD`).
 4. Run the regression checks below.
 
 ## Patch inventory and hotspots

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
-	import { hasConfiguredName } from '$ashpazi/lib/utils/modelNames'; // ashpazi-hook
+	import { hasConfiguredName } from '$dana/lib/utils/modelNames'; // dana-hook
 	export let onComment: (request: CommentsRequest) => void;
 	import { marked } from 'marked';
 
@@ -62,7 +62,7 @@
 	role="option"
 	aria-selected={isSelected}
 	aria-label={$i18n.t('Select {{modelName}} model', {
-		modelName: item.label === item.value ? item.label : `${item.label} (${item.value})` // ashpazi-hook: show the exact ID
+		modelName: item.label === item.value ? item.label : `${item.label} (${item.value})` // dana-hook: show the exact ID
 	})}
 	aria-describedby={localizedDescription ? `model-description-${index}` : undefined}
 	class="focus-ring group/item relative flex h-8 w-full cursor-pointer select-none items-center rounded-xl px-2 text-start text-[0.8125rem] font-normal text-gray-700 outline-hidden transition-colors duration-75 dark:text-gray-100 {($settings?.highContrastMode ??

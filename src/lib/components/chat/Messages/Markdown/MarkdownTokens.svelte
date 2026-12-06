@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { decode } from 'html-entities';
-	import { logicalAlign } from '$ashpazi/lib/utils/hooks'; // ashpazi-hook
+	import { logicalAlign } from '$dana/lib/utils/hooks'; // dana-hook
 	import { onMount, getContext } from 'svelte';
 	import type { Readable } from 'svelte/store';
 	import type { Action } from 'svelte/action';

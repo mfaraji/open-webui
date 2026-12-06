@@ -54,13 +54,13 @@
 	import { updated } from '$app/state';
 
 	import i18n, { initI18n, getLanguages, changeLanguage } from '$lib/i18n';
-	import { initAshpaziI18n } from '$ashpazi/lib/i18n/boot'; // ashpazi-hook
-	import PWAInstallPrompt from '$ashpazi/components/PWAInstallPrompt.svelte'; // ashpazi-hook
-	import ConnectionPill from '$ashpazi/components/ConnectionPill.svelte'; // ashpazi-hook
+	import { initDanaI18n } from '$dana/lib/i18n/boot'; // dana-hook
+	import PWAInstallPrompt from '$dana/components/PWAInstallPrompt.svelte'; // dana-hook
+	import ConnectionPill from '$dana/components/ConnectionPill.svelte'; // dana-hook
 
 	import '../tailwind.css';
 	import '../app.css';
-	import '$ashpazi/theme/index.css'; // ashpazi-hook: Ashpazi theme, after upstream CSS
+	import '$dana/theme/index.css'; // dana-hook: Dana theme, after upstream CSS
 	import 'tippy.js/dist/tippy.css';
 
 	import { executeToolServer, getBackendConfig, getModels, getVersion } from '$lib/apis';
@@ -183,11 +183,11 @@
 			}
 
 			disconnectWarningShown = true;
-			// ashpazi-hook: <ConnectionPill> replaces the toast, which vanishes while still offline
+			// dana-hook: <ConnectionPill> replaces the toast, which vanishes while still offline
 		}, resumeDelay + DISCONNECT_TOAST_DELAY_MS);
 	};
 
-	// ashpazi-hook: skip socket.io's backoff when the page returns or the network comes back;
+	// dana-hook: skip socket.io's backoff when the page returns or the network comes back;
 	// mobile browsers often resume with a dead socket mid-reply.
 	const reconnectNow = () => {
 		if ($socket && !$socket.connected && localStorage.token) $socket.connect();
@@ -1285,7 +1285,7 @@
 
 			if ($socket && !$socket.connected) {
 				scheduleDisconnectToast();
-				reconnectNow(); // ashpazi-hook
+				reconnectNow(); // dana-hook
 			}
 		};
 
@@ -1301,7 +1301,7 @@
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 		window.addEventListener('pagehide', handlePageHidden);
 		window.addEventListener('pageshow', handlePageVisible);
-		window.addEventListener('online', reconnectNow); // ashpazi-hook
+		window.addEventListener('online', reconnectNow); // dana-hook
 
 		// Call visibility change handler initially to set state on load
 		handleVisibilityChange();
@@ -1371,8 +1371,8 @@
 		// Initialize i18n even if we didn't get a backend config,
 		// so `/error` can show something that's not `undefined`.
 
-		// ashpazi-hook: locale order is URL > explicit choice > deployment default > browser
-		await initAshpaziI18n(backendConfig);
+		// dana-hook: locale order is URL > explicit choice > deployment default > browser
+		await initDanaI18n(backendConfig);
 
 		if (backendConfig) {
 			// Save Backend Status to Store
@@ -1472,7 +1472,7 @@
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			window.removeEventListener('pagehide', handlePageHidden);
 			window.removeEventListener('pageshow', handlePageVisible);
-			window.removeEventListener('online', reconnectNow); // ashpazi-hook
+			window.removeEventListener('online', reconnectNow); // dana-hook
 			window.removeEventListener('beforeunload', beforeUnloadHandler);
 			unsubscribeQueueUser();
 		};
@@ -1553,8 +1553,8 @@
 	</div>
 {/if}
 
-<PWAInstallPrompt /> <!-- ashpazi-hook -->
-<ConnectionPill warned={disconnectWarningShown} onRetry={reconnectNow} /> <!-- ashpazi-hook -->
+<PWAInstallPrompt /> <!-- dana-hook -->
+<ConnectionPill warned={disconnectWarningShown} onRetry={reconnectNow} /> <!-- dana-hook -->
 
 {#if $config?.features.enable_community_sharing}
 	<SyncStatsModal bind:show={showSyncStatsModal} eventData={syncStatsEventData} />

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
-	import { htmlMessagePreview, markStreamActivity, registerChatWatchdog } from '$ashpazi/lib/chat/hooks'; // ashpazi-hook
+	import { htmlMessagePreview, markStreamActivity, registerChatWatchdog } from '$dana/lib/chat/hooks'; // dana-hook
 	import type { TerminalContext } from '$lib/types';
 	import {
 		estimateTokens,
@@ -989,7 +989,7 @@
 		if (type === 'prompt') {
 			// Handle prompt selection
 			messageInput?.setTextHandler(data, async () => {
-				// ashpazi-hook: suggestion cards can fill the composer without sending
+				// dana-hook: suggestion cards can fill the composer without sending
 				if (!e.fillOnly && !($settings?.insertSuggestionPrompt ?? false)) {
 					await tick();
 					submitHandler(prompt);
@@ -1624,7 +1624,7 @@
 			}
 			let message = history.messages[event.message_id];
 			if (message) message = { ...message };
-			if (message && !message.done) markStreamActivity(event.message_id); // ashpazi-hook: stalled-reply detection
+			if (message && !message.done) markStreamActivity(event.message_id); // dana-hook: stalled-reply detection
 
 			if (message || type === 'confirmation' || type === 'input') {
 				const data = event?.data?.data ?? null;
@@ -1984,7 +1984,7 @@
 		}
 	};
 
-	// ashpazi-hook: watchdog for replies that went silent
+	// dana-hook: watchdog for replies that went silent
 	onDestroy(
 		registerChatWatchdog({
 			history: () => history,
@@ -2640,7 +2640,7 @@
 
 				if (htmlGroups && htmlGroups.length > 0) {
 					htmlGroups.forEach((group) => {
-						// ashpazi-hook: message-like fragments get a dedicated preview
+						// dana-hook: message-like fragments get a dedicated preview
 						const messagePreview = htmlMessagePreview(group);
 						if (messagePreview) {
 							contents = [...contents, messagePreview];

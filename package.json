@@ -3,7 +3,7 @@
 	"version": "0.13.3",
 	"private": true,
 	"scripts": {
-		"ashpazi:check": "node scripts/ashpazi/check-overrides.mjs",
+		"dana:check": "node scripts/dana/check-overrides.mjs",
 		"crypto:verify": "node scripts/encryption/artifact.mjs",
 		"predev": "npm run crypto:verify",
 		"predev:5050": "npm run crypto:verify",
