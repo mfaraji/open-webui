@@ -1,6 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import { resolveBuildInfo } from './scripts/build-info.js';
+import { ashpaziOverrides } from './src/ashpazi/build/vite-plugin';
 
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
@@ -12,6 +13,7 @@ export default defineConfig({
 		conditions: ['onnxruntime-web-use-extern-wasm']
 	},
 	plugins: [
+		ashpaziOverrides(),
 		sveltekit(),
 		viteStaticCopy({
 			targets: [

@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+/**
+ * Ashpazi override drift check.
+ *
+ *   node scripts/ashpazi/check-overrides.mjs                 # report drift (exit 1 on problems)
+ *   node scripts/ashpazi/check-overrides.mjs --adopt <src/lib/path> [--reason "..."]
+ *        [--from-ref <ref>] [--upstream-ref <ref>]
+ *
+ * manifest.json maps an upstream path (src/lib/...) to the git blob of the
+ * upstream file the override was copied from. If the file in the tree no longer
+ * hashes to that blob, upstream changed it and the override must be reviewed.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const overridesDir = path.join(root, 'src', 'ashpazi', 'overrides');
+const manifestPath = path.join(overridesDir, 'manifest.json');
+const LIB = 'src/lib/';
+
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+const readManifest = () =>
+	fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
+const writeManifest = (m) => {
+	const sorted = Object.fromEntries(Object.keys(m).sort().map((k) => [k, m[k]]));
+	fs.writeFileSync(manifestPath, JSON.stringify(sorted, null, '\t') + '\n');
+};
+
+const walk = (dir) =>
+	fs.existsSync(dir)
+		? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+				const p = path.join(dir, e.name);
+				return e.isDirectory() ? walk(p) : [p];
+			})
+		: [];
+
+const args = process.argv.slice(2);
+const flag = (name) => {
+	const i = args.indexOf(name);
+	return i === -1 ? undefined : args[i + 1];
+};
+
+/** Rewrite relative imports that point into src/lib to `$lib/...` so the copy type-checks. */
+function relocateImports(source, upstreamPath) {
+	const dir = path.posix.dirname(upstreamPath);
+	return source.replace(
+		/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]*)\2/g,
+		(m, pre, q, spec) => {
+			const abs = path.posix.normalize(path.posix.join(dir, spec));
+			return abs.startsWith(LIB) ? `${pre}${q}$lib/${abs.slice(LIB.length)}${q}` : m;
+		}
+	);
+}
+
+if (args[0] === '--adopt') {
+	const rel = args[1];
+	if (!rel?.startsWith(LIB)) {
+		console.error(`--adopt expects a path under ${LIB}`);
+		process.exit(2);
+	}
+	const fromRef = flag('--from-ref');
+	const upstreamRef = flag('--upstream-ref');
+	const reason = flag('--reason') ?? '';
+	const content = fromRef
+		? execFileSync('git', ['show', `${fromRef}:${rel}`], { cwd: root, maxBuffer: 1 << 28 })
+		: fs.readFileSync(path.join(root, rel));
+	const target = path.join(overridesDir, rel.slice(LIB.length));
+	fs.mkdirSync(path.dirname(target), { recursive: true });
+	const text = /\.(svelte|ts|js)$/.test(rel)
+		? relocateImports(content.toString('utf8'), rel)
+		: content;
+	fs.writeFileSync(target, text);
+	const blob = upstreamRef ? git('rev-parse', `${upstreamRef}:${rel}`) : git('hash-object', rel);
+	const m = readManifest();
+	m[rel] = { upstreamBlob: blob, reason };
+	writeManifest(m);
+	console.log(`adopted ${rel} (${blob.slice(0, 10)})`);
+	process.exit(0);
+}
+
+// --- check ---
+const manifest = readManifest();
+const problems = [];
+const drifted = [];
+
+for (const [rel, { upstreamBlob }] of Object.entries(manifest)) {
+	const override = path.join(overridesDir, rel.slice(LIB.length));
+	if (!fs.existsSync(override)) {
+		problems.push(`manifest entry without override file: ${rel}`);
+		continue;
+	}
+	const upstream = path.join(root, rel);
+	if (!fs.existsSync(upstream)) {
+		problems.push(`UPSTREAM FILE GONE: ${rel} (override is dead code or must move)`);
+		continue;
+	}
+	if (git('hash-object', rel) !== upstreamBlob) drifted.push(rel);
+}
+
+for (const file of walk(overridesDir)) {
+	const rel = LIB + path.relative(overridesDir, file).split(path.sep).join('/');
+	if (file === manifestPath) continue;
+	if (!manifest[rel]) problems.push(`override missing from manifest: ${rel}`);
+}
+
+const count = Object.keys(manifest).length;
+console.log(`ashpazi overrides: ${count}`);
+if (drifted.length) {
+	console.log(`\nupstream changed since the override was copied (review each):`);
+	for (const rel of drifted) console.log(`  ~ ${rel}`);
+}
+if (problems.length) {
+	console.log('');
+	for (const p of problems) console.log(`  ! ${p}`);
+}
+if (!drifted.length && !problems.length) console.log('no drift');
+process.exit(drifted.length || problems.length ? 1 : 0);
