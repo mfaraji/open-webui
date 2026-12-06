@@ -124,6 +124,21 @@ for (const file of walk(overridesDir)) {
 
 const count = Object.keys(manifest).length;
 console.log(`ashpazi overrides: ${count}`);
+
+// Hook lines in upstream files (marked `ashpazi-hook`), so growth is visible in review.
+const hooks = new Map();
+for (const dir of ['src/lib', 'src/routes', 'src/app.html', 'src/tailwind.css']) {
+	const abs = path.join(root, dir);
+	const files = fs.existsSync(abs) && fs.statSync(abs).isDirectory() ? walk(abs) : [abs];
+	for (const file of files) {
+		if (!fs.existsSync(file) || !/\.(svelte|ts|js|html|css)$/.test(file)) continue;
+		const n = (fs.readFileSync(file, 'utf8').match(/ashpazi-hook/g) ?? []).length;
+		if (n) hooks.set(path.relative(root, file), n);
+	}
+}
+const hookTotal = [...hooks.values()].reduce((a, b) => a + b, 0);
+console.log(`ashpazi hooks in upstream files: ${hookTotal} marks in ${hooks.size} files`);
+if (args.includes('--hooks')) for (const [f, n] of [...hooks].sort()) console.log(`  ${String(n).padStart(2)}  ${f}`);
 if (drifted.length) {
 	console.log(`\nupstream changed since the override was copied (review each):`);
 	for (const rel of drifted) console.log(`  ~ ${rel}`);
