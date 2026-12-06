@@ -1,0 +1,50 @@
+/* Per-component styling that targets upstream ids and classes. */
+
+/* Light mode only: the sidebar gets its own tint and a visible edge. */
+html:not(.dark) #sidebar {
+	background: var(--ashpazi-sidebar);
+	border-inline-end: 1px solid var(--ashpazi-sidebar-edge);
+	box-shadow: 2px 0 8px rgb(32 38 36 / 0.06);
+}
+html:not(.dark)[dir='rtl'] #sidebar {
+	box-shadow: -2px 0 8px rgb(32 38 36 / 0.06);
+}
+/* The sticky header/footer fades must blend into the tinted sidebar. */
+html:not(.dark) #sidebar :is(.sidebar-bg-gradient-to-b, .sidebar-bg-gradient-to-t) {
+	--tw-gradient-from: var(--ashpazi-sidebar);
+}
+
+/* The composer is the main control on the page: a real surface, a clear outline (3:1 against
+   the canvas) and an accent focus ring that does not rely on color alone for its edge. */
+#message-input-container {
+	background-color: var(--ashpazi-surface);
+	border-color: var(--ashpazi-outline);
+	box-shadow: var(--ashpazi-shadow-md);
+}
+
+#message-input-container:hover {
+	border-color: var(--ashpazi-text);
+}
+
+#message-input-container:focus-within {
+	border-color: var(--ashpazi-primary);
+	box-shadow:
+		0 0 0 3px color-mix(in srgb, var(--ashpazi-primary) 24%, transparent),
+		var(--ashpazi-shadow-md);
+}
+
+/* The open chat gets a tinted background and an accent bar on the inline-start edge. */
+#sidebar-chat-item.selected {
+	background-color: var(--ashpazi-selected);
+	box-shadow: inset 3px 0 0 var(--ashpazi-primary);
+}
+
+[dir='rtl'] #sidebar-chat-item.selected {
+	box-shadow: inset -3px 0 0 var(--ashpazi-primary);
+}
+
+@media (pointer: coarse) {
+	#sidebar-chat-item {
+		min-height: max(44px, calc(32px * var(--app-text-scale, 1)));
+	}
+}

@@ -1,0 +1,30 @@
+/* Tailwind @theme additions. Pulled in by one hook line in src/tailwind.css. */
+@theme {
+	--animate-stream-dot: stream-dot 1.2s ease-in-out infinite;
+
+	@keyframes stream-dot {
+		0%,
+		60%,
+		100% {
+			transform: translateY(0) scale(0.8);
+			opacity: 0.45;
+		}
+		30% {
+			transform: translateY(-0.3rem) scale(1.1);
+			opacity: 1;
+		}
+	}
+
+	/* Semantic aliases are stable Ashpazi surfaces; gray aliases stay for upstream utilities. */
+	--color-canvas: var(--ashpazi-canvas);
+	--color-surface: var(--ashpazi-surface);
+	--color-elevated: var(--ashpazi-elevated);
+	--color-border: var(--ashpazi-border);
+	--color-content: var(--ashpazi-text);
+	--color-muted: var(--ashpazi-muted);
+	--color-primary: var(--ashpazi-primary);
+	--color-primary-hover: var(--ashpazi-primary-hover);
+	--color-focus: var(--ashpazi-focus);
+	--color-warning: var(--ashpazi-warning);
+	--color-danger: var(--ashpazi-danger);
+}

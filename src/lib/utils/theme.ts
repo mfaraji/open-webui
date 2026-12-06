@@ -13,7 +13,6 @@ export function setTheme(value: string): void {
 		if (name !== resolved) root.classList.remove(name);
 	}
 	root.classList.add(resolved);
-	root.dataset.theme = value === 'oled-dark' ? 'oled' : resolved;
 	// Match Settings: light themes leave the existing CSS palette untouched.
 	if (dark) {
 		const colors =

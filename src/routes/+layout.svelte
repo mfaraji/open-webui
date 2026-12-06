@@ -63,6 +63,7 @@
 
 	import '../tailwind.css';
 	import '../app.css';
+	import '$ashpazi/theme/index.css'; // ashpazi-hook: Ashpazi theme, after upstream CSS
 	import 'tippy.js/dist/tippy.css';
 
 	import { executeToolServer, getBackendConfig, getModels, getVersion } from '$lib/apis';

@@ -1,0 +1,87 @@
+/* Ashpazi colour tokens. Phase 3 replaces this file with output generated from the design system. */
+
+:root {
+	/* Ivory canvas, white elevated surfaces, charcoal text, one deep-teal accent. */
+	--ashpazi-canvas: #f8f6f1;
+	--ashpazi-surface: #ffffff;
+	--ashpazi-elevated: #f1eee7;
+	--ashpazi-border: #e2ddd3;
+	--ashpazi-sidebar: #efeadf;
+	--ashpazi-sidebar-edge: #cfc8b8;
+	--ashpazi-text: #202624;
+	--ashpazi-muted: #5d6662;
+	--ashpazi-primary: #0f6b60;
+	--ashpazi-primary-hover: #0b564d;
+	--ashpazi-on-primary: #ffffff;
+	--ashpazi-selected: #e3f0ed;
+	--ashpazi-outline: #8b8b84;
+	--ashpazi-focus: #0f6b60;
+	--ashpazi-warning: #8c5500;
+	--ashpazi-danger: #b42318;
+
+	--ashpazi-shadow-sm: 0 1px 2px rgb(32 38 36 / 0.06);
+	--ashpazi-shadow-md: 0 4px 16px rgb(32 38 36 / 0.08), 0 1px 3px rgb(32 38 36 / 0.06);
+	--ashpazi-radius-sm: 0.5rem;
+	--ashpazi-radius-md: 0.75rem;
+	--ashpazi-radius-lg: 1.25rem;
+
+	/* Upstream gray utilities intentionally resolve to this warm neutral scale. */
+	--color-gray-50: #f8f6f1;
+	--color-gray-100: #f1eee7;
+	--color-gray-200: #e2ddd3;
+	--color-gray-300: #cdc8bd;
+	--color-gray-400: #56605a; /* 5.4:1 on the sidebar tint, 6.0:1 on the canvas */
+	--color-gray-500: #5d6662;
+	--color-gray-600: #475049;
+	--color-gray-700: #343c39;
+	--color-gray-800: #2a312f;
+	--color-gray-850: #202624;
+	--color-gray-900: #202624;
+	--color-gray-950: #171c1b;
+}
+
+/* The 800–950 shades are !important: upstream's theme switcher writes inline values for them. */
+.dark {
+	--ashpazi-canvas: #151918;
+	--ashpazi-surface: #1c2120;
+	--ashpazi-elevated: #242a28;
+	--ashpazi-border: #343b39;
+	--ashpazi-text: #ecefec;
+	--ashpazi-muted: #a3aca8;
+	--ashpazi-primary: #4fb3a5;
+	--ashpazi-primary-hover: #65c4b6;
+	--ashpazi-on-primary: #0b1f1c;
+	--ashpazi-selected: #1f3532;
+	--ashpazi-outline: #878a87;
+	--ashpazi-focus: #6cc7b9;
+	--ashpazi-warning: #e7a52e;
+	--ashpazi-danger: #f97066;
+
+	--ashpazi-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+	--ashpazi-shadow-md: 0 4px 16px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
+
+	--color-gray-50: #242a28;
+	--color-gray-100: #2e3532;
+	--color-gray-200: #3d4542;
+	--color-gray-300: #5e6864;
+	--color-gray-400: #858f8b;
+	--color-gray-500: #a3aca8;
+	--color-gray-600: #c3cac6;
+	--color-gray-700: #dde2df;
+	--color-gray-800: #242a28 !important;
+	--color-gray-850: #1c2120 !important;
+	--color-gray-900: #1c2120 !important;
+	--color-gray-950: #151918 !important;
+}
+
+.dark[data-theme='oled'] {
+	--ashpazi-canvas: #000;
+	--ashpazi-surface: #0b0d0d;
+	--ashpazi-elevated: #141716;
+	--ashpazi-border: #2a302e;
+	--ashpazi-selected: #12302c;
+	--color-gray-800: #141716 !important;
+	--color-gray-850: #0b0d0d !important;
+	--color-gray-900: #0b0d0d !important;
+	--color-gray-950: #000 !important;
+}

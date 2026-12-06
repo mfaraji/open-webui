@@ -9,227 +9,19 @@
 @font-face {
 	font-family: 'Vazirmatn';
 	src: url('/assets/fonts/Vazirmatn-Variable.ttf');
-	font-weight: 100 900;
 	font-display: swap;
-}
-
-/* Persian-only alias of Vazirmatn: Arabic-script glyphs always come from the bundled font,
-   even on systems whose UI font also covers Persian, while Latin text keeps its own face. */
-@font-face {
-	font-family: 'VazirFa';
-	src: url('/assets/fonts/Vazirmatn-Variable.ttf');
-	font-weight: 100 900;
-	font-display: swap;
-	unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
 }
 
 /* --app-text-scale is updated via the UI Scale slider (Interface.svelte) */
 :root {
 	--app-text-scale: 1;
-
-	/* Ivory canvas, white elevated surfaces, charcoal text, one deep-teal accent. */
-	--ashpazi-canvas: #f8f6f1;
-	--ashpazi-surface: #ffffff;
-	--ashpazi-elevated: #f1eee7;
-	--ashpazi-border: #e2ddd3;
-	--ashpazi-sidebar: #efeadf;
-	--ashpazi-sidebar-edge: #cfc8b8;
-	--ashpazi-text: #202624;
-	--ashpazi-muted: #5d6662;
-	--ashpazi-primary: #0f6b60;
-	--ashpazi-primary-hover: #0b564d;
-	--ashpazi-on-primary: #ffffff;
-	--ashpazi-selected: #e3f0ed;
-	--ashpazi-outline: #8b8b84;
-	--ashpazi-focus: #0f6b60;
-	--ashpazi-warning: #8c5500;
-	--ashpazi-danger: #b42318;
-
-	--ashpazi-shadow-sm: 0 1px 2px rgb(32 38 36 / 0.06);
-	--ashpazi-shadow-md: 0 4px 16px rgb(32 38 36 / 0.08), 0 1px 3px rgb(32 38 36 / 0.06);
-	--ashpazi-radius-sm: 0.5rem;
-	--ashpazi-radius-md: 0.75rem;
-	--ashpazi-radius-lg: 1.25rem;
-
-	/* Upstream gray utilities intentionally resolve to this warm neutral scale. */
-	--color-gray-50: #f8f6f1;
-	--color-gray-100: #f1eee7;
-	--color-gray-200: #e2ddd3;
-	--color-gray-300: #cdc8bd;
-	--color-gray-400: #56605a; /* 5.4:1 on the sidebar tint, 6.0:1 on the canvas */
-	--color-gray-500: #5d6662;
-	--color-gray-600: #475049;
-	--color-gray-700: #343c39;
-	--color-gray-800: #2a312f;
-	--color-gray-850: #202624;
-	--color-gray-900: #202624;
-	--color-gray-950: #171c1b;
 }
 
-.dark {
-	--ashpazi-canvas: #151918;
-	--ashpazi-surface: #1c2120;
-	--ashpazi-elevated: #242a28;
-	--ashpazi-border: #343b39;
-	--ashpazi-text: #ecefec;
-	--ashpazi-muted: #a3aca8;
-	--ashpazi-primary: #4fb3a5;
-	--ashpazi-primary-hover: #65c4b6;
-	--ashpazi-on-primary: #0b1f1c;
-	--ashpazi-selected: #1f3532;
-	--ashpazi-outline: #878a87;
-	--ashpazi-focus: #6cc7b9;
-	--ashpazi-warning: #e7a52e;
-	--ashpazi-danger: #f97066;
-
-	--ashpazi-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-	--ashpazi-shadow-md: 0 4px 16px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
-
-	--color-gray-50: #242a28;
-	--color-gray-100: #2e3532;
-	--color-gray-200: #3d4542;
-	--color-gray-300: #5e6864;
-	--color-gray-400: #858f8b;
-	--color-gray-500: #a3aca8;
-	--color-gray-600: #c3cac6;
-	--color-gray-700: #dde2df;
-	--color-gray-800: #242a28;
-	--color-gray-850: #1c2120;
-	--color-gray-900: #1c2120;
-	--color-gray-950: #151918;
-}
-
-.dark[data-theme='oled'] {
-	--ashpazi-canvas: #000;
-	--ashpazi-surface: #0b0d0d;
-	--ashpazi-elevated: #141716;
-	--ashpazi-border: #2a302e;
-	--ashpazi-selected: #12302c;
-	--color-gray-800: #141716;
-	--color-gray-850: #0b0d0d;
-	--color-gray-900: #0b0d0d;
-	--color-gray-950: #000;
-}
-
-/* Light mode only: the sidebar gets its own tint and a visible edge. */
-html:not(.dark) #sidebar {
-	background: var(--ashpazi-sidebar);
-	border-inline-end: 1px solid var(--ashpazi-sidebar-edge);
-	box-shadow: 2px 0 8px rgb(32 38 36 / 0.06);
-}
-html:not(.dark)[dir='rtl'] #sidebar {
-	box-shadow: -2px 0 8px rgb(32 38 36 / 0.06);
-}
-/* The sticky header/footer fades must blend into the tinted sidebar. */
-html:not(.dark) #sidebar :is(.sidebar-bg-gradient-to-b, .sidebar-bg-gradient-to-t) {
-	--tw-gradient-from: var(--ashpazi-sidebar);
-}
-
-/* Persian glyphs prefer the bundled font in every locale; Latin falls through unchanged. */
-html,
-body,
-button,
-input,
-textarea,
-select {
-	font-family: 'VazirFa', var(--font-sans);
-}
 html {
 	word-break: break-word;
 	font-variant-ligatures: no-contextual;
 	/* font-size scales the entire document via the same UI control */
 	font-size: calc(1rem * var(--app-text-scale, 1));
-}
-
-html:lang(fa),
-html:lang(fa) body,
-html:lang(fa) button,
-html:lang(fa) input,
-html:lang(fa) textarea,
-html:lang(fa) select {
-	font-family: 'VazirFa', var(--app-font-family, 'Vazirmatn'), 'Vazirmatn', ui-sans-serif, system-ui,
-		sans-serif;
-	line-height: 1.8;
-}
-
-html:lang(fa) h1,
-html:lang(fa) h2,
-html:lang(fa) h3,
-html:lang(fa) h4,
-html:lang(fa) h5,
-html:lang(fa) h6 {
-	font-weight: 650;
-	line-height: 1.55;
-}
-
-/* Persian reading size: 16px text at a 1.8 line height for chat prose and the composer. */
-html:lang(fa) .markdown-prose,
-html:lang(fa) .input-prose {
-	font-size: 1rem !important;
-}
-
-html:lang(fa) .markdown-prose :where(p, li, blockquote, td, th),
-html:lang(fa) .input-prose :where(p, li) {
-	line-height: 1.8;
-}
-
-.ashpazi-welcome-heading {
-	font-size: clamp(1.75rem, 1.2rem + 1.2vw, 2rem);
-	font-weight: 650;
-	line-height: 1.5;
-	color: var(--ashpazi-text);
-}
-
-code,
-pre,
-kbd,
-.font-mono,
-[data-technical-value] {
-	direction: ltr;
-	unicode-bidi: isolate;
-}
-
-[dir='rtl'] .rtl-mirror,
-[dir='rtl'] [data-directional-icon] {
-	transform: scaleX(-1);
-}
-
-/* Logical helpers for Ashpazi additions and isolated upstream extension points. */
-.ashpazi-start-auto {
-	margin-inline-start: auto;
-}
-
-.ashpazi-end-auto {
-	margin-inline-end: auto;
-}
-
-/* The composer is the main control on the page: a real surface, a clear outline (3:1 against
-   the canvas) and an accent focus ring that does not rely on color alone for its edge. */
-#message-input-container {
-	background-color: var(--ashpazi-surface);
-	border-color: var(--ashpazi-outline);
-	box-shadow: var(--ashpazi-shadow-md);
-}
-
-#message-input-container:hover {
-	border-color: var(--ashpazi-text);
-}
-
-#message-input-container:focus-within {
-	border-color: var(--ashpazi-primary);
-	box-shadow:
-		0 0 0 3px color-mix(in srgb, var(--ashpazi-primary) 24%, transparent),
-		var(--ashpazi-shadow-md);
-}
-
-/* The open chat gets a tinted background and an accent bar on the inline-start edge. */
-#sidebar-chat-item.selected {
-	background-color: var(--ashpazi-selected);
-	box-shadow: inset 3px 0 0 var(--ashpazi-primary);
-}
-
-[dir='rtl'] #sidebar-chat-item.selected {
-	box-shadow: inset -3px 0 0 var(--ashpazi-primary);
 }
 
 #sidebar-chat-item {
@@ -244,12 +36,6 @@ kbd,
 	/* chat title line height follows the text scale */
 	height: calc(20px * var(--app-text-scale, 1));
 	line-height: calc(20px * var(--app-text-scale, 1));
-}
-
-@media (pointer: coarse) {
-	#sidebar-chat-item {
-		min-height: max(44px, calc(32px * var(--app-text-scale, 1)));
-	}
 }
 
 #sidebar-chat-item input {
@@ -653,34 +439,18 @@ input[type='number'] {
 	text-align: start;
 }
 
-:is(p, li, h1, h2, h3, h4, h5, h6, td, th)[dir='auto'] {
+p[dir='auto'] {
 	unicode-bidi: plaintext;
-}
-
-/* An empty or neutral-only paragraph has no strong character, so plaintext falls back to
-   the CSS direction. Follow the UI direction there so the caret starts on the right in RTL. */
-html[dir='rtl'] .ProseMirror p {
-	direction: rtl;
-}
-
-/* `unicode-bidi: plaintext` ignores `direction` when a line has no strong character, so an
-   empty line (only the trailing <br>) always put the caret on the left. Drop plaintext for
-   those lines so `direction` applies; it returns as soon as the first character is typed. */
-html[dir='rtl'] .ProseMirror p:has(> br.ProseMirror-trailingBreak:only-child),
-html[dir='rtl'] .ProseMirror p.is-editor-empty {
-	unicode-bidi: normal;
-	direction: rtl;
-	text-align: start;
 }
 
 :focus-visible:not(.ProseMirror):not([contenteditable='true']):not(input):not(textarea),
 .focus-ring:focus-visible {
-	outline: 2px solid var(--ashpazi-focus);
+	outline: 2px solid theme(--color-blue-500);
 	outline-offset: -2px;
 }
 
 html.high-contrast :is(input, textarea, [contenteditable='true'], .ProseMirror):focus-visible {
-	outline: 2px solid var(--ashpazi-focus);
+	outline: 2px solid theme(--color-blue-500);
 	outline-offset: -2px;
 }
 
@@ -693,6 +463,7 @@ html [data-sonner-toaster][data-theme='light'] {
 
 .ProseMirror p.is-editor-empty:first-child::before {
 	content: attr(data-placeholder);
+	float: left;
 	/* Below color is from tailwind, and has the proper contrast
 	text-gray-600 from: https://tailwindcss.com/docs/color */
 	color: #676767;
@@ -708,7 +479,7 @@ html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 
 .tiptap ul[data-type='taskList'] {
 	list-style: none;
-	margin-inline-start: 0;
+	margin-left: 0;
 	padding: 0;
 
 	li {
@@ -801,7 +572,7 @@ html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 
 .input-prose .tiptap ul[data-type='taskList'] {
 	list-style: none;
-	margin-inline-start: 0;
+	margin-left: 0;
 	padding: 0;
 
 	li {
@@ -1094,24 +865,29 @@ html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 }
 
 body {
-	background: var(--ashpazi-canvas);
-	color: var(--ashpazi-text);
+	background: #fff;
+	color: #000;
+}
+
+.dark body {
+	background: #171717;
+	color: #eee;
 }
 
 /* Position the handle relative to each LI */
 .pm-li--with-handle {
 	position: relative;
-	margin-inline-start: 0.75rem; /* make space for the handle */
+	margin-left: 0.75rem; /* make space for the handle */
 }
 
 .tiptap ul[data-type='taskList'] .pm-list-drag-handle {
-	margin-inline-start: 0px;
+	margin-left: 0px;
 }
 
 /* The drag handle itself */
 .pm-list-drag-handle {
 	position: absolute;
-	inset-inline-start: -2.25rem; /* pull into the start gutter */
+	left: -2.25rem; /* pull into the left gutter */
 	top: 1px;
 	width: 1.125rem;
 	height: 1.125rem;
@@ -1130,7 +906,7 @@ body {
 }
 
 .tiptap ul[data-type='taskList'] .pm-list-drag-handle {
-	inset-inline-start: -1rem; /* pull into the start gutter more to avoid the checkbox */
+	left: -1rem; /* pull into the left gutter more to avoid the checkbox */
 }
 
 .pm-list-drag-handle:active {

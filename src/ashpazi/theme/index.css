@@ -1,1 +1,6 @@
-/* Ashpazi theme entry. Loaded by one hook line in src/routes/+layout.svelte. */
+/* Ashpazi theme entry. Loaded by one hook line in src/routes/+layout.svelte, after upstream's CSS.
+   (src/tailwind.css pulls in theme.css separately: @theme must live in Tailwind's own graph.) */
+@import './tokens.css';
+@import './base.css';
+@import './rtl.css';
+@import './components.css';

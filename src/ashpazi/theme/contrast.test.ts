@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Reads the real tokens out of app.css so the palette has one source of truth,
+ * Reads the real tokens out of tokens.css so the palette has one source of truth,
  * then checks WCAG contrast for the text/background pairs the UI relies on.
  */
-const css = readFileSync(new URL('../../app.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 
 const block = (selector: string) => {
 	const start = css.indexOf(`${selector} {`);
-	if (start === -1) throw new Error(`Missing ${selector} block in app.css`);
+	if (start === -1) throw new Error(`Missing ${selector} block in tokens.css`);
 	return css.slice(start, css.indexOf('\n}', start));
 };
 
