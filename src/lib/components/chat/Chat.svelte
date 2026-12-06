@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { TerminalContext } from '$lib/types';
-	import { classifyHtmlPreview, originalHtmlSource } from '$ashpazi/lib/utils/messagePreview';
 	import {
 		estimateTokens,
 		estimateMessagesTokens,
@@ -23,7 +22,6 @@
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import { getModels } from '$lib/apis';
 	import equal from 'fast-deep-equal';
-	import { markStreamActivity, registerStreamController } from '$ashpazi/lib/stores/streamActivity';
 
 	import {
 		chatId,
@@ -990,7 +988,7 @@
 		if (type === 'prompt') {
 			// Handle prompt selection
 			messageInput?.setTextHandler(data, async () => {
-				if (!e.fillOnly && !($settings?.insertSuggestionPrompt ?? false)) {
+				if (!($settings?.insertSuggestionPrompt ?? false)) {
 					await tick();
 					submitHandler(prompt);
 				}
@@ -1624,7 +1622,6 @@
 			}
 			let message = history.messages[event.message_id];
 			if (message) message = { ...message };
-			if (message && !message.done) markStreamActivity(event.message_id);
 
 			if (message || type === 'confirmation' || type === 'input') {
 				const data = event?.data?.data ?? null;
@@ -1983,26 +1980,6 @@
 			if (loaded && $chatId === id) await processNextInQueue(id);
 		}
 	};
-
-	// Watchdog for replies that went silent: reconnect if the socket is down, otherwise
-	// re-run the reconnect sync, which reloads or fails replies whose task is gone.
-	const recoverStalledResponse = async (messageId: string) => {
-		const message = history.messages[messageId];
-		if (!message || message.done) return;
-		if (!$socket?.connected) {
-			$socket?.connect();
-			return;
-		}
-		await handleSocketConnect();
-	};
-
-	onDestroy(
-		registerStreamController({
-			owns: (messageId) => !!history?.messages?.[messageId],
-			stop: (messageId) => stopResponse(true, messageId),
-			recover: recoverStalledResponse
-		})
-	);
 
 	onMount(() => {
 		loading = true;
@@ -2650,24 +2627,6 @@
 
 				if (htmlGroups && htmlGroups.length > 0) {
 					htmlGroups.forEach((group) => {
-						// Message-like fragments (text with <b>/<i> and newlines) get a dedicated preview
-						// wrapper. `content` stays the original HTML so Copy, Download and matching the
-						// source code block keep working; everything else uses the standard document.
-						const messagePreview = classifyHtmlPreview(group);
-						if (messagePreview.kind === 'message') {
-							contents = [
-								...contents,
-								{
-									type: 'iframe',
-									variant: 'message',
-									content: originalHtmlSource(group.html),
-									body: messagePreview.body,
-									direction: messagePreview.direction
-								}
-							];
-							return;
-						}
-
 						const renderedContent = `
                         <!DOCTYPE html>
                         <html lang="en">

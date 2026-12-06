@@ -923,7 +923,7 @@
 
 				{#if isWritable}
 					<div
-						class="absolute z-10 end-2 hover-reveal self-center flex items-center dark:text-gray-300"
+						class="absolute z-10 right-2 hover-reveal self-center flex items-center dark:text-gray-300"
 						role="presentation"
 						on:pointerdown={() => (openPreview = false)}
 					>
@@ -958,7 +958,7 @@
 		<div slot="content" class="w-full">
 			{#if (folders[folderId]?.childrenIds ?? []).length > 0 || chats !== null || hasMoreChats || chatsLoading}
 				<div
-					class="ms-3 ps-1 mt-[0.0625rem] flex flex-col overflow-y-auto scrollbar-hidden border-s border-gray-100 dark:border-gray-900"
+					class="ml-3 pl-1 mt-[0.0625rem] flex flex-col overflow-y-auto scrollbar-hidden border-s border-gray-100 dark:border-gray-900"
 				>
 					{#if folders[folderId]?.childrenIds}
 						{@const children = folders[folderId]?.childrenIds
@@ -1050,7 +1050,7 @@
 
 					{#if hasMoreChats}
 						<button
-							class="w-full px-2 py-0.5 text-start text-[0.6875rem] text-gray-400 transition hover:text-gray-700 disabled:cursor-not-allowed dark:text-gray-600 dark:hover:text-gray-300"
+							class="w-full px-2 py-0.5 text-left text-[0.6875rem] text-gray-400 transition hover:text-gray-700 disabled:cursor-not-allowed dark:text-gray-600 dark:hover:text-gray-300"
 							disabled={chatsLoading}
 							on:click={() => setFolderItems(true)}
 						>

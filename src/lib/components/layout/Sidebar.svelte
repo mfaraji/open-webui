@@ -40,8 +40,6 @@
 	} from '$lib/stores/chatList';
 	import { onMount, getContext, setContext, tick, onDestroy } from 'svelte';
 	import { writable } from 'svelte/store';
-	import { chatTimeGroup } from '$ashpazi/lib/utils/persian';
-	import { getLocaleDirection } from '$ashpazi/lib/i18n/locale';
 
 	const i18n: any = getContext('i18n');
 	// Preserve the former app sidebar label for i18n extraction.
@@ -118,7 +116,7 @@
 	import MoreHorizontalIcon from './Sidebar/icons/MoreHorizontal.svelte';
 	import MobileSwipePanel from '../common/MobileSwipePanel.svelte';
 
-	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace', 'automations'];
+	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
 
 	let scrollTop = 0;
 
@@ -345,14 +343,6 @@
 	};
 
 	$: activeMenuItemId = getActiveMenuItemId($page.url.pathname);
-
-	// Notes, Workspace and Automations live in a secondary section; show its heading only when
-	// the user can actually see at least one of them (the access rules in isMenuItemVisible apply).
-	$: hasVisiblePinnedItems =
-		($user,
-		$config,
-		$settings,
-		pinnedItems.some((id) => getMenuItemMeta(id) && isMenuItemVisible(id)));
 
 	const initPinnedMenuSortable = () => {
 		const el = document.getElementById('pinned-menu-items-list');
@@ -702,42 +692,6 @@
 		draggedOver = false; // Reset draggedOver status after drop
 	};
 
-	// Mobile drawer focus handling: focus moves into the drawer when it opens and goes
-	// back to whatever opened it when it closes, so keyboard users keep their place.
-	let drawerWasOpen = false;
-	let drawerOpener: HTMLElement | null = null;
-
-	const closeDrawerWithEscape = (e: KeyboardEvent) => {
-		if (e.key !== 'Escape' || !$mobile || !$showSidebar || e.defaultPrevented) return;
-		// Let open menus, dialogs and the search modal handle their own Escape first.
-		if (document.querySelector('[role="dialog"], [role="menu"], [data-melt-dropdown-menu]')) return;
-		e.preventDefault();
-		showSidebar.set(false);
-	};
-
-	$: handleDrawerFocus($mobile && $showSidebar);
-
-	const handleDrawerFocus = async (open: boolean) => {
-		if (open === drawerWasOpen) return;
-		drawerWasOpen = open;
-
-		if (open) {
-			drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-			await tick();
-			navElement
-				?.querySelector<HTMLElement>('a[href], button:not([disabled]), [tabindex="0"]')
-				?.focus({ preventScroll: true });
-		} else {
-			await tick();
-			const target =
-				drawerOpener && document.contains(drawerOpener)
-					? drawerOpener
-					: document.getElementById('sidebar-toggle-button');
-			target?.focus({ preventScroll: true });
-			drawerOpener = null;
-		}
-	};
-
 	const onKeyDown = (e) => {
 		if (
 			e.key === 'Escape' &&
@@ -775,8 +729,6 @@
 	const MIN_WIDTH = 220;
 	const MAX_WIDTH = 480;
 	let viewportWidth = 320;
-	// The drawer opens from the inline-start edge: right in RTL.
-	$: isRtl = getLocaleDirection($i18n.language) === 'rtl';
 	$: mobileWidth = Math.min(380, Math.max(0, viewportWidth - 40));
 
 	let isResizing = false;
@@ -818,8 +770,7 @@
 	};
 
 	const resizeSidebarHandler = (endClientX: number) => {
-		// The sidebar grows toward the content, which is rightward in LTR and leftward in RTL.
-		const dx = (endClientX - startClientX) * (document.documentElement.dir === 'rtl' ? -1 : 1);
+		const dx = endClientX - startClientX;
 		const newSidebarWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startWidth + dx));
 
 		sidebarWidth.set(newSidebarWidth);
@@ -1088,7 +1039,6 @@
 />
 
 <svelte:window
-	on:keydown={closeDrawerWithEscape}
 	bind:innerWidth={viewportWidth}
 	on:pointermove={(e) => {
 		if (!isResizing) return;
@@ -1106,7 +1056,6 @@
 <MobileSwipePanel
 	open={$showSidebar}
 	enabled={$mobile}
-	side={isRtl ? 'right' : 'left'}
 	blocked={!!$showTabs}
 	width={$mobile ? mobileWidth : $sidebarWidth}
 	onOpenChange={(open) => showSidebar.set(open)}
@@ -1119,7 +1068,7 @@
 
 	{#if visible}
 		<div
-			class="fixed md:hidden z-40 top-0 end-0 start-0 bottom-0 bg-black w-full min-h-screen h-screen flex justify-center overflow-hidden overscroll-contain {progress >
+			class="fixed md:hidden z-40 top-0 right-0 left-0 bottom-0 bg-black w-full min-h-screen h-screen flex justify-center overflow-hidden overscroll-contain {progress >
 			0.02
 				? ''
 				: 'pointer-events-none'}"
@@ -1309,7 +1258,7 @@
 										/>
 
 										{#if $config?.features?.enable_user_status}
-											<div class="absolute -bottom-0.5 -end-0.5">
+											<div class="absolute -bottom-0.5 -right-0.5">
 												<span class="relative flex size-2.5">
 													<span
 														class="relative inline-flex size-2.5 rounded-full {true
@@ -1340,11 +1289,11 @@
 			aria-label={$i18n.t('Chat history')}
 			aria-hidden={!$showSidebar}
 			inert={!$showSidebar}
-			class="h-dvh select-none {$mobile
+			class="h-screen max-h-[100dvh] min-h-screen select-none {$mobile
 				? visible
 					? 'bg-gray-50 dark:bg-gray-950 z-50'
 					: 'bg-transparent z-0 pointer-events-none'
-				: `bg-gray-50 dark:bg-gray-950 z-50 ${$showSidebar ? '' : 'pointer-events-none'}`} shrink-0 text-gray-700 dark:text-gray-300 text-[0.8125rem] leading-5 fixed top-0 start-0 overflow-x-hidden
+				: `bg-gray-50 dark:bg-gray-950 z-50 ${$showSidebar ? '' : 'pointer-events-none'}`} shrink-0 text-gray-700 dark:text-gray-300 text-[0.8125rem] leading-5 fixed top-0 left-0 overflow-x-hidden
         "
 			style={$mobile
 				? `${panelStyle} --sidebar-width: ${mobileWidth}px;`
@@ -1352,7 +1301,7 @@
 			data-state={$showSidebar}
 		>
 			<div
-				class=" my-auto flex flex-col justify-between h-full w-[var(--sidebar-width)] overflow-x-hidden scrollbar-hidden z-50 border-e border-gray-50 dark:border-gray-850/30"
+				class=" my-auto flex flex-col justify-between h-screen max-h-[100dvh] w-[var(--sidebar-width)] overflow-x-hidden scrollbar-hidden z-50 border-e border-gray-50 dark:border-gray-850/30"
 			>
 				<div
 					class="sidebar {$mobile
@@ -1435,52 +1384,6 @@
 					{/key}
 				{/if}
 
-				<div class="grid shrink-0 gap-2 border-b border-[var(--ashpazi-border)] px-2 py-3" style:display={inboxOpened ? 'none' : undefined}>
-					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
-						<a
-							id="sidebar-new-chat-button"
-							class="group grow flex items-center gap-2 rounded-xl px-3 py-2 min-h-10 pointer-coarse:min-h-11 font-medium bg-[var(--ashpazi-primary)] text-[var(--ashpazi-on-primary)] hover:bg-[var(--ashpazi-primary-hover)] shadow-sm transition focus-ring"
-							href="/"
-							draggable="false"
-							on:click={newChatHandler}
-							aria-label={$i18n.t('New Chat')}
-						>
-							<div class="self-center flex size-4 shrink-0 items-center justify-center">
-								<EditPencilIcon className=" size-4" strokeWidth="1.75" />
-							</div>
-
-							<div class="flex flex-1 self-center translate-y-[0.5px]">
-								<div class=" self-center text-sm leading-5">{$i18n.t('New Chat')}</div>
-							</div>
-
-							<HotkeyHint name="newChat" className=" hover-reveal !text-[var(--ashpazi-on-primary)] " />
-						</a>
-					</div>
-
-					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
-						<button
-							id="sidebar-search-button"
-							class="group grow flex items-center gap-2 rounded-xl border border-[var(--ashpazi-border)] bg-[var(--ashpazi-surface)] px-3 py-2 pointer-coarse:min-h-11 hover:bg-gray-100 dark:hover:bg-gray-900 transition focus-ring"
-							on:click={() => {
-								showSearch.set(true);
-							}}
-							draggable="false"
-							aria-label={$i18n.t('Search chats')}
-						>
-							<div class="self-center flex size-4 shrink-0 items-center justify-center">
-								<SearchIcon strokeWidth="1.5" className="size-4" />
-							</div>
-
-							<div class="flex flex-1 self-center translate-y-[0.5px]">
-								<div class=" self-center text-[0.8125rem] leading-5">
-									{$i18n.t('Search chats')}
-								</div>
-							</div>
-							<HotkeyHint name="search" className=" hover-reveal " />
-						</button>
-					</div>
-				</div>
-
 				<div
 					class="relative flex flex-col flex-1 overflow-y-auto scrollbar-hidden space-y-1.5 {$mobile
 						? 'pt-1.5'
@@ -1494,6 +1397,95 @@
 						}
 					}}
 				>
+					<div class="pb-1">
+						<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
+							<a
+								id="sidebar-new-chat-button"
+								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-900 transition outline-none"
+								href="/"
+								draggable="false"
+								on:click={newChatHandler}
+								aria-label={$i18n.t('New Chat')}
+							>
+								<div class="self-center flex size-4 shrink-0 items-center justify-center">
+									<EditPencilIcon className="size-4" strokeWidth="1.5" />
+								</div>
+
+								<div class="flex flex-1 self-center translate-y-[0.5px]">
+									<div class=" self-center text-[0.8125rem] leading-5">{$i18n.t('New Chat')}</div>
+								</div>
+
+								<HotkeyHint name="newChat" className=" hover-reveal " />
+							</a>
+						</div>
+
+						<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
+							<button
+								id="sidebar-search-button"
+								class="group grow flex items-center space-x-2 rounded-xl px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-900 transition outline-none"
+								on:click={() => {
+									showSearch.set(true);
+								}}
+								draggable="false"
+								aria-label={$i18n.t('Search')}
+							>
+								<div class="self-center flex size-4 shrink-0 items-center justify-center">
+									<SearchIcon strokeWidth="1.5" className="size-4" />
+								</div>
+
+								<div class="flex flex-1 self-center translate-y-[0.5px]">
+									<div class=" self-center text-[0.8125rem] leading-5">{$i18n.t('Search')}</div>
+								</div>
+								<HotkeyHint name="search" className=" hover-reveal " />
+							</button>
+						</div>
+
+						<div id="pinned-menu-items-list">
+							{#each pinnedItems as itemId (itemId)}
+								{@const meta = getMenuItemMeta(itemId)}
+								{#if meta && isMenuItemVisible(itemId)}
+									<div
+										class="px-1 flex justify-center text-gray-700 dark:text-gray-300"
+										data-id={itemId}
+									>
+										<a
+											id="sidebar-{itemId}-button"
+											class="grow flex items-center space-x-2 rounded-xl px-2 py-1.5 transition {itemId ===
+											activeMenuItemId
+												? ($settings?.highContrastMode ?? false)
+													? 'bg-black/[0.035] dark:bg-white/[0.06]'
+													: 'bg-black/[0.035] dark:bg-white/[0.045]'
+												: 'hover:bg-gray-100 dark:hover:bg-gray-900'}"
+											href={meta.href}
+											on:click={itemClickHandler}
+											draggable="false"
+											aria-label={$i18n.t(meta.label)}
+										>
+											<div class="self-center flex size-4 shrink-0 items-center justify-center">
+												{#if itemId === 'notes'}
+													<NotesIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'workspace'}
+													<WorkspaceIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'automations'}
+													<ClockIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'calendar'}
+													<CalendarIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'playground'}
+													<CodeIcon className="size-4" strokeWidth="1.5" />
+												{/if}
+											</div>
+
+											<div class="flex self-center translate-y-[0.5px]">
+												<div class=" self-center text-[0.8125rem] leading-5">
+													{$i18n.t(meta.label)}
+												</div>
+											</div>
+										</a>
+									</div>
+								{/if}
+							{/each}
+						</div>
+					</div>
 
 					{#if $visiblePinnedModels.length > 0}
 						<SidebarSection
@@ -1784,7 +1776,7 @@
 										name={$i18n.t('Pinned')}
 									>
 										<div
-											class="ms-3 ps-1 mt-[0.0625rem] flex flex-col overflow-y-auto scrollbar-hidden border-s border-gray-100 dark:border-gray-900 text-gray-700 dark:text-gray-300"
+											class="ml-3 pl-1 mt-[0.0625rem] flex flex-col overflow-y-auto scrollbar-hidden border-s border-gray-100 dark:border-gray-900 text-gray-700 dark:text-gray-300"
 											role="list"
 										>
 											{#each $pinnedChats as chat, idx (`pinned-chat-${chat?.id ?? idx}`)}
@@ -1829,14 +1821,14 @@
 									<div role="list">
 										{#each $chats as chat, idx (`chat-${chat?.id ?? idx}`)}
 											<div role="listitem">
-												{#if idx === 0 || (idx > 0 && chatTimeGroup(chat, $i18n.language, $i18n.t).key !== chatTimeGroup($chats[idx - 1], $i18n.language, $i18n.t).key)}
+												{#if idx === 0 || (idx > 0 && chat.time_range !== $chats[idx - 1].time_range)}
 													<h3
-														class="w-full ps-2.5 text-xs text-gray-500 dark:text-gray-500 font-normal {idx ===
+														class="w-full pl-2.5 text-xs text-gray-500 dark:text-gray-500 font-normal {idx ===
 														0
 															? ''
 															: 'pt-4'} pb-1"
 													>
-														{chatTimeGroup(chat, $i18n.language, $i18n.t).label}
+														{$i18n.t(chat.time_range)}
 														<!-- localisation keys for time_range to be recognized from the i18next parser (so they don't get automatically removed):
 							{$i18n.t('Today')}
 							{$i18n.t('Yesterday')}
@@ -1973,60 +1965,6 @@
 					<div
 						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-gray-50 dark:from-gray-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
 					></div>
-					<div class="pb-1" role="group" aria-label={$i18n.t('Tools')}>
-						{#if hasVisiblePinnedItems}
-							<div
-								class="px-3 pt-1 pb-0.5 text-[0.6875rem] font-medium text-gray-500 dark:text-gray-400"
-							>
-								{$i18n.t('Tools')}
-							</div>
-						{/if}
-						<div id="pinned-menu-items-list">
-							{#each pinnedItems as itemId (itemId)}
-								{@const meta = getMenuItemMeta(itemId)}
-								{#if meta && isMenuItemVisible(itemId)}
-									<div
-										class="px-1 flex justify-center text-gray-700 dark:text-gray-300"
-										data-id={itemId}
-									>
-										<a
-											id="sidebar-{itemId}-button"
-											class="grow flex items-center gap-2 rounded-xl px-3 py-1.5 pointer-coarse:min-h-11 transition focus-ring {itemId ===
-											activeMenuItemId
-												? ($settings?.highContrastMode ?? false)
-													? 'bg-black/[0.035] dark:bg-white/[0.06]'
-													: 'bg-black/[0.035] dark:bg-white/[0.045]'
-												: 'hover:bg-gray-100 dark:hover:bg-gray-900'}"
-											href={meta.href}
-											on:click={itemClickHandler}
-											draggable="false"
-											aria-label={$i18n.t(meta.label)}
-										>
-											<div class="self-center flex size-4 shrink-0 items-center justify-center">
-												{#if itemId === 'notes'}
-													<NotesIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'workspace'}
-													<WorkspaceIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'automations'}
-													<ClockIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'calendar'}
-													<CalendarIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'playground'}
-													<CodeIcon className="size-4" strokeWidth="1.5" />
-												{/if}
-											</div>
-
-											<div class="flex self-center translate-y-[0.5px]">
-												<div class=" self-center text-[0.8125rem] leading-5">
-													{$i18n.t(meta.label)}
-												</div>
-											</div>
-										</a>
-									</div>
-								{/if}
-							{/each}
-						</div>
-					</div>
 					<div class="flex flex-col">
 						{#if $user !== undefined && $user !== null}
 							<UserMenu
@@ -2038,7 +1976,7 @@
 									type="button"
 									class=" flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-gray-100 dark:hover:bg-gray-900 transition"
 								>
-									<div class=" self-center me-3 relative flex-shrink-0">
+									<div class=" self-center mr-3 relative flex-shrink-0">
 										<img
 											src={`${WEBUI_API_BASE_URL}/users/${$user?.id}/profile/image`}
 											class="size-5.5 object-cover rounded-full"
@@ -2047,7 +1985,7 @@
 										/>
 
 										{#if $config?.features?.enable_user_status}
-											<div class="absolute -bottom-0.5 -end-0.5">
+											<div class="absolute -bottom-0.5 -right-0.5">
 												<span class="relative flex size-2.5">
 													<span
 														class="relative inline-flex size-2.5 rounded-full {true
@@ -2069,7 +2007,7 @@
 
 		{#if !$mobile && visible}
 			<div
-				class="relative flex items-center justify-center group border-e border-gray-50 dark:border-gray-850/30 hover:border-gray-200 dark:hover:border-gray-800 transition z-20 bg-transparent p-0 appearance-none"
+				class="relative flex items-center justify-center group border-r border-gray-50 dark:border-gray-850/30 hover:border-gray-200 dark:hover:border-gray-800 transition z-20 bg-transparent p-0 appearance-none"
 				id="sidebar-resizer"
 				on:pointerdown={resizeStartHandler}
 				on:keydown={resizeKeyHandler}
@@ -2082,7 +2020,7 @@
 				aria-valuemax={MAX_WIDTH}
 			>
 				<div
-					class=" absolute -inset-x-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
+					class=" absolute -left-1.5 -right-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
 					style="touch-action: none;"
 				></div>
 			</div>

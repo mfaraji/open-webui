@@ -53,13 +53,7 @@
 	import { beforeNavigate } from '$app/navigation';
 	import { updated } from '$app/state';
 
-	import i18n, { initI18n, getLanguages } from '$lib/i18n';
-	import {
-		applyDocumentLocale,
-		loadSavedLocale,
-		rememberDeploymentLocale,
-		resolveLocale
-	} from '$ashpazi/lib/i18n/locale';
+	import i18n, { initI18n, getLanguages, changeLanguage } from '$lib/i18n';
 
 	import '../tailwind.css';
 	import '../app.css';
@@ -79,12 +73,17 @@
 	} from '$lib/utils/connections';
 
 	import { COMMUNITY_ORIGINS, WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
-	import { cleanText, displayFileHandler, getUserTimezone, removeAllDetails } from '$lib/utils';
+	import {
+		bestMatchingLanguage,
+		cleanText,
+		displayFileHandler,
+		getUserTimezone,
+		removeAllDetails
+	} from '$lib/utils';
 	import { setTextScale } from '$lib/utils/text-scale';
 	import { initializeTether, renewTetherSession } from '$lib/utils/tether';
 
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
-	import PWAInstallPrompt from '$ashpazi/components/PWAInstallPrompt.svelte';
 	import SyncStatsModal from '$lib/components/chat/Settings/SyncStatsModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import MfaManagement from '$lib/components/auth/MfaManagement.svelte';
@@ -180,17 +179,9 @@
 				return;
 			}
 
-			// A persistent pill instead of a toast that disappears while still offline.
 			disconnectWarningShown = true;
+			toast.warning($i18n.t('Connection lost. Reconnecting...'));
 		}, resumeDelay + DISCONNECT_TOAST_DELAY_MS);
-	};
-
-	// Skip socket.io's backoff wait when the page comes back or the network returns;
-	// mobile browsers often resume with a dead socket mid-reply.
-	const reconnectNow = () => {
-		if ($socket && !$socket.connected && localStorage.token) {
-			$socket.connect();
-		}
 	};
 
 	const setupSocket = async (enableWebsocket) => {
@@ -1285,7 +1276,6 @@
 
 			if ($socket && !$socket.connected) {
 				scheduleDisconnectToast();
-				reconnectNow();
 			}
 		};
 
@@ -1301,7 +1291,6 @@
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 		window.addEventListener('pagehide', handlePageHidden);
 		window.addEventListener('pageshow', handlePageVisible);
-		window.addEventListener('online', reconnectNow);
 
 		// Call visibility change handler initially to set state on load
 		handleVisibilityChange();
@@ -1371,20 +1360,17 @@
 		// Initialize i18n even if we didn't get a backend config,
 		// so `/error` can show something that's not `undefined`.
 
-		const languages = await getLanguages();
-		const browserLanguages = navigator.languages
-			? Array.from(navigator.languages)
-			: [navigator.language || navigator.userLanguage];
-		const lang = resolveLocale({
-			queryLocale: new URLSearchParams(window.location.search).get('lang'),
-			savedLocale: loadSavedLocale(browserLanguages, languages),
-			browserLocales: browserLanguages,
-			supportedLocales: languages,
-			deploymentLocale: backendConfig?.default_locale
-		});
-		rememberDeploymentLocale(backendConfig?.default_locale);
-		applyDocumentLocale(lang);
-		await initI18n(lang, backendConfig?.i18n ?? {});
+		await initI18n(backendConfig?.default_locale, backendConfig?.i18n ?? {});
+		if (!localStorage.locale) {
+			const languages = await getLanguages();
+			const browserLanguages = navigator.languages
+				? navigator.languages
+				: [navigator.language || navigator.userLanguage];
+			const lang = backendConfig?.default_locale
+				? backendConfig.default_locale
+				: bestMatchingLanguage(languages, browserLanguages, 'en-US');
+			await changeLanguage(lang);
+		}
 
 		if (backendConfig) {
 			// Save Backend Status to Store
@@ -1484,7 +1470,6 @@
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			window.removeEventListener('pagehide', handlePageHidden);
 			window.removeEventListener('pageshow', handlePageVisible);
-			window.removeEventListener('online', reconnectNow);
 			window.removeEventListener('beforeunload', beforeUnloadHandler);
 			unsubscribeQueueUser();
 		};
@@ -1565,32 +1550,8 @@
 	</div>
 {/if}
 
-<PWAInstallPrompt />
-
 {#if $config?.features.enable_community_sharing}
 	<SyncStatsModal bind:show={showSyncStatsModal} eventData={syncStatsEventData} />
-{/if}
-
-{#if disconnectWarningShown && !$socketConnected}
-	<div
-		role="status"
-		aria-live="polite"
-		class="pointer-events-none fixed inset-x-0 top-2 z-[9999] flex justify-center px-4"
-	>
-		<div
-			class="pointer-events-auto flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1 text-xs text-amber-800 shadow-sm backdrop-blur dark:border-amber-900/60 dark:bg-amber-950/90 dark:text-amber-200"
-		>
-			<span class="size-1.5 shrink-0 animate-pulse rounded-full bg-amber-500"></span>
-			<span>{$i18n.t('Connection lost. Reconnecting...')}</span>
-			<button
-				type="button"
-				class="font-medium underline-offset-2 hover:underline"
-				on:click={reconnectNow}
-			>
-				{$i18n.t('Retry now')}
-			</button>
-		</div>
-	</div>
 {/if}
 
 <div aria-live="polite">

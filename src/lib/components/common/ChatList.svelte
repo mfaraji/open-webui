@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import { chatTimeGroup } from '$ashpazi/lib/utils/persian';
 	import dayjs from 'dayjs';
 	import calendar from 'dayjs/plugin/calendar';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
@@ -125,13 +124,13 @@
 			</div>
 		{:else}
 			{#each chatList as chat, idx (chat.id)}
-				{#if chat.time_range && (idx === 0 || chatTimeGroup(chat, $i18n.language, $i18n.t).key !== chatTimeGroup(chatList[idx - 1], $i18n.language, $i18n.t).key)}
+				{#if chat.time_range && (idx === 0 || chat.time_range !== chatList[idx - 1]?.time_range)}
 					<div
 						class="w-full text-xs text-gray-500 dark:text-gray-500 font-normal {idx === 0
 							? ''
 							: 'pt-5'} pb-2 px-2"
 					>
-						{chatTimeGroup(chat, $i18n.language, $i18n.t).label}
+						{$i18n.t(chat.time_range)}
 					</div>
 				{/if}
 

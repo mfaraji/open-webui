@@ -5,6 +5,8 @@
  *   node scripts/ashpazi/check-overrides.mjs                 # report drift (exit 1 on problems)
  *   node scripts/ashpazi/check-overrides.mjs --adopt <src/lib/path> [--reason "..."]
  *        [--from-ref <ref>] [--upstream-ref <ref>]
+ *   node scripts/ashpazi/check-overrides.mjs --record <src/lib/path> [--reason "..."] [--upstream-ref <ref>]
+ *        (register a hand-written override without copying anything)
  *
  * manifest.json maps an upstream path (src/lib/...) to the git blob of the
  * upstream file the override was copied from. If the file in the tree no longer
@@ -52,6 +54,21 @@ function relocateImports(source, upstreamPath) {
 			return abs.startsWith(LIB) ? `${pre}${q}$lib/${abs.slice(LIB.length)}${q}` : m;
 		}
 	);
+}
+
+if (args[0] === '--record') {
+	const rel = args[1];
+	if (!rel?.startsWith(LIB)) {
+		console.error(`--record expects a path under ${LIB}`);
+		process.exit(2);
+	}
+	const upstreamRef = flag('--upstream-ref');
+	const blob = upstreamRef ? git('rev-parse', `${upstreamRef}:${rel}`) : git('hash-object', rel);
+	const m = readManifest();
+	m[rel] = { upstreamBlob: blob, reason: flag('--reason') ?? '' };
+	writeManifest(m);
+	console.log(`recorded ${rel} (${blob.slice(0, 10)})`);
+	process.exit(0);
 }
 
 if (args[0] === '--adopt') {

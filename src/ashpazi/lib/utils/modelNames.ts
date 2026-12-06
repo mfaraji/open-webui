@@ -1,4 +1,4 @@
-import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
+import { resolveLocalizedModelName } from '$lib/utils/localizedContent?upstream';
 
 /**
  * Friendly picker names for raw model IDs that have no configured display name.

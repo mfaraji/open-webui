@@ -1,6 +1,6 @@
 <script lang="ts">
 	export let className = 'w-4 h-4';
-	export let strokeWidth = '1.75';
+	export let strokeWidth = '1.5';
 </script>
 
 <svg
@@ -11,7 +11,6 @@
 	stroke-width={strokeWidth}
 	stroke="currentColor"
 	class={className}
-	data-directional-icon
 >
 	<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
 </svg>

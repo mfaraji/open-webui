@@ -5,8 +5,6 @@ import sha256 from 'js-sha256';
 import { parse as parseYaml } from 'yaml';
 import DOMPurify, { type UponSanitizeAttributeHookEvent } from 'dompurify';
 import { WEBUI_BASE_URL } from '$lib/constants';
-import { getActiveLocale } from '$ashpazi/lib/i18n/locale';
-import { localizeDigits } from '$ashpazi/lib/utils/digits';
 import type { FileNavOpenRequest } from '$lib/stores';
 import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
 
@@ -20,12 +18,6 @@ dayjs.extend(relativeTime);
 dayjs.extend(isToday);
 dayjs.extend(isYesterday);
 dayjs.extend(localizedFormat);
-
-// Relative times ("13 hours ago") are UI-generated text, so Persian shows Persian digits.
-const baseFromNow = dayjs.prototype.fromNow;
-dayjs.prototype.fromNow = function (this: dayjs.Dayjs, withoutSuffix?: boolean) {
-	return localizeDigits(baseFromNow.call(this, withoutSuffix), this.locale());
-};
 
 import { TTS_RESPONSE_SPLIT } from '$lib/types';
 
@@ -1222,7 +1214,7 @@ export const getPromptVariables = (user_name, user_location, user_email = '') =>
 		'{{CURRENT_TIME}}': getFormattedTime(),
 		'{{CURRENT_WEEKDAY}}': getWeekday(),
 		'{{CURRENT_TIMEZONE}}': getUserTimezone(),
-		'{{USER_LANGUAGE}}': getActiveLocale()
+		'{{USER_LANGUAGE}}': localStorage.getItem('locale') || 'en-US'
 	};
 };
 

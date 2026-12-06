@@ -10,12 +10,7 @@
 	export let suggestionPrompts = [];
 	export let className = '';
 	export let inputValue = '';
-	type SelectEvent = { type: string; data: string; fillOnly?: boolean };
-	export let onSelect: (event: SelectEvent) => void = () => {};
-	/** Hide every suggestion as soon as the user types, instead of fuzzy-filtering them. */
-	export let hideWhenTyping = false;
-	/** Selecting a suggestion only fills the draft for editing; it never sends it. */
-	export let fillOnly = false;
+	export let onSelect = () => {};
 
 	let sortedPrompts = [];
 
@@ -46,7 +41,7 @@
 	}
 
 	const getFilteredPrompts = (inputValue) => {
-		if (inputValue.length > 500 || (hideWhenTyping && inputValue.trim() !== '')) {
+		if (inputValue.length > 500) {
 			filteredPrompts = [];
 		} else {
 			const newFilteredPrompts =
@@ -63,10 +58,7 @@
 	};
 
 	$: if (suggestionPrompts) {
-		const prompts = [...(suggestionPrompts ?? [])];
-		// A short, curated list (such as the three Persian starters) keeps its order; longer
-		// lists keep the upstream behavior of showing them in a random order.
-		sortedPrompts = prompts.length > 3 ? prompts.sort(() => Math.random() - 0.5) : prompts;
+		sortedPrompts = [...(suggestionPrompts ?? [])].sort(() => Math.random() - 0.5);
 	}
 </script>
 
@@ -104,22 +96,20 @@
 				       px-2.5 py-1.5 rounded-lg bg-transparent transition-colors
 				       hover:text-gray-950 dark:hover:text-white group"
 						style="animation-delay: {idx * 45}ms"
-						on:click={() => onSelect({ type: 'prompt', data: prompt.content, fillOnly })}
+						on:click={() => onSelect({ type: 'prompt', data: prompt.content })}
 					>
-						<div class="flex flex-col text-start leading-snug">
+						<div class="flex flex-col text-left leading-snug">
 							{#if prompt.title && prompt.title[0] !== ''}
 								<div
 									class="text-sm font-normal group-hover:text-gray-950 dark:text-gray-300 dark:group-hover:text-white transition line-clamp-1"
 								>
 									{prompt.title[0]}
 								</div>
-								{#if prompt.title[1]}
-									<div
-										class="text-xs text-gray-600 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-gray-100 font-normal line-clamp-1"
-									>
-										{prompt.title[1]}
-									</div>
-								{/if}
+								<div
+									class="text-xs text-gray-600 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-gray-100 font-normal line-clamp-1"
+								>
+									{prompt.title[1]}
+								</div>
 							{:else}
 								<div
 									class="text-sm font-normal group-hover:text-gray-950 dark:text-gray-300 dark:group-hover:text-white transition line-clamp-1"

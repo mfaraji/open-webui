@@ -37,8 +37,6 @@ export const updateI18n = async (value: I18nOverrides = {}) => {
 	i18n.set(i18next);
 };
 
-import { applyDocumentLocale, saveExplicitLocale } from '$ashpazi/lib/i18n/locale';
-
 const createI18nStore = (i18n: i18nType) => {
 	const i18nWritable = writable(i18n);
 
@@ -52,7 +50,9 @@ const createI18nStore = (i18n: i18nType) => {
 	i18n.on('languageChanged', (lang) => {
 		dayjs.locale(getDayjsLocale(lang));
 		i18nWritable.set(i18n);
-		applyDocumentLocale(lang);
+		if (typeof document !== 'undefined') {
+			document.documentElement.setAttribute('lang', lang);
+		}
 	});
 	return i18nWritable;
 };
@@ -98,10 +98,10 @@ export const initI18n = (defaultLocale?: string, value: I18nOverrides = {}) => {
 		.init({
 			debug: false,
 			detection: {
-				// resolveLocale() has already applied URL, saved choice, deployment
-				// default and browser order. Do not cache: only explicit choices persist.
-				order: ['defaultLocale'],
-				caches: [],
+				order: ['querystring', 'localStorage', 'defaultLocale', 'navigator'],
+				caches: ['localStorage'],
+				lookupQuerystring: 'lang',
+				lookupLocalStorage: 'locale',
 				convertDetectedLanguage: toBundleCode
 			},
 			fallbackLng: {
@@ -125,7 +125,6 @@ export const getLanguages = async () => languages;
 // Serialize switches so a slower download cannot overwrite a newer selection.
 let languageChange = Promise.resolve();
 export const changeLanguage = (lang: string) => {
-	saveExplicitLocale(lang);
 	const change = languageChange.then(() => i18next.changeLanguage(toBundleCode(lang)));
 	languageChange = change.then(
 		() => {},

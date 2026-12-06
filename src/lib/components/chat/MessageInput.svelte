@@ -84,8 +84,7 @@
 
 	import { WEBUI_BASE_URL, WEBUI_API_BASE_URL, PASTED_TEXT_CHARACTER_LIMIT } from '$lib/constants';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
-	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
-	import { contentDirection, getActiveLocale, getLocaleDirection } from '$ashpazi/lib/i18n/locale';
+	import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
 
 	import { createNoteHandler } from '../notes/utils';
 	import { getSuggestionRenderer } from '../common/RichTextInput/suggestions';
@@ -476,7 +475,7 @@
 		}
 
 		if (text.includes('{{USER_LANGUAGE}}')) {
-			const language = getActiveLocale();
+			const language = localStorage.getItem('locale') || 'en-US';
 			text = text.replaceAll('{{USER_LANGUAGE}}', language);
 		}
 
@@ -785,7 +784,7 @@
 	$: showCommands =
 		['/', '#', '@', '$', ':'].includes(command?.charAt(0)) || '\\#' === command?.slice(0, 2);
 	let suggestions = null;
-	$: atSelectedModelName = modelPickerName(atSelectedModel, $i18n.language);
+	$: atSelectedModelName = resolveLocalizedModelName(atSelectedModel, $i18n.language);
 
 	let showTools = false;
 	let showSkills = false;
@@ -2005,7 +2004,7 @@
 					{/if}
 					{#if autoScroll === false && history?.currentId}
 						<div
-							class=" absolute -top-12 start-0 end-0 flex justify-center z-30 pointer-events-none"
+							class=" absolute -top-12 left-0 right-0 flex justify-center z-30 pointer-events-none"
 						>
 							<button
 								aria-label={$i18n.t('Scroll to bottom')}
@@ -2236,12 +2235,12 @@
 							false)
 								? 'focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-blue-500 [&_.ProseMirror:focus-visible]:outline-none!'
 								: ''}  transition px-0.5 bg-white/5 dark:bg-gray-500/5 backdrop-blur-sm dark:text-gray-100"
-							dir={contentDirection($settings?.chatDirection)}
+							dir={$settings?.chatDirection ?? 'auto'}
 						>
 							{#if atSelectedModel !== undefined}
-								<div class="px-2.5 pt-2.5 text-start w-full flex flex-col z-10">
+								<div class="px-2.5 pt-2.5 text-left w-full flex flex-col z-10">
 									<div class="flex items-center justify-between w-full">
-										<div class="ps-[0.0625rem] flex items-center gap-2 text-sm dark:text-gray-500">
+										<div class="pl-[0.0625rem] flex items-center gap-2 text-sm dark:text-gray-500">
 											<img
 												alt={$i18n.t('model profile')}
 												class="size-3.5 max-w-[1.75rem] object-cover rounded-full"
@@ -2269,7 +2268,7 @@
 							{#if files.length > 0}
 								<div
 									class="mx-2 mt-2 pb-1 flex items-center flex-wrap gap-1.5"
-									dir={contentDirection($settings?.chatDirection)}
+									dir={$settings?.chatDirection ?? 'auto'}
 								>
 									{#each files as file, fileIdx}
 										{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
@@ -2286,7 +2285,7 @@
 													/>
 													{#if selectedModelIds.length !== visionCapableModels.length}
 														<Tooltip
-															className=" absolute top-1 start-1"
+															className=" absolute top-1 left-1"
 															content={$i18n.t('{{ models }}', {
 																models: selectedModelIds
 																	.filter((id) => !visionCapableModels.includes(id))
@@ -2309,7 +2308,7 @@
 														</Tooltip>
 													{/if}
 												</div>
-												<div class=" absolute -top-1 -end-1">
+												<div class=" absolute -top-1 -right-1">
 													<button
 														class=" bg-white text-black border border-white rounded-full {($settings?.highContrastMode ??
 														false)
@@ -2365,7 +2364,7 @@
 								{#if prompt.split('\n').length > 2}
 									<button
 										type="button"
-										class="absolute top-2.5 end-3 z-20 p-1 rounded-lg hover:bg-gray-100/50 dark:hover:bg-gray-800/50"
+										class="absolute top-2.5 right-3 z-20 p-1 rounded-lg hover:bg-gray-100/50 dark:hover:bg-gray-800/50"
 										aria-label={$i18n.t('Expand input')}
 										on:click={() => {
 											showInputModal = true;
@@ -2376,7 +2375,7 @@
 								{/if}
 
 								<div
-									class="scrollbar-hidden rtl:text-end ltr:text-start bg-transparent dark:text-gray-100 outline-hidden w-full pb-0.5 px-1 resize-none h-fit max-h-[min(24rem,40dvh)] overflow-auto {files.length ===
+									class="scrollbar-hidden rtl:text-right ltr:text-left bg-transparent dark:text-gray-100 outline-hidden w-full pb-0.5 px-1 resize-none h-fit max-h-96 overflow-auto {files.length ===
 									0
 										? atSelectedModel !== undefined
 											? 'pt-1'
@@ -2569,12 +2568,8 @@
 								</div>
 							</div>
 
-							<!-- The toolbar is UI chrome: it follows the interface language, not the draft text. -->
-							<div
-								class=" flex justify-between mt-0.5 mb-2 mx-0.5 max-w-full"
-								dir={getLocaleDirection($i18n.language)}
-							>
-								<div class="ms-1 self-end flex items-center">
+							<div class=" flex justify-between mt-0.5 mb-2 mx-0.5 max-w-full" dir="ltr">
+								<div class="ml-1 self-end flex items-center">
 									<InputMenu
 										bind:show={showInputMenu}
 										bind:tab={inputMenuTab}
@@ -2644,9 +2639,8 @@
 										<button
 											type="button"
 											id="input-menu-button"
-											class="bg-transparent hover:bg-gray-100/40 text-gray-700 dark:text-white dark:hover:bg-gray-800/40 rounded-full size-[1.875rem] pointer-coarse:size-11 flex justify-center items-center focus-ring shrink-0"
+											class="bg-transparent hover:bg-gray-100/40 text-gray-700 dark:text-white dark:hover:bg-gray-800/40 rounded-full size-[1.875rem] flex justify-center items-center outline-hidden focus:outline-hidden shrink-0"
 											aria-label={$i18n.t('More')}
-											title={$i18n.t('More')}
 										>
 											<PlusAlt className="size-5" />
 										</button>
@@ -2720,7 +2714,7 @@
 									class="flex flex-1 items-center min-w-0 overflow-x-auto scrollbar-none"
 								>
 									{#if selectedModelIds.length === 1 && $models.find((m) => m.id === selectedModelIds[0])?.has_user_valves && ($_user?.role === 'admin' || ($_user?.permissions?.chat?.valves ?? true))}
-										<div class="ms-1 flex gap-1.5 shrink-0">
+										<div class="ml-1 flex gap-1.5 shrink-0">
 											<Tooltip content={$i18n.t('Valves')} placement="top">
 												<button
 													type="button"
@@ -2739,7 +2733,7 @@
 										</div>
 									{/if}
 
-									<div class="ms-1 flex gap-1.5 shrink-0">
+									<div class="ml-1 flex gap-1.5 shrink-0">
 										{#if showInputSelections && (selectedToolIds ?? []).length > 0 && $visibleControls['chat.selected_tools']}
 											<Tooltip
 												content={$i18n.t('{{COUNT}} Available Tools', {
@@ -2943,8 +2937,8 @@
 									</div>
 								</div>
 
-								<div class="self-end flex space-x-1 me-1 min-w-0 gap-[0.03125rem]">
-									<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[16rem]">
+								<div class="self-end flex space-x-1 mr-1 min-w-0 gap-[0.03125rem]">
+									<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[13rem]">
 										<ModelSelector
 											bind:this={modelSelector}
 											multipleEnabled={multipleModels}
@@ -2953,7 +2947,7 @@
 											showSetDefault={!history?.currentId}
 											placement="auto"
 											align="end"
-											triggerClassName="items-center gap-1.5 rounded-lg ps-2 pe-1.5 py-1 text-[0.8125rem] font-normal text-gray-600 transition-colors duration-100 hover:bg-gray-50/40 hover:text-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/40 dark:hover:text-gray-200"
+											triggerClassName="items-center gap-1.5 rounded-lg pl-2 pr-1.5 py-1 text-[0.8125rem] font-normal text-gray-600 transition-colors duration-100 hover:bg-gray-50/40 hover:text-gray-700 dark:text-gray-300 dark:hover:bg-gray-800/40 dark:hover:text-gray-200"
 										/>
 									</div>
 									<ModelControls
@@ -2965,12 +2959,10 @@
 
 									{#if isActive && (history.messages[history.currentId]?.user_id ?? $_user?.id) === $_user?.id && prompt === '' && files.length === 0}
 										<div class=" flex items-center">
-											<Tooltip content={$i18n.t('Stop response')}>
+											<Tooltip content={$i18n.t('Stop')}>
 												<button
-													id="stop-response-button"
-													type="button"
-													aria-label={$i18n.t('Stop response')}
-													class="bg-[var(--ashpazi-primary)] text-[var(--ashpazi-on-primary)] hover:bg-[var(--ashpazi-primary-hover)] transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center focus-ring"
+													aria-label={$i18n.t('Stop')}
+													class="bg-white hover:bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-800 transition rounded-full p-[0.3125rem]"
 													on:click={() => {
 														stopResponse();
 													}}
@@ -2999,7 +2991,7 @@
 														id={inputId === 'chat-input'
 															? 'voice-input-button'
 															: `${inputId}-voice-input-button`}
-														class=" text-gray-600 dark:text-gray-300 hover:text-gray-700 dark:hover:text-gray-200 transition rounded-full p-1.5 pointer-coarse:p-3 self-center me-0.5 focus-ring"
+														class=" text-gray-600 dark:text-gray-300 hover:text-gray-700 dark:hover:text-gray-200 transition rounded-full p-1.5 self-center mr-0.5"
 														type="button"
 														on:click={async () => {
 															try {
@@ -3042,7 +3034,7 @@
 													content={callActive ? $i18n.t('Call in progress') : $i18n.t('Voice mode')}
 												>
 													<button
-														class=" bg-[var(--ashpazi-primary)] text-[var(--ashpazi-on-primary)] hover:bg-[var(--ashpazi-primary-hover)] transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
+														class=" bg-black text-white hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full p-[0.3125rem] self-center"
 														class:call-active={callActive}
 														type="button"
 														on:click={async () => {
@@ -3117,8 +3109,8 @@
 															: `${inputId}-send-message-button`}
 														aria-label={$i18n.t('Send message')}
 														class="{!(prompt === '' && files.length === 0)
-															? 'bg-[var(--ashpazi-primary)] text-[var(--ashpazi-on-primary)] hover:bg-[var(--ashpazi-primary-hover)] '
-															: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 cursor-not-allowed disabled'} transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
+															? 'bg-black text-white hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 '
+															: 'text-white bg-gray-200 dark:text-gray-900 dark:bg-gray-700 disabled'} transition rounded-full p-[0.3125rem] self-center"
 														type="submit"
 														disabled={prompt === '' && files.length === 0}
 													>

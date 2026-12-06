@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import Fuse from 'fuse.js';
 
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
@@ -8,7 +7,10 @@
 	import { models } from '$lib/stores';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { resolveLocalizedModelDescription } from '$lib/utils/localizedContent';
+	import {
+		resolveLocalizedModelDescription,
+		resolveLocalizedModelName
+	} from '$lib/utils/localizedContent';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -24,7 +26,7 @@
 			.map((model) => {
 				const _item = {
 					...model,
-					modelName: modelPickerName(model, $i18n.language),
+					modelName: resolveLocalizedModelName(model, $i18n.language),
 					tags: model?.info?.meta?.tags?.map((tag) => tag.name).join(' '),
 					desc: resolveLocalizedModelDescription(model, $i18n.language)
 				};
@@ -87,7 +89,7 @@
 				<div class="flex min-w-0 items-center text-black dark:text-gray-100">
 					<img
 						src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}`}
-						alt={modelPickerName(model, $i18n.language) ?? model.id}
+						alt={resolveLocalizedModelName(model, $i18n.language) ?? model.id}
 						class="mr-2 size-4.5 rounded-full object-cover"
 						on:error={(e) => {
 							// LICENSE covers this Open WebUI fallback logo.
@@ -97,7 +99,7 @@
 						}}
 					/>
 					<div class="min-w-0 truncate">
-						{modelPickerName(model, $i18n.language)}
+						{resolveLocalizedModelName(model, $i18n.language)}
 					</div>
 				</div>
 			</button>

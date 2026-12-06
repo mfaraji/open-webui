@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import { getContext } from 'svelte';
 
 	const i18n = getContext('i18n');
 
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
+	import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
 
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import PinSlash from './icons/PinSlash.svelte';
@@ -15,7 +15,7 @@
 	export let onUnpin = () => {};
 
 	let mouseOver = false;
-	$: localizedModelName = modelPickerName(model, $i18n.language);
+	$: localizedModelName = resolveLocalizedModelName(model, $i18n.language);
 </script>
 
 {#if model}
@@ -59,7 +59,7 @@
 		</a>
 
 		{#if mouseOver && shiftKey && onUnpin}
-			<div class="absolute end-5 top-2.5">
+			<div class="absolute right-5 top-2.5">
 				<div class=" flex items-center self-center space-x-1.5">
 					<Tooltip content={$i18n.t('Unpin')} className="flex items-center">
 						<button

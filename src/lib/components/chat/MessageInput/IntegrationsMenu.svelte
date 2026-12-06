@@ -305,7 +305,7 @@
 					<div class="flex items-center w-full justify-between">
 						<div class=" line-clamp-1">
 							{$i18n.t('Tools')}
-							<span class="ms-0.5 text-gray-500">{Object.keys(tools).length}</span>
+							<span class="ml-0.5 text-gray-500">{Object.keys(tools).length}</span>
 						</div>
 
 						<div class="flex shrink-0 items-center gap-2 text-gray-500">
@@ -333,7 +333,7 @@
 					<div class="flex items-center w-full justify-between">
 						<div class=" line-clamp-1">
 							{$i18n.t('Skills')}
-							<span class="ms-0.5 text-gray-500">{Object.keys(skills).length}</span>
+							<span class="ml-0.5 text-gray-500">{Object.keys(skills).length}</span>
 						</div>
 
 						<div class="flex shrink-0 items-center gap-2 text-gray-500">

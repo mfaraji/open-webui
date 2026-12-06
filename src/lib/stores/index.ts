@@ -428,9 +428,6 @@ type Config = {
 		enable_web_search_confirmation?: boolean;
 		web_search_confirmation_content?: string;
 		enable_google_drive_integration: boolean;
-		enable_workspace_google_drive_integration?: boolean;
-		enable_workspace_telegram_integration?: boolean;
-		enable_workspace_mcp_oauth_linking?: boolean;
 		enable_onedrive_integration: boolean;
 		enable_image_generation: boolean;
 		enable_code_interpreter: boolean;

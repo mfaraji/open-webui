@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
 	import { getContext } from 'svelte';
@@ -8,6 +7,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Heart from '$lib/components/icons/Heart.svelte';
 	import { getOutputText } from '../Messages/structuredOutput';
+	import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
 
 	const i18n = getContext('i18n');
 
@@ -23,7 +23,7 @@
 		data?.message?.output?.some((item) => item?.type === 'open_webui:context_compaction');
 	$: previewClass = `text-xs mt-0.5 ${isCompacted ? 'line-clamp-1' : 'line-clamp-2'}`;
 	$: modelName = data?.model
-		? modelPickerName(data.model, $i18n.language)
+		? resolveLocalizedModelName(data.model, $i18n.language)
 		: data?.message?.modelName || data?.message?.model || 'Assistant';
 </script>
 

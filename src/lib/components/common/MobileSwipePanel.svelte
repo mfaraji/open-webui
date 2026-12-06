@@ -100,13 +100,7 @@
 
 			if (isScrollable) {
 				const maxScrollLeft = node.scrollWidth - node.clientWidth;
-				// Normalize so 0 is the physical left end and max the physical right end;
-				// scrollLeft is zero-based at the right edge and negative in RTL elements.
-				const position =
-					window.getComputedStyle(node).direction === 'rtl'
-						? maxScrollLeft + node.scrollLeft
-						: node.scrollLeft;
-				return dx > 0 ? position > 0 : position < maxScrollLeft - 1;
+				return dx > 0 ? node.scrollLeft > 0 : node.scrollLeft < maxScrollLeft - 1;
 			}
 
 			element = element.parentElement;

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import { getContext, tick } from 'svelte';
 	import { models, mobile, settings, user, type Model } from '$lib/stores';
 	import Controls from '../Controls/Controls.svelte';
@@ -16,7 +15,7 @@
 	import Check from '$lib/components/icons/Check.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Knobs from '$lib/components/icons/Knobs.svelte';
-	import { localizeModelControls } from '$lib/utils/localizedContent';
+	import { localizeModelControls, resolveLocalizedModelName } from '$lib/utils/localizedContent';
 
 	const i18n: any = getContext('i18n');
 	export let selectedModels: string[] = [];
@@ -48,7 +47,7 @@
 				!('pipe' in model && model.pipe) &&
 				Object.keys(model.info?.params?.model_controls ?? {}).length > 0
 		);
-	$: rowClass = `focus-ring flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] font-normal text-gray-700 outline-hidden transition-colors duration-75 dark:text-gray-100 ${$settings?.highContrastMode ? 'hover:bg-gray-200! dark:hover:bg-gray-800!' : 'hover:bg-gray-50/40! dark:hover:bg-gray-800/40!'}`;
+	$: rowClass = `focus-ring flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] font-normal text-gray-700 outline-hidden transition-colors duration-75 dark:text-gray-100 ${$settings?.highContrastMode ? 'hover:bg-gray-200! dark:hover:bg-gray-800!' : 'hover:bg-gray-50/40! dark:hover:bg-gray-800/40!'}`;
 	$: selectedClass = $settings?.highContrastMode
 		? 'bg-gray-200 dark:bg-gray-800'
 		: 'bg-gray-50/70 dark:bg-gray-800/60';
@@ -79,7 +78,7 @@
 </script>
 
 {#snippet summary(model: Model, key: string, control: ModelControl)}
-	<span class="min-w-0 flex-1 truncate text-start">{control.label}</span>
+	<span class="min-w-0 flex-1 truncate text-left">{control.label}</span>
 	<span class="max-w-[55%] truncate text-gray-500 dark:text-gray-400">
 		{control.options[modelControls[model.id]?.[key] ?? control.default ?? '']?.label ??
 			$i18n.t('Default')}
@@ -101,7 +100,7 @@
 		class={`${rowClass} ${!modelControls[model.id]?.[key] ? selectedClass : ''}`}
 		on:click={() => select(model.id, key, '')}
 	>
-		<span class="min-w-0 flex-1 truncate text-start">
+		<span class="min-w-0 flex-1 truncate text-left">
 			{$i18n.t('Default')}{#if control.options[control.default ?? '']?.label}{' · '}{control
 					.options[control.default ?? ''].label}{/if}
 		</span>
@@ -116,7 +115,7 @@
 			class={`${rowClass} ${modelControls[model.id]?.[key] === value ? selectedClass : ''}`}
 			on:click={() => select(model.id, key, value)}
 		>
-			<span class="min-w-0 flex-1 truncate text-start">{option.label}</span>
+			<span class="min-w-0 flex-1 truncate text-left">{option.label}</span>
 			{#if modelControls[model.id]?.[key] === value}<Check className="size-3! shrink-0" />{/if}
 		</button>
 	{/each}
@@ -137,7 +136,7 @@
 			<button
 				type="button"
 				aria-label={$i18n.t('Model controls')}
-				class="me-2 flex shrink-0 items-center justify-center text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+				class="mr-2 flex shrink-0 items-center justify-center text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
 			>
 				<Knobs className="size-4" />
 			</button>
@@ -156,7 +155,7 @@
 					{#each available as model (model.id)}
 						{#if selectedModels.length > 1}
 							<div class="truncate px-2 pt-1.5 pb-0.5 text-xs text-gray-400 dark:text-gray-500">
-								{modelPickerName(model, $i18n.language)}
+								{resolveLocalizedModelName(model, $i18n.language)}
 							</div>
 						{/if}
 						{#each Object.entries(localizeModelControls(model, $i18n.language)) as [key, control] (key)}

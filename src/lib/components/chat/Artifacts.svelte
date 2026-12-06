@@ -9,12 +9,10 @@
 		config,
 		settings,
 		showArtifacts,
-		artifactContents,
-		theme
+		artifactContents
 	} from '$lib/stores';
 	import { copyToClipboard, createMessagesList } from '$lib/utils';
 	import { injectCsp } from '$lib/utils/csp';
-	import { buildMessagePreviewDocument, type PreviewColors } from '$ashpazi/lib/utils/messagePreview';
 
 	import Icon from './FileNav/Icon.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
@@ -23,53 +21,11 @@
 
 	export let overlay = false;
 
-	let contents: Array<{
-		type: string;
-		content: string;
-		variant?: 'message';
-		body?: string;
-		direction?: 'rtl' | 'ltr';
-	}> = [];
+	let contents: Array<{ type: string; content: string }> = [];
 	let selectedContentIdx = 0;
 
 	let copied = false;
 	let iframeElement: HTMLIFrameElement;
-
-	// Message previews follow the active app theme. The values are read from the same CSS
-	// tokens the app uses, and refreshed whenever the theme class on <html> changes.
-	let themeVersion = 0;
-	const readPreviewColors = (): PreviewColors => {
-		const style = getComputedStyle(document.documentElement);
-		const token = (name: string, fallback: string) =>
-			style.getPropertyValue(name).trim() || fallback;
-		const dark = document.documentElement.classList.contains('dark');
-		return {
-			background: token('--ashpazi-surface', dark ? '#1c2120' : '#ffffff'),
-			text: token('--ashpazi-text', dark ? '#ecefec' : '#202624'),
-			muted: token('--ashpazi-muted', dark ? '#a3aca8' : '#5d6662'),
-			link: token('--ashpazi-primary', dark ? '#4fb3a5' : '#0f6b60'),
-			border: token('--ashpazi-border', dark ? '#343b39' : '#e2ddd3'),
-			colorScheme: dark ? 'dark' : 'light'
-		};
-	};
-
-	const vazirmatnUrl = () =>
-		new URL('/assets/fonts/Vazirmatn-Variable.ttf', window.location.href).href;
-
-	// Same sandbox and CSP for every preview; only the document differs for message fragments.
-	// `_theme` and `_version` are only passed so Svelte re-runs this when the theme changes.
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	const previewDocument = (entry: (typeof contents)[number], _theme: unknown, _version: number) =>
-		injectCsp(
-			entry.variant === 'message'
-				? buildMessagePreviewDocument(entry.body ?? entry.content, {
-						direction: entry.direction ?? 'ltr',
-						colors: readPreviewColors(),
-						fontUrl: vazirmatnUrl()
-					})
-				: entry.content,
-			$config?.ui?.iframe_csp ?? ''
-		);
 
 	function navigateContent(direction: 'prev' | 'next') {
 		selectedContentIdx =
@@ -132,12 +88,6 @@
 	};
 
 	onMount(() => {
-		const themeObserver = new MutationObserver(() => (themeVersion += 1));
-		themeObserver.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['class', 'data-theme']
-		});
-
 		const unsubscribeArtifactContents = artifactContents.subscribe((value) => {
 			const newContents = value ?? [];
 			console.log('Artifact contents updated:', newContents);
@@ -162,7 +112,6 @@
 		});
 
 		return () => {
-			themeObserver.disconnect();
 			unsubscribeArtifactCode();
 			unsubscribeArtifactContents();
 			artifactCode.set(null);
@@ -245,7 +194,10 @@
 							<iframe
 								bind:this={iframeElement}
 								title={$i18n.t('Content')}
-								srcdoc={previewDocument(contents[selectedContentIdx], $theme, themeVersion)}
+								srcdoc={injectCsp(
+									contents[selectedContentIdx].content,
+									$config?.ui?.iframe_csp ?? ''
+								)}
 								class="w-full border-0 h-full rounded-none"
 								sandbox="{($settings?.iframeSandboxAllowScripts ?? true)
 									? 'allow-scripts'
