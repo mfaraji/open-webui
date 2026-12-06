@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { getDayjsLocale } from '$lib/dayjs';
 import { getTimeRange } from '$lib/utils';
-import { isPersian, localizeDigits } from '$lib/utils/digits';
+import { isPersian, localizeDigits } from '$ashpazi/lib/utils/digits';
 
 /**
  * Display-layer helpers for Persian. They only change how UI-generated numbers

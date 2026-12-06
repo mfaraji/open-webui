@@ -25,7 +25,7 @@
 	import Notes from './InputMenu/Notes.svelte';
 	import Knowledge from './InputMenu/Knowledge.svelte';
 	import AttachWebpageModal from './AttachWebpageModal.svelte';
-	import GoogleDriveModal from './GoogleDriveModal.svelte';
+	import GoogleDriveModal from '$ashpazi/components/chat/MessageInput/GoogleDriveModal.svelte';
 	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
 
 	const i18n: any = getContext('i18n');

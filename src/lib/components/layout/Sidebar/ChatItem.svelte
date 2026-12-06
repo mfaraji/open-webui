@@ -15,7 +15,7 @@
 </script>
 
 <script lang="ts">
-	import { localizeDigits } from '$lib/utils/digits';
+	import { localizeDigits } from '$ashpazi/lib/utils/digits';
 	import { visibleControls } from '$lib/stores';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';

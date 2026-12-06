@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import { chatTimeGroup } from '$lib/utils/persian';
+	import { chatTimeGroup } from '$ashpazi/lib/utils/persian';
 	import type { Writable } from 'svelte/store';
 
 	type ChatListI18n = {

@@ -8,7 +8,7 @@ import {
 	isPersian,
 	localizeDigits,
 	relativeTime
-} from './persian';
+} from '$ashpazi/lib/utils/persian';
 
 describe('Persian digits', () => {
 	it('converts ASCII digits only for Persian', () => {

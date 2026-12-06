@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasArabicScript, isolationSegments, splitTechnicalValues } from './bidi';
+import { hasArabicScript, isolationSegments, splitTechnicalValues } from '$ashpazi/lib/utils/bidi';
 
 const FIXTURE =
 	'لطفاً Gemini 2.5 Pro رو با GPT-4.1 مقایسه کن. فایل report-v2.pdf و لینک https://example.com/docs?id=42 رو هم بررسی کن و نتیجه رو در ۳ خط بنویس.';

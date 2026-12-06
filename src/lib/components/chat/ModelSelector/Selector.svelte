@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modelPickerName } from '$lib/utils/modelNames';
+	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import Comments from '$lib/components/comments/Comments.svelte';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	let comments: CommentsRequest | null = null;

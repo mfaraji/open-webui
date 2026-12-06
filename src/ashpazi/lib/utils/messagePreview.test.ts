@@ -5,7 +5,7 @@ import {
 	classifyHtmlPreview,
 	detectTextDirection,
 	originalHtmlSource
-} from './messagePreview';
+} from '$ashpazi/lib/utils/messagePreview';
 
 // The report fixture, with its original newlines and blank lines.
 const REPORT = `📊 <b>گزارش بازار ارز، طلا و نفت</b>

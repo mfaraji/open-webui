@@ -14,8 +14,8 @@
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Connection from './Tools/Connection.svelte';
 	import Terminals from './Integrations/Terminals.svelte';
-	import Telegram from './Integrations/Telegram.svelte';
-	import McpOAuth from './Integrations/McpOAuth.svelte';
+	import Telegram from '$ashpazi/components/chat/Settings/Integrations/Telegram.svelte';
+	import McpOAuth from '$ashpazi/components/chat/Settings/Integrations/McpOAuth.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 
 	import AddToolServerModal from '$lib/components/AddToolServerModal.svelte';

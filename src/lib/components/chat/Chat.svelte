@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { TerminalContext } from '$lib/types';
-	import { classifyHtmlPreview, originalHtmlSource } from '$lib/utils/messagePreview';
+	import { classifyHtmlPreview, originalHtmlSource } from '$ashpazi/lib/utils/messagePreview';
 	import {
 		estimateTokens,
 		estimateMessagesTokens,
@@ -23,7 +23,7 @@
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import { getModels } from '$lib/apis';
 	import equal from 'fast-deep-equal';
-	import { markStreamActivity, registerStreamController } from '$lib/stores/streamActivity';
+	import { markStreamActivity, registerStreamController } from '$ashpazi/lib/stores/streamActivity';
 
 	import {
 		chatId,

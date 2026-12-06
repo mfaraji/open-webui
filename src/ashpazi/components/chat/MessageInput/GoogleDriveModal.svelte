@@ -11,7 +11,7 @@
 		searchGoogleDriveFiles,
 		type GoogleDriveFile,
 		type GoogleDriveStatus
-	} from '$lib/apis/integrations/google-drive';
+	} from '$ashpazi/lib/apis/integrations/google-drive';
 
 	const i18n = getContext('i18n');
 

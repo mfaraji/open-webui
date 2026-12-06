@@ -9,7 +9,7 @@
 	import type { Writable } from 'svelte/store';
 
 	import { models, settings } from '$lib/stores';
-	import { contentDirection } from '$lib/i18n/locale';
+	import { contentDirection } from '$ashpazi/lib/i18n/locale';
 	import { user as _user } from '$lib/stores';
 	import {
 		copyToClipboard as _copyToClipboard,

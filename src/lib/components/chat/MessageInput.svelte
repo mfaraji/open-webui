@@ -84,8 +84,8 @@
 
 	import { WEBUI_BASE_URL, WEBUI_API_BASE_URL, PASTED_TEXT_CHARACTER_LIMIT } from '$lib/constants';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
-	import { modelPickerName } from '$lib/utils/modelNames';
-	import { contentDirection, getActiveLocale, getLocaleDirection } from '$lib/i18n/locale';
+	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
+	import { contentDirection, getActiveLocale, getLocaleDirection } from '$ashpazi/lib/i18n/locale';
 
 	import { createNoteHandler } from '../notes/utils';
 	import { getSuggestionRenderer } from '../common/RichTextInput/suggestions';

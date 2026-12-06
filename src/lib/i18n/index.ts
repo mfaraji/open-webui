@@ -37,7 +37,7 @@ export const updateI18n = async (value: I18nOverrides = {}) => {
 	i18n.set(i18next);
 };
 
-import { applyDocumentLocale, saveExplicitLocale } from './locale';
+import { applyDocumentLocale, saveExplicitLocale } from '$ashpazi/lib/i18n/locale';
 
 const createI18nStore = (i18n: i18nType) => {
 	const i18nWritable = writable(i18n);

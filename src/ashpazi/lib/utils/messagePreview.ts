@@ -11,7 +11,7 @@
  * layout elements, unknown attributes) stays on the standard preview path.
  */
 
-import { hasArabicScript, splitTechnicalValues } from '$lib/utils/bidi';
+import { hasArabicScript, splitTechnicalValues } from '$ashpazi/lib/utils/bidi';
 
 export type MessageDirection = 'rtl' | 'ltr';
 

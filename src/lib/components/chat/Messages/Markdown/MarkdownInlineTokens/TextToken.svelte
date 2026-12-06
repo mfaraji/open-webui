@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { settings } from '$lib/stores';
-	import { isolationSegments } from '$lib/utils/bidi';
+	import { isolationSegments } from '$ashpazi/lib/utils/bidi';
 
 	export let token;
 	export let done = true;

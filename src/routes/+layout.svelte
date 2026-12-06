@@ -59,7 +59,7 @@
 		loadSavedLocale,
 		rememberDeploymentLocale,
 		resolveLocale
-	} from '$lib/i18n/locale';
+	} from '$ashpazi/lib/i18n/locale';
 
 	import '../tailwind.css';
 	import '../app.css';
@@ -83,7 +83,7 @@
 	import { initializeTether, renewTetherSession } from '$lib/utils/tether';
 
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
-	import PWAInstallPrompt from '$lib/components/PWAInstallPrompt.svelte';
+	import PWAInstallPrompt from '$ashpazi/components/PWAInstallPrompt.svelte';
 	import SyncStatsModal from '$lib/components/chat/Settings/SyncStatsModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import MfaManagement from '$lib/components/auth/MfaManagement.svelte';

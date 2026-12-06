@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { hasConfiguredName } from '$lib/utils/modelNames';
+	import { hasConfiguredName } from '$ashpazi/lib/utils/modelNames';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	export let onComment: (request: CommentsRequest) => void;
 	import { marked } from 'marked';

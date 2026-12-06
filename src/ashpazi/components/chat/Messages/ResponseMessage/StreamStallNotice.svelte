@@ -7,7 +7,7 @@
 		STREAM_RECOVER_EVERY_MS,
 		STREAM_SLOW_AFTER_MS,
 		STREAM_STALLED_AFTER_MS
-	} from '$lib/stores/streamActivity';
+	} from '$ashpazi/lib/stores/streamActivity';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 

@@ -18,7 +18,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import UserStatusModal from './UserStatusModal.svelte';
 	import Emoji from '$lib/components/common/Emoji.svelte';
-	import LanguageToggle from '$lib/components/common/LanguageToggle.svelte';
+	import LanguageToggle from '$ashpazi/components/common/LanguageToggle.svelte';
 	import CalendarIcon from './icons/Calendar.svelte';
 	import ClockIcon from './icons/Clock.svelte';
 	import CodeIcon from './icons/Code.svelte';

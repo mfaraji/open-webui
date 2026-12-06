@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assistantName, hasConfiguredName, modelPickerName, modelWithId } from './modelNames';
+import { assistantName, hasConfiguredName, modelPickerName, modelWithId } from '$ashpazi/lib/utils/modelNames';
 
 const t = (language: string) => (key: string) =>
 	key === 'Dana' && language === 'fa' ? 'دانا' : key;

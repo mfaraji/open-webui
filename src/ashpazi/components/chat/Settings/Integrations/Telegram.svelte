@@ -13,7 +13,7 @@
 		removeTelegramDestination,
 		verifyTelegramDestination,
 		type TelegramStatus
-	} from '$lib/apis/integrations/telegram';
+	} from '$ashpazi/lib/apis/integrations/telegram';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 

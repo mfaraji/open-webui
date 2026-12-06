@@ -32,7 +32,7 @@
 		user,
 		visibleControls
 	} from '$lib/stores';
-	import { contentDirection } from '$lib/i18n/locale';
+	import { contentDirection } from '$ashpazi/lib/i18n/locale';
 	import { synthesizeOpenAISpeech } from '$lib/apis/audio';
 	import { imageGenerations } from '$lib/apis/images';
 	import {
@@ -52,7 +52,7 @@
 		escapeHtmlText,
 		hasConfiguredName,
 		modelWithId
-	} from '$lib/utils/modelNames';
+	} from '$ashpazi/lib/utils/modelNames';
 	import equal from 'fast-deep-equal';
 
 	import Name from './Name.svelte';
@@ -77,7 +77,7 @@
 	import { flyAndScale } from '$lib/utils/transitions';
 	import RegenerateMenu from './ResponseMessage/RegenerateMenu.svelte';
 	import StatusHistory from './ResponseMessage/StatusHistory.svelte';
-	import StreamStallNotice from './ResponseMessage/StreamStallNotice.svelte';
+	import StreamStallNotice from '$ashpazi/components/chat/Messages/ResponseMessage/StreamStallNotice.svelte';
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import MCPApp from '$lib/components/chat/Messages/MCPApp.svelte';
 	import OutputEditView from './OutputEditView.svelte';

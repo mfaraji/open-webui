@@ -7,7 +7,7 @@
 		getMcpOAuthLinkStatus,
 		removeMcpOAuthLink,
 		startMcpOAuthLink
-	} from '$lib/apis/integrations/mcp-oauth';
+	} from '$ashpazi/lib/apis/integrations/mcp-oauth';
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
 	let linked: boolean | null = null;

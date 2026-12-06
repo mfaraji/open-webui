@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modelPickerName } from '$lib/utils/modelNames';
+	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
 	import { getContext } from 'svelte';

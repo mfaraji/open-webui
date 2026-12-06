@@ -5,8 +5,8 @@ import sha256 from 'js-sha256';
 import { parse as parseYaml } from 'yaml';
 import DOMPurify, { type UponSanitizeAttributeHookEvent } from 'dompurify';
 import { WEBUI_BASE_URL } from '$lib/constants';
-import { getActiveLocale } from '$lib/i18n/locale';
-import { localizeDigits } from '$lib/utils/digits';
+import { getActiveLocale } from '$ashpazi/lib/i18n/locale';
+import { localizeDigits } from '$ashpazi/lib/utils/digits';
 import type { FileNavOpenRequest } from '$lib/stores';
 import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
 

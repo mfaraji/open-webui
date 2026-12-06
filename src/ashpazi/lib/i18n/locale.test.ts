@@ -5,7 +5,7 @@ import {
 	getLocaleDirection,
 	migrateLocalePreference,
 	resolveLocale
-} from './locale';
+} from '$ashpazi/lib/i18n/locale';
 
 const supportedLocales = ['en-US', 'fa-IR', 'ar', 'fr-FR'];
 

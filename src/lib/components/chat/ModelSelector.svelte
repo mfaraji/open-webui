@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modelPickerName } from '$lib/utils/modelNames';
+	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import { models, pinnedModels, settings, user } from '$lib/stores';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';

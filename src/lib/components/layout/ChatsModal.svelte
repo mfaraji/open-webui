@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { getContext } from 'svelte';
-	import { chatTimeGroup } from '$lib/utils/persian';
+	import { chatTimeGroup } from '$ashpazi/lib/utils/persian';
 
 	import dayjs from 'dayjs';
 	import localizedFormat from 'dayjs/plugin/localizedFormat';

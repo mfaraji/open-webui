@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modelPickerName } from '$lib/utils/modelNames';
+	import { modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import Fuse from 'fuse.js';
 
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';

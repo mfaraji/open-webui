@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import { chatTimeGroup } from '$lib/utils/persian';
+	import { chatTimeGroup } from '$ashpazi/lib/utils/persian';
 	import dayjs from 'dayjs';
 	import calendar from 'dayjs/plugin/calendar';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';

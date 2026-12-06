@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { hasConfiguredName, modelPickerName } from '$lib/utils/modelNames';
+	import { hasConfiguredName, modelPickerName } from '$ashpazi/lib/utils/modelNames';
 	import type { TerminalContext } from '$lib/types';
 	import { toast } from 'svelte-sonner';
 	import { marked } from 'marked';
@@ -30,7 +30,7 @@
 
 	import Suggestions from './Suggestions.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import LanguageToggle from '$lib/components/common/LanguageToggle.svelte';
+	import LanguageToggle from '$ashpazi/components/common/LanguageToggle.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from './MessageInput.svelte';
 	import FolderPlaceholder from './Placeholder/FolderPlaceholder.svelte';

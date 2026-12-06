@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { localizeDigits } from '$lib/utils/digits';
+	import { localizeDigits } from '$ashpazi/lib/utils/digits';
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';

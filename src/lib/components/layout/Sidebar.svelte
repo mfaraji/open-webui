@@ -40,8 +40,8 @@
 	} from '$lib/stores/chatList';
 	import { onMount, getContext, setContext, tick, onDestroy } from 'svelte';
 	import { writable } from 'svelte/store';
-	import { chatTimeGroup } from '$lib/utils/persian';
-	import { getLocaleDirection } from '$lib/i18n/locale';
+	import { chatTimeGroup } from '$ashpazi/lib/utils/persian';
+	import { getLocaleDirection } from '$ashpazi/lib/i18n/locale';
 
 	const i18n: any = getContext('i18n');
 	// Preserve the former app sidebar label for i18n extraction.

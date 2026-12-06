@@ -14,7 +14,7 @@
 	} from '$lib/stores';
 	import { copyToClipboard, createMessagesList } from '$lib/utils';
 	import { injectCsp } from '$lib/utils/csp';
-	import { buildMessagePreviewDocument, type PreviewColors } from '$lib/utils/messagePreview';
+	import { buildMessagePreviewDocument, type PreviewColors } from '$ashpazi/lib/utils/messagePreview';
 
 	import Icon from './FileNav/Icon.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
