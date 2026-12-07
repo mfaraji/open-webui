@@ -7,16 +7,13 @@
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	import { config, settings, toolServers, terminalServers } from '$lib/stores';
+	import { settings, toolServers, terminalServers } from '$lib/stores';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Connection from './Tools/Connection.svelte';
 	import Terminals from './Integrations/Terminals.svelte';
-	import Telegram from './Integrations/Telegram.svelte';
-	import McpOAuth from './Integrations/McpOAuth.svelte';
-	import UserSettingSection from './UserSettingSection.svelte';
 
 	import AddToolServerModal from '$lib/components/AddToolServerModal.svelte';
 
@@ -109,24 +106,7 @@
 
 	<div class="flex flex-1 min-h-0 flex-col overflow-y-auto scrollbar-hover pr-1.5">
 		{#if servers !== null}
-			{#if $config?.features?.enable_workspace_mcp_oauth_linking}
-				<UserSettingSection title={$i18n.t('External MCP access')} first>
-					<McpOAuth />
-				</UserSettingSection>
-			{/if}
-			{#if $config?.features?.enable_workspace_telegram_integration}
-				<UserSettingSection
-					title={$i18n.t('Telegram')}
-					first={!$config?.features?.enable_workspace_mcp_oauth_linking}
-				>
-					<Telegram />
-				</UserSettingSection>
-			{/if}
-
-			<section
-				aria-labelledby="tool-servers-heading"
-				class={$config?.features?.enable_workspace_telegram_integration ? 'mt-4' : ''}
-			>
+			<section aria-labelledby="tool-servers-heading">
 				<div>
 					<div class="mb-3 flex items-start justify-between gap-3">
 						<div class="min-w-0">

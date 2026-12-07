@@ -5,8 +5,7 @@ import sha256 from 'js-sha256';
 import { parse as parseYaml } from 'yaml';
 import DOMPurify, { type UponSanitizeAttributeHookEvent } from 'dompurify';
 import { WEBUI_BASE_URL } from '$lib/constants';
-import { getActiveLocale } from '$lib/i18n/locale';
-import { localizeDigits } from '$lib/utils/digits';
+import { getActiveLocale, patchRelativeTimeDigits } from '$dana/lib/utils/hooks'; // dana-hook
 import type { FileNavOpenRequest } from '$lib/stores';
 import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
 
@@ -20,12 +19,7 @@ dayjs.extend(relativeTime);
 dayjs.extend(isToday);
 dayjs.extend(isYesterday);
 dayjs.extend(localizedFormat);
-
-// Relative times ("13 hours ago") are UI-generated text, so Persian shows Persian digits.
-const baseFromNow = dayjs.prototype.fromNow;
-dayjs.prototype.fromNow = function (this: dayjs.Dayjs, withoutSuffix?: boolean) {
-	return localizeDigits(baseFromNow.call(this, withoutSuffix), this.locale());
-};
+patchRelativeTimeDigits(dayjs); // dana-hook: Persian digits in "13 hours ago"
 
 import { TTS_RESPONSE_SPLIT } from '$lib/types';
 
@@ -1222,7 +1216,7 @@ export const getPromptVariables = (user_name, user_location, user_email = '') =>
 		'{{CURRENT_TIME}}': getFormattedTime(),
 		'{{CURRENT_WEEKDAY}}': getWeekday(),
 		'{{CURRENT_TIMEZONE}}': getUserTimezone(),
-		'{{USER_LANGUAGE}}': getActiveLocale()
+		'{{USER_LANGUAGE}}': getActiveLocale() // dana-hook: the language actually shown, not just a saved choice
 	};
 };
 

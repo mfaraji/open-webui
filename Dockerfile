@@ -20,6 +20,8 @@ ARG USE_TIKTOKEN_ENCODING_NAME="cl100k_base"
 
 ARG BUILD_HASH=dev-build
 ARG BUILD_CHANNEL=unknown
+# Dana UI overlay (src/dana). 0 builds the plain upstream UI.
+ARG DANA_UI=1
 # Override at your own risk - non-root configurations are untested
 ARG UID=0
 ARG GID=0
@@ -28,6 +30,7 @@ ARG GID=0
 FROM --platform=$BUILDPLATFORM node:22-alpine3.20 AS build
 ARG BUILD_HASH
 ARG BUILD_CHANNEL
+ARG DANA_UI
 ARG USE_SLIM
 ARG UID
 ARG GID
@@ -47,6 +50,7 @@ RUN ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --force
 COPY . .
 ENV APP_BUILD_HASH=${BUILD_HASH}
 ENV APP_BUILD_CHANNEL=${BUILD_CHANNEL}
+ENV DANA_UI=${DANA_UI}
 RUN npm run build && \
     if [ "$USE_SLIM" = "true" ]; then find build -type f -name '*.map' -delete; fi
 

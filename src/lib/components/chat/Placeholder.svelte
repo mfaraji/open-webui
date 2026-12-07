@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { hasConfiguredName, modelPickerName } from '$lib/utils/modelNames';
 	import type { TerminalContext } from '$lib/types';
 	import { toast } from 'svelte-sonner';
 	import { marked } from 'marked';
@@ -23,6 +22,7 @@
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
 		resolveLocalizedModelDescription,
+		resolveLocalizedModelName,
 		resolveLocalizedModelPromptSuggestions,
 		resolveLocalizedPromptSuggestions
 	} from '$lib/utils/localizedContent';
@@ -30,7 +30,6 @@
 
 	import Suggestions from './Suggestions.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import LanguageToggle from '$lib/components/common/LanguageToggle.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from './MessageInput.svelte';
 	import FolderPlaceholder from './Placeholder/FolderPlaceholder.svelte';
@@ -97,11 +96,13 @@
 	let models = [];
 	export let selectedModelIdx = 0;
 	let selectedModel;
+	let selectedModelName = '';
 	let selectedModelDescription = '';
 	let selectedSuggestionPrompts = [];
 
 	$: models = selectedModels.map((id) => $_models.find((m) => m.id === id));
 	$: selectedModel = atSelectedModel ?? models[selectedModelIdx];
+	$: selectedModelName = resolveLocalizedModelName(selectedModel, $i18n.language);
 	$: selectedModelDescription =
 		$config?.license_metadata?.chat_placeholder_description ||
 		resolveLocalizedModelDescription(selectedModel, $i18n.language);
@@ -123,10 +124,6 @@
 </script>
 
 <div class="m-auto w-full max-w-[58rem] px-1 md:@3xl:px-20 translate-y-6 py-24 text-center">
-	<div class="mb-6 flex justify-center">
-		<LanguageToggle />
-	</div>
-
 	{#if $temporaryChatEnabled}
 		<Tooltip
 			content={$i18n.t("This chat won't appear in history and your messages will not be saved.")}
@@ -155,24 +152,28 @@
 					}}
 				/>
 			{:else}
-				<!-- The model is chosen from the composer toolbar; the hero only welcomes the user. -->
-				{#if models.length > 1}
-					<div class="flex shrink-0 justify-center mb-3">
+				<div class="flex flex-row justify-center gap-2.5 @sm:gap-3 w-fit px-5 max-w-xl">
+					<div class="flex shrink-0 justify-center">
 						<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
 							{#each models as model, modelIdx}
-								<Tooltip content={modelPickerName(model, $i18n.language)} placement="top">
+								<Tooltip
+									content={(models[modelIdx]?.info?.meta?.tags ?? [])
+										.map((tag) => tag.name.toUpperCase())
+										.join(', ')}
+									placement="top"
+								>
 									<button
 										aria-hidden={models.length <= 1}
 										tabindex={models.length > 1 ? 0 : -1}
 										aria-label={$i18n.t('Get information on {{name}} in the UI', {
-											name: modelPickerName(model, $i18n.language)
+											name: models[modelIdx]?.name
 										})}
 										on:click={() => {
 											selectedModelIdx = modelIdx;
 										}}
 									>
 										<img
-											src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}${hasConfiguredName(model) ? `&lang=${$i18n.language}` : ''}`}
+											src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}`}
 											class=" size-9 @sm:size-10 rounded-2xl"
 											aria-hidden="true"
 											draggable="false"
@@ -188,11 +189,27 @@
 							{/each}
 						</div>
 					</div>
-				{/if}
 
-				<h1 class="ashpazi-welcome-heading px-5 max-w-xl" in:fade={{ duration: 100 }}>
-					{$i18n.t('How can I help you?')}
-				</h1>
+					<h2
+						class=" text-2xl @sm:text-2xl line-clamp-1 flex items-center"
+						in:fade={{ duration: 100 }}
+					>
+						{#if selectedModelName}
+							<Tooltip
+								as="span"
+								content={selectedModelName}
+								placement="top"
+								className=" flex items-center "
+							>
+								<span class="line-clamp-1">
+									{selectedModelName}
+								</span>
+							</Tooltip>
+						{:else}
+							{$i18n.t('Hello, {{name}}', { name: $user?.name })}
+						{/if}
+					</h2>
+				</div>
 
 				<div class="flex mt-1 mb-2">
 					<div in:fade={{ duration: 100, delay: 50 }}>
@@ -298,13 +315,7 @@
 	{:else}
 		<div class="mx-auto max-w-2xl mt-2" in:fade={{ duration: 200, delay: 200 }}>
 			<div class="mx-5">
-				<Suggestions
-					suggestionPrompts={selectedSuggestionPrompts}
-					inputValue={prompt}
-					{onSelect}
-					hideWhenTyping
-					fillOnly
-				/>
+				<Suggestions suggestionPrompts={selectedSuggestionPrompts} inputValue={prompt} {onSelect} />
 			</div>
 		</div>
 	{/if}

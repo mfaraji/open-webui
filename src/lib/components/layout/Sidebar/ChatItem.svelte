@@ -15,7 +15,6 @@
 </script>
 
 <script lang="ts">
-	import { localizeDigits } from '$lib/utils/digits';
 	import { visibleControls } from '$lib/stores';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
@@ -122,31 +121,11 @@
 		const weeks = Math.floor(days / 7);
 		const years = Math.floor(days / 365);
 
-		if (years > 0)
-			return $i18n.t('{{COUNT}}y', {
-				COUNT: localizeDigits(years, $i18n.language),
-				context: 'time_ago'
-			});
-		if (weeks > 0)
-			return $i18n.t('{{COUNT}}w', {
-				COUNT: localizeDigits(weeks, $i18n.language),
-				context: 'time_ago'
-			});
-		if (days > 0)
-			return $i18n.t('{{COUNT}}d', {
-				COUNT: localizeDigits(days, $i18n.language),
-				context: 'time_ago'
-			});
-		if (hours > 0)
-			return $i18n.t('{{COUNT}}h', {
-				COUNT: localizeDigits(hours, $i18n.language),
-				context: 'time_ago'
-			});
-		if (minutes > 0)
-			return $i18n.t('{{COUNT}}m', {
-				COUNT: localizeDigits(minutes, $i18n.language),
-				context: 'time_ago'
-			});
+		if (years > 0) return $i18n.t('{{COUNT}}y', { COUNT: years, context: 'time_ago' });
+		if (weeks > 0) return $i18n.t('{{COUNT}}w', { COUNT: weeks, context: 'time_ago' });
+		if (days > 0) return $i18n.t('{{COUNT}}d', { COUNT: days, context: 'time_ago' });
+		if (hours > 0) return $i18n.t('{{COUNT}}h', { COUNT: hours, context: 'time_ago' });
+		if (minutes > 0) return $i18n.t('{{COUNT}}m', { COUNT: minutes, context: 'time_ago' });
 		return $i18n.t('1m', { context: 'time_ago' });
 	}
 
@@ -620,7 +599,7 @@
 
 {#snippet chatItemContent()}
 	{#if pendingApproval || active || unread}
-		<div class="shrink-0 self-center pe-2">
+		<div class="shrink-0 self-center pr-2">
 			<div class="size-3 flex items-center justify-center">
 				{#if pendingApproval}
 					<div
@@ -641,10 +620,10 @@
 	<div class="flex self-center flex-1 w-full min-w-0">
 		<div
 			dir="auto"
-			class="text-start self-center overflow-hidden w-full h-5 truncate {unread
+			class="text-left self-center overflow-hidden w-full h-5 truncate {unread
 				? 'font-normal text-gray-800 dark:text-gray-200'
 				: ''} {($mobile || showInlineActions) && (!readonly || canRename) && !selecting
-				? 'pe-12'
+				? 'pr-12'
 				: ''}"
 		>
 			{title}
@@ -662,7 +641,7 @@
 	<!-- Time ago indicator -->
 	{#if (updatedAt ?? createdAt) && !showInlineActions && !($mobile && (!readonly || canRename))}
 		<div
-			class="shrink-0 self-center text-xs text-gray-400 dark:text-gray-500 ps-2"
+			class="shrink-0 self-center text-[0.625rem] text-gray-400 dark:text-gray-500 pl-2"
 			aria-hidden="true"
 		>
 			{formatTimeAgo((updatedAt ?? createdAt) as number)}
@@ -739,7 +718,7 @@
 				aria-label={$i18n.t('Rename')}
 				id="chat-title-input-{id}"
 				bind:value={chatTitle}
-				class=" bg-transparent w-full outline-hidden me-10"
+				class=" bg-transparent w-full outline-hidden mr-10"
 				placeholder={generating ? $i18n.t('Generating...') : ''}
 				disabled={generating}
 				on:keydown={chatTitleInputKeydownHandler}
@@ -778,7 +757,7 @@
 				</button>
 			{/if}
 			{#if ownerUserId || participants.length > 1}
-				<div class="flex items-center self-center shrink-0 me-2">
+				<div class="flex items-center self-center shrink-0 mr-2">
 					<ChatParticipants
 						{participants}
 						owner={ownerUserId ? { id: ownerUserId, name: ownerName } : null}
@@ -845,9 +824,9 @@
 				? 'selected'
 				: showInlineActions
 					? 'selected'
-					: 'hover-reveal'} absolute {className === 'pe-2'
-				? 'end-[0.5rem]'
-				: 'end-1'} inset-y-0 me-1.5 flex items-center"
+					: 'hover-reveal'} absolute {className === 'pr-2'
+				? 'right-[0.5rem]'
+				: 'right-1'} inset-y-0 mr-1.5 flex items-center"
 		>
 			{#if confirmEdit}
 				<div

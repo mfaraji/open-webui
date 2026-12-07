@@ -1,0 +1,66 @@
+/* Direction and bidi rules. */
+
+code,
+pre,
+kbd,
+.font-mono,
+[data-technical-value] {
+	direction: ltr;
+	unicode-bidi: isolate;
+}
+
+[dir='rtl'] .rtl-mirror,
+[dir='rtl'] [data-directional-icon] {
+	transform: scaleX(-1);
+}
+
+/* Logical helpers for Dana additions and isolated upstream extension points. */
+.dana-start-auto {
+	margin-inline-start: auto;
+}
+
+.dana-end-auto {
+	margin-inline-end: auto;
+}
+
+/* Upstream only sets plaintext on <p>. */
+:is(li, h1, h2, h3, h4, h5, h6, td, th)[dir='auto'] {
+	unicode-bidi: plaintext;
+}
+
+/* An empty or neutral-only paragraph has no strong character, so plaintext falls back to
+   the CSS direction. Follow the UI direction there so the caret starts on the right in RTL. */
+html[dir='rtl'] .ProseMirror p {
+	direction: rtl;
+}
+
+/* `unicode-bidi: plaintext` ignores `direction` when a line has no strong character, so an
+   empty line (only the trailing <br>) always put the caret on the left. Drop plaintext for
+   those lines so `direction` applies; it returns as soon as the first character is typed. */
+html[dir='rtl'] .ProseMirror p:has(> br.ProseMirror-trailingBreak:only-child),
+html[dir='rtl'] .ProseMirror p.is-editor-empty {
+	unicode-bidi: normal;
+	direction: rtl;
+	text-align: start;
+}
+
+/* Editor placeholder: upstream floats it left, which pins it to the wrong edge in RTL. */
+.ProseMirror p.is-editor-empty:first-child::before {
+	float: none;
+}
+
+/* Editor list handles sit on the inline-start edge. */
+.pm-li--with-handle {
+	margin-left: 0;
+	margin-inline-start: 0.75rem; /* make space for the handle */
+}
+
+.pm-list-drag-handle {
+	left: auto;
+	inset-inline-start: -2.25rem; /* pull into the start gutter */
+}
+
+.tiptap ul[data-type='taskList'] .pm-list-drag-handle {
+	left: auto;
+	inset-inline-start: -1rem; /* pull into the start gutter more to avoid the checkbox */
+}

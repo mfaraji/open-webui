@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
+	import { htmlMessagePreview, markStreamActivity, registerChatWatchdog } from '$dana/lib/chat/hooks'; // dana-hook
 	import type { TerminalContext } from '$lib/types';
-	import { classifyHtmlPreview, originalHtmlSource } from '$lib/utils/messagePreview';
 	import {
 		estimateTokens,
 		estimateMessagesTokens,
@@ -23,7 +23,6 @@
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import { getModels } from '$lib/apis';
 	import equal from 'fast-deep-equal';
-	import { markStreamActivity, registerStreamController } from '$lib/stores/streamActivity';
 
 	import {
 		chatId,
@@ -990,6 +989,7 @@
 		if (type === 'prompt') {
 			// Handle prompt selection
 			messageInput?.setTextHandler(data, async () => {
+				// dana-hook: suggestion cards can fill the composer without sending
 				if (!e.fillOnly && !($settings?.insertSuggestionPrompt ?? false)) {
 					await tick();
 					submitHandler(prompt);
@@ -1624,7 +1624,7 @@
 			}
 			let message = history.messages[event.message_id];
 			if (message) message = { ...message };
-			if (message && !message.done) markStreamActivity(event.message_id);
+			if (message && !message.done) markStreamActivity(event.message_id); // dana-hook: stalled-reply detection
 
 			if (message || type === 'confirmation' || type === 'input') {
 				const data = event?.data?.data ?? null;
@@ -1984,23 +1984,13 @@
 		}
 	};
 
-	// Watchdog for replies that went silent: reconnect if the socket is down, otherwise
-	// re-run the reconnect sync, which reloads or fails replies whose task is gone.
-	const recoverStalledResponse = async (messageId: string) => {
-		const message = history.messages[messageId];
-		if (!message || message.done) return;
-		if (!$socket?.connected) {
-			$socket?.connect();
-			return;
-		}
-		await handleSocketConnect();
-	};
-
+	// dana-hook: watchdog for replies that went silent
 	onDestroy(
-		registerStreamController({
-			owns: (messageId) => !!history?.messages?.[messageId],
-			stop: (messageId) => stopResponse(true, messageId),
-			recover: recoverStalledResponse
+		registerChatWatchdog({
+			history: () => history,
+			socket: () => $socket,
+			resync: () => handleSocketConnect(),
+			stop: (messageId) => stopResponse(true, messageId)
 		})
 	);
 
@@ -2650,21 +2640,10 @@
 
 				if (htmlGroups && htmlGroups.length > 0) {
 					htmlGroups.forEach((group) => {
-						// Message-like fragments (text with <b>/<i> and newlines) get a dedicated preview
-						// wrapper. `content` stays the original HTML so Copy, Download and matching the
-						// source code block keep working; everything else uses the standard document.
-						const messagePreview = classifyHtmlPreview(group);
-						if (messagePreview.kind === 'message') {
-							contents = [
-								...contents,
-								{
-									type: 'iframe',
-									variant: 'message',
-									content: originalHtmlSource(group.html),
-									body: messagePreview.body,
-									direction: messagePreview.direction
-								}
-							];
+						// dana-hook: message-like fragments get a dedicated preview
+						const messagePreview = htmlMessagePreview(group);
+						if (messagePreview) {
+							contents = [...contents, messagePreview];
 							return;
 						}
 

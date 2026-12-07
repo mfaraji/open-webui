@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { modelPickerName } from '$lib/utils/modelNames';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
@@ -13,6 +12,7 @@
 	import { sanitizeResponseContent } from '$lib/utils';
 	import {
 		resolveLocalizedModelDescription,
+		resolveLocalizedModelName,
 		resolveLocalizedModelPromptSuggestions,
 		resolveLocalizedPromptSuggestions
 	} from '$lib/utils/localizedContent';
@@ -40,7 +40,7 @@
 
 	$: models = modelIds.map((id) => $_models.find((m) => m.id === id));
 	$: selectedModel = atSelectedModel ?? models[selectedModelIdx];
-	$: selectedModelName = modelPickerName(selectedModel, $i18n.language);
+	$: selectedModelName = resolveLocalizedModelName(selectedModel, $i18n.language);
 	$: selectedModelDescription =
 		$config?.license_metadata?.chat_placeholder_description ||
 		resolveLocalizedModelDescription(selectedModel, $i18n.language);
@@ -68,7 +68,7 @@
 						aria-hidden={models.length <= 1}
 						tabindex={models.length > 1 ? 0 : -1}
 						aria-label={$i18n.t('Get information on {{name}} in the UI', {
-							name: modelPickerName(model, $i18n.language)
+							name: resolveLocalizedModelName(model, $i18n.language)
 						})}
 						on:click={() => {
 							selectedModelIdx = modelIdx;

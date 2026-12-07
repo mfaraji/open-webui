@@ -10,8 +10,8 @@
 
 	import { toast } from 'svelte-sonner';
 
-	import { onMount, onDestroy, getContext } from 'svelte';
-	import i18next from 'i18next';
+	import { onMount, onDestroy, getContext } from 'svelte'; // dana-hook: onDestroy
+	import { holdAuthLocale } from '$dana/lib/i18n/authLocale'; // dana-hook
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 
@@ -183,16 +183,11 @@
 
 	let onboarding = false;
 
-	// The login page is always English: we don't know the visitor's preferences
-	// yet. Nothing is persisted; the previous language is restored on leaving.
-	const AUTH_LOCALE = 'en-US';
-	let previousLocale: string | null = null;
+	const authLocale = holdAuthLocale(); // dana-hook: the login page is always English
+	onDestroy(authLocale.restore); // dana-hook
 
 	onMount(async () => {
-		if (i18next.language && i18next.language !== AUTH_LOCALE) {
-			previousLocale = i18next.language;
-			await i18next.changeLanguage(AUTH_LOCALE);
-		}
+		await authLocale.hold(); // dana-hook
 
 		const redirectPath = $page.url.searchParams.get('redirect');
 		const logout = $page.url.searchParams.get('state') === 'logout';
@@ -256,10 +251,6 @@
 		} else {
 			onboarding = $config?.onboarding ?? false;
 		}
-	});
-
-	onDestroy(() => {
-		if (previousLocale) i18next.changeLanguage(previousLocale);
 	});
 </script>
 

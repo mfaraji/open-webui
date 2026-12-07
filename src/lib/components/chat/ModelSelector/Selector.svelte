@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { modelPickerName } from '$lib/utils/modelNames';
 	import Comments from '$lib/components/comments/Comments.svelte';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	let comments: CommentsRequest | null = null;
@@ -40,7 +39,10 @@
 	} from '$lib/stores';
 	import { toast } from 'svelte-sonner';
 	import { capitalizeFirstLetter, sanitizeResponseContent, splitStream } from '$lib/utils';
-	import { resolveLocalizedModelDescription } from '$lib/utils/localizedContent';
+	import {
+		resolveLocalizedModelDescription,
+		resolveLocalizedModelName
+	} from '$lib/utils/localizedContent';
 	import { getModels } from '$lib/apis';
 
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
@@ -244,14 +246,14 @@
 		items.map((item) => {
 			const _item = {
 				...item,
-				modelName: modelPickerName(item.model, $i18n.language),
+				modelName: resolveLocalizedModelName(item.model, $i18n.language),
 				tags: (item.model?.tags ?? []).map((tag) => tag.name).join(' '),
 				desc: resolveLocalizedModelDescription(item.model, $i18n.language)
 			};
 			return _item;
 		}),
 		{
-			keys: ['value', 'label', 'tags', 'modelName'],
+			keys: ['value', 'label', 'tags', 'modelName'], // dana-hook: search the shown label (aliases) too
 			threshold: 0.4
 		}
 	);
@@ -932,7 +934,7 @@
 				);
 			}}
 		>
-			<span class="min-w-0 flex-1 truncate" dir="auto" title={triggerLabel}>{triggerLabel}</span>
+			<span class="min-w-0 flex-1 truncate" dir="auto" title={triggerLabel}>{triggerLabel}</span> <!-- dana-hook -->
 			<ChevronDown className="ms-1 size-2.5 shrink-0 self-center" strokeWidth="2.5" />
 		</div>
 	</button>

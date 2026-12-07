@@ -850,7 +850,7 @@
 									e.currentTarget.blur();
 								}
 							}}
-							class="w-full h-full pr-6 bg-transparent outline-hidden"
+							class="w-full h-full pe-6 bg-transparent outline-hidden"
 						/>
 					{:else}
 						<LinkPreview.Root
@@ -862,7 +862,7 @@
 							<LinkPreview.Trigger
 								href={`/folders/${folderId}`}
 								draggable="false"
-								class="flex min-w-0 flex-1 self-stretch -my-1 items-center gap-1.5 pr-6"
+								class="flex min-w-0 flex-1 self-stretch -my-1 items-center gap-1.5 pe-6"
 								ondblclick={(e) => {
 									if (!isWritable || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 									if (clickTimer) {

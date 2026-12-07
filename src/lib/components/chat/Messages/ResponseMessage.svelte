@@ -32,7 +32,6 @@
 		user,
 		visibleControls
 	} from '$lib/stores';
-	import { contentDirection } from '$lib/i18n/locale';
 	import { synthesizeOpenAISpeech } from '$lib/apis/audio';
 	import { imageGenerations } from '$lib/apis/images';
 	import {
@@ -47,12 +46,7 @@
 		removeAllDetails
 	} from '$lib/utils';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
-	import {
-		assistantName,
-		escapeHtmlText,
-		hasConfiguredName,
-		modelWithId
-	} from '$lib/utils/modelNames';
+	import { resolveLocalizedModelName } from '$lib/utils/localizedContent';
 	import equal from 'fast-deep-equal';
 
 	import Name from './Name.svelte';
@@ -77,7 +71,6 @@
 	import { flyAndScale } from '$lib/utils/transitions';
 	import RegenerateMenu from './ResponseMessage/RegenerateMenu.svelte';
 	import StatusHistory from './ResponseMessage/StatusHistory.svelte';
-	import StreamStallNotice from './ResponseMessage/StreamStallNotice.svelte';
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import MCPApp from '$lib/components/chat/Messages/MCPApp.svelte';
 	import OutputEditView from './OutputEditView.svelte';
@@ -147,13 +140,6 @@
 
 	let messageSource = history.messages[messageId];
 	let message: MessageType = structuredClone(messageSource);
-	// The row layout (avatar, name, actions) follows the UI direction. Only an explicit
-	// RTL/LTR preference forces it; otherwise each content block resolves its own direction
-	// from its text, so a Latin model name can no longer flip a Persian reply's row.
-	$: forcedDirection = ['rtl', 'ltr'].includes(contentDirection($settings?.chatDirection))
-		? contentDirection($settings?.chatDirection)
-		: undefined;
-
 	$: canBranch =
 		!message.model?.startsWith('agent:') && !selectedModels.some((id) => id.startsWith('agent:'));
 	$: if (history.messages) {
@@ -216,28 +202,9 @@
 	let showDeleteConfirm = false;
 
 	let model = null;
-	// The default assistant is Dana / دانا (follows the UI language); a custom assistant with a
-	// configured name keeps it. Attribution always comes from the model stored on this reply.
-	$: localizedModelName = assistantName(model, $i18n.language, (key) => $i18n.t(key));
-	$: modelDetails = modelWithId(model, message.model, $i18n.language);
-	$: hasUsage =
-		Object.keys(message.usage ?? {}).some((key) => key !== 'incomplete') &&
-		$visibleControls['chat.usage'];
-	$: usageText = hasUsage
-		? JSON.stringify(message.usage, null, 2)
-				.replace(/"([^(")"]+)":/g, '$1:')
-				.slice(1, -1)
-				.split('\n')
-				.map((line) => line.slice(2))
-				.map((line) => (line.endsWith(',') ? line.slice(0, -1) : line))
-				.map((line) =>
-					line.replace(/: (\d+)$/, (_, count) => `: ${Number(count).toLocaleString($i18n.language)}`)
-				)
-				.join('\n')
-		: '';
-	$: detailsTooltip =
-		`<div>${escapeHtmlText($i18n.t('Model'))}: <b>${escapeHtmlText(modelDetails)}</b></div>` +
-		(usageText ? `<pre>${sanitizeResponseContent(usageText)}</pre>` : '');
+	$: localizedModelName = model
+		? resolveLocalizedModelName(model, $i18n.language)
+		: message.modelName || message.model;
 	$: model = $models.find((m) => m.id === message.model);
 	$: responseTimestamp = message?.meta?.response_ended_at ?? message?.timestamp;
 
@@ -742,20 +709,20 @@
 	<div
 		class=" flex w-full message-{message.id}"
 		id="message-{message.id}"
-		dir={forcedDirection}
+		dir={$settings.chatDirection}
 		style="scroll-margin-top: 3rem;"
 	>
-		<div class={`shrink-0 ltr:me-2 rtl:ms-2 hidden @lg:flex mt-0.5 `}>
+		<div class={`shrink-0 ltr:mr-2 rtl:ml-2 hidden @lg:flex mt-0.5 `}>
 			<ProfileImage
-				src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}${hasConfiguredName(model) ? `&lang=${$i18n.language}` : ''}`}
+				src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}&lang=${$i18n.language}`}
 				className={'size-7 assistant-message-profile-image'}
 			/>
 		</div>
 
-		<div class="flex-auto w-0 ps-1 relative">
+		<div class="flex-auto w-0 pl-1 relative">
 			{#if !compactPreview}
 				<Name>
-					<Tooltip content={modelDetails} placement="top-start">
+					<Tooltip content={localizedModelName} placement="top-start">
 						<span id="response-message-model-name" class="line-clamp-1 text-black dark:text-white">
 							{localizedModelName}
 						</span>
@@ -768,10 +735,7 @@
 			{/if}
 
 			<div>
-				<div
-					class="chat-{message.role} w-full min-w-full"
-					dir={contentDirection($settings.chatDirection)}
-				>
+				<div class="chat-{message.role} w-full min-w-full">
 					<div>
 						{#if model?.info?.meta?.capabilities?.status_updates ?? true}
 							<StatusHistory statusHistory={message?.statusHistory} />
@@ -780,7 +744,7 @@
 						{#if message?.files && message.files?.filter( (f) => ['image', 'file'].includes(f.type) ).length > 0}
 							<div
 								class="my-1 w-full flex overflow-x-auto gap-2 flex-wrap"
-								dir={contentDirection($settings?.chatDirection)}
+								dir={$settings?.chatDirection ?? 'auto'}
 							>
 								{#each message.files.filter((f) => ['image', 'file'].includes(f.type)) as file}
 									<div>
@@ -988,22 +952,11 @@
 							{/if}
 
 							{#if !compactionStatus && !message.done && !message.error && (hasResponseContent || !hasVisibleStatus)}
-								<div
-									class="flex items-center gap-1.5 py-2 ps-0.5"
-									role="status"
-									aria-label={$i18n.t('Generating response')}
-								>
-									{#each [0, 1, 2] as i}
-										<span
-											class="size-2 rounded-full bg-gray-800 dark:bg-gray-100 animate-stream-dot motion-reduce:animate-cursor-pulse"
-											style="animation-delay: {i * 0.16}s"
-										></span>
-									{/each}
+								<div class="text-[0.90625rem] leading-relaxed">
+									<span
+										class="inline-block w-[0.125rem] h-3.5 bg-gray-400 dark:bg-gray-500 ml-0.5 animate-cursor-pulse align-text-bottom"
+									></span>
 								</div>
-							{/if}
-
-							{#if !message.done && !message.error && !compactPreview}
-								<StreamStallNotice messageId={message.id} canStop={!readOnly} />
 							{/if}
 
 							{#if message?.error}
@@ -1036,7 +989,7 @@
 						>
 							<time
 								datetime={new Date(responseTimestamp * 1000).toISOString()}
-								class="ms-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-gray-400 dark:text-gray-600 select-none"
+								class="ml-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-gray-400 dark:text-gray-600 select-none"
 							>
 								{formatMessageTimestamp(responseTimestamp * 1000, $i18n.language)}
 							</time>
@@ -1276,15 +1229,29 @@
 									</Tooltip>
 								{/if}
 
-								{#if message.model || hasUsage}
-									{#if hasUsage}
-										<span id="usage-{message.id}" hidden>{usageText}</span>
-									{/if}
-									<Tooltip content={detailsTooltip} allowHTML={true} placement="bottom">
+								{#if Object.keys(message.usage ?? {}).some((key) => key !== 'incomplete') && $visibleControls['chat.usage']}
+									{@const usage = JSON.stringify(message.usage, null, 2)
+										.replace(/"([^(")"]+)":/g, '$1:')
+										.slice(1, -1)
+										.split('\n')
+										.map((line) => line.slice(2))
+										.map((line) => (line.endsWith(',') ? line.slice(0, -1) : line))
+										.map((line) =>
+											line.replace(
+												/: (\d+)$/,
+												(_, count) => `: ${Number(count).toLocaleString($i18n.language)}`
+											)
+										)
+										.join('\n')}
+									<span id="usage-{message.id}" hidden>{usage}</span>
+									<Tooltip
+										content={`<pre>${sanitizeResponseContent(usage)}</pre>`}
+										allowHTML={true}
+										placement="bottom"
+									>
 										<button
-											type="button"
-											aria-label={`${$i18n.t('Message details')}: ${modelDetails}`}
-											aria-describedby={hasUsage ? 'usage-' + message.id : undefined}
+											aria-label={$i18n.t('Info')}
+											aria-describedby="usage-{message.id}"
 											class=" {isLastMessage || ($settings?.highContrastMode ?? false)
 												? 'visible'
 												: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg dark:hover:text-gray-400 hover:text-gray-600 transition whitespace-pre-wrap"
@@ -1735,7 +1702,7 @@
 										>
 											<time
 												datetime={new Date(responseTimestamp * 1000).toISOString()}
-												class="hover-reveal ms-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-gray-400 dark:text-gray-600 select-none"
+												class="hover-reveal ml-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-gray-400 dark:text-gray-600 select-none"
 											>
 												{formatMessageTimestamp(responseTimestamp * 1000, $i18n.language)}
 											</time>

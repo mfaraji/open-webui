@@ -1,0 +1,30 @@
+/* Tailwind @theme additions. Pulled in by one hook line in src/tailwind.css. */
+@theme {
+	--animate-stream-dot: stream-dot 1.2s ease-in-out infinite;
+
+	@keyframes stream-dot {
+		0%,
+		60%,
+		100% {
+			transform: translateY(0) scale(0.8);
+			opacity: 0.45;
+		}
+		30% {
+			transform: translateY(-0.3rem) scale(1.1);
+			opacity: 1;
+		}
+	}
+
+	/* Semantic aliases are stable Dana surfaces; gray aliases stay for upstream utilities. */
+	--color-canvas: var(--dana-canvas);
+	--color-surface: var(--dana-surface);
+	--color-elevated: var(--dana-elevated);
+	--color-border: var(--dana-border);
+	--color-content: var(--dana-text);
+	--color-muted: var(--dana-muted);
+	--color-primary: var(--dana-primary);
+	--color-primary-hover: var(--dana-primary-hover);
+	--color-focus: var(--dana-focus);
+	--color-warning: var(--dana-warning);
+	--color-danger: var(--dana-danger);
+}

@@ -1,6 +1,6 @@
 # Upstream maintenance
 
-`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.11.3` plus these Ashpazi commits:
+`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.13.3` plus the Dana overlay (below) and these Ashpazi commits:
 
 - `1cf40b72e` build: raise Node heap limit for frontend build
 - `5e01fe603` feat: add PWA install prompt
@@ -16,24 +16,55 @@ git switch -c upgrade/open-webui-vX.Y.Z main
 git merge --no-ff vX.Y.Z
 ```
 
-Never rebase published `main`. During a conflict, accept new upstream behavior first and then reapply the smallest Ashpazi presentation or integration patch needed.
+Never rebase published `main`. During a conflict, accept new upstream behavior first and then reapply the smallest Dana presentation or integration patch needed.
+
+## Dana overlay (`src/dana`)
+
+Frontend customisations live in `src/dana`; upstream files carry only short, marked hook lines. After any upstream merge, work through this list instead of resolving conflicts file by file.
+
+| Part | Where | How it reaches the app |
+|---|---|---|
+| Component/module overrides | `src/dana/overrides/<path under src/lib>` | `vite/vite-plugin.ts` resolves any `src/lib/<path>` import to the override when one exists (works for `$lib/...` and relative imports). An override reaches the original with `import ... from '$lib/<path>?upstream'`. |
+| Override ledger | `src/dana/overrides/manifest.json` | Records the upstream git blob each override was copied from. `npm run dana:check` lists overrides whose upstream file changed (review each against the upstream diff) or vanished (error). |
+| Theme | `src/dana/theme/` (tokens, base, rtl, components, `theme.css` for Tailwind `@theme`) | `src/dana/theme/index.css` imported once in `src/routes/+layout.svelte`; `theme.css` imported once in `src/tailwind.css`. |
+| Pre-paint boot | `static/dana/boot.js` | `<script src="/dana/boot.js">` in `src/app.html`, right after upstream's theme script: locale/direction, `data-theme`, browser theme colour, splash colours. |
+| Our modules | `src/dana/{components,lib}`, alias `$dana` | Imported by overrides and hook lines. |
+| Strings | `src/dana/i18n/{en-US,fa-IR}.json` | Merged over the bundled catalogue in the `i18n/index.ts` override; excluded from `i18n:parse`. |
+| RTL class swaps | `scripts/dana/rtl-codemod.mjs` over `rtl-codemod.files.json` | Not hand-edited. After a merge: take upstream's version of each listed file, run `node scripts/dana/rtl-codemod.mjs`, commit separately. `--check` lists files not yet converted. |
+
+`DANA_UI=0` (Docker build arg, default `1`) turns off overrides and the theme import for a plain-upstream UI. The hook lines, `boot.js` and the locale/Persian-digit behaviour they provide stay active; use it to compare layouts and to isolate regressions.
+
+### Hook lines
+
+Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --hooks` lists them). Re-apply from the diff against the upstream tag after a merge. Files with hooks:
+
+- `src/routes/+layout.svelte` (theme CSS import, locale boot, reconnect on resume/online, PWA prompt, connection pill)
+- `src/routes/auth/+page.svelte` (login page always English), `src/routes/(app)/admin/+layout.svelte` (upstream tab row hidden, `AdminShell` navigation)
+- `src/lib/components/chat/Chat.svelte` (stream watchdog, stall detection, HTML message previews, suggestion fill-only)
+- `src/lib/utils/index.ts` (Persian digits in relative times, `{{USER_LANGUAGE}}`), `src/lib/components/channel/MessageInput.svelte` (`{{USER_LANGUAGE}}`)
+- `ChatList.svelte`, `Placeholder/ChatList.svelte`, `ChatsModal.svelte` (Jalali history group labels), `SearchModal.svelte` (Persian result count)
+- `Markdown/MarkdownTokens.svelte`, `Markdown/MarkdownInlineTokens.svelte` (bidi: `dir="auto"` cells, logical table alignment, `<bdi>` links)
+- `ModelSelector/Selector.svelte`, `ModelSelector/ModelItem.svelte` (search by shown label, exact ID in labels, `dir="auto"` trigger)
+- `Messages/MCPApp.svelte` (tools the server flags as auto-approved skip the generic confirmation)
+- `src/tailwind.css`, `src/app.html` (one line each)
+
+### Overrides and why
+
+Copied verbatim from upstream with Dana changes (Phase 3 of the redesign rewrites most of these): `layout/Sidebar.svelte`, `layout/Sidebar/{ChatItem,UserMenu}.svelte`, `chat/{MessageInput,Placeholder,Suggestions,ModelSelector,Artifacts}.svelte`, `chat/MessageInput/InputMenu.svelte`, `chat/Messages/{UserMessage,ResponseMessage}.svelte`, `chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte`, `chat/Settings/Integrations.svelte`, `common/{Dropdown,MobileSwipePanel}.svelte`, `i18n/index.ts`. Thin override: `utils/localizedContent.ts` (re-exports upstream; adds Persian-first prompt suggestions and makes `resolveLocalizedModelName` return the picker name with aliases, so every caller, including workspace pages, shows the same name).
+
+### Merging an upstream release
+
+1. `git merge --no-ff vX.Y.Z` on `upgrade/open-webui-vX.Y.Z`.
+2. For files listed in `rtl-codemod.files.json`: take upstream's version, rerun the codemod. Files with hook lines: take upstream's version, re-apply the hooks above.
+3. `npm run dana:check`: for each drifted override, diff upstream between the old and new blob, merge the change into the override, then `node scripts/dana/check-overrides.mjs --adopt`-style re-record (or `--record <path> --upstream-ref HEAD`).
+4. Run the regression checks below.
 
 ## Patch inventory and hotspots
 
 - Build-memory configuration can conflict with package scripts and Docker build setup.
 - PWA install prompt and asset mounting can conflict with manifests, static assets, service workers, and app layout startup.
 - Google Drive gateway changes can conflict with server config, integration settings, user-forwarding headers, and backend APIs.
-- Persian-first patches touch locale startup, `app.html`, `tailwind.css`, `app.css`, chat direction, shared controls, and local icons.
-- Persian-first redesign (branch `feat/persian-first-redesign`), one commit per concern so a conflict can be resolved by reapplying that concern only:
-  - Locale: `i18n/locale.ts`, `i18n/index.ts`, `app.html`, `routes/+layout.svelte` (URL, explicit saved choice, deployment default, browser; no auto-caching; one-time migration), `LanguageToggle.svelte`. Needs `DEFAULT_LOCALE=fa-IR` in the deployment.
-  - Theme tokens: `app.css`, `app.html` splash/theme-color, `theme/contrast.test.ts` (WCAG checks read the tokens from `app.css`).
-  - RTL shell: `Sidebar.svelte` (logical edges, resize, drawer Escape/focus), `MobileSwipePanel.svelte`, `Dropdown.svelte` (direction-aware alignment, arrow keys, menu roles), logical Tailwind utilities across the chat journey.
-  - Chat/composer/sidebar: `Placeholder.svelte`, `Suggestions.svelte`, `MessageInput.svelte` toolbar, `Sidebar.svelte` hierarchy. Upstream's hero model name and shuffled suggestions are replaced here.
-  - Digits/dates: `utils/digits.ts`, `utils/persian.ts`, a single `dayjs.prototype.fromNow` patch in `utils/index.ts`, history group labels via `chatTimeGroup`.
-  - Bidi: `utils/bidi.ts`, `Markdown*Tokens*`, `ResponseMessage.svelte` row direction.
-  - Search: `utils/search_text.py` plus `routers/search.py` and `models/chats.py` matching (Persian/Arabic variants, half-spaces); tests in `backend/tests`.
-  - HTML preview: `utils/messagePreview.ts`, `Artifacts.svelte`, and the `getContents` branch in `Chat.svelte`.
-  - Assistant naming: `utils/modelNames.ts` (Dana/دانا default, picker aliases) used by `ResponseMessage.svelte`, the model picker and a few chat components.
+- Persian-first work (locale, theme tokens, RTL shell, digits/dates, bidi, HTML preview, assistant naming) is the overlay above; backend pieces are `utils/search_text.py` with `routers/search.py` and `models/chats.py` matching (Persian/Arabic variants, half-spaces; tests in `backend/tests`).
 - ChatGPT share links (`#https://chatgpt.com/share/...` and the fetch-URL tool): `retrieval/web/chatgpt_share.py` plus a hook right after `validate_url()` in `_get_content_from_url_sync` (`retrieval/utils.py`). The generic loader gets an empty bot-shell from chatgpt.com, so this fetches the share page with a browser User-Agent through the SSRF-safe session and decodes the React Router turbo-stream data embedded in it. It depends on ChatGPT's page format (`loaderData[...].serverResponse.data`); drift shows up as "Could not read the conversation from this ChatGPT link". Tests: `backend/tests/test_chatgpt_share.py`.
 - Do not statically alias or change Telegram, scheduling, automation or gateway code for presentation work; none of the above touches them.
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { localizeDigits } from '$lib/utils/digits';
 	import { getContext, onDestroy, tick } from 'svelte';
+	import { localizeDigits } from '$dana/lib/utils/digits'; // dana-hook
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import { folders, mobile, settings, tags } from '$lib/stores';
@@ -421,7 +421,7 @@
 		{#if suggestions.length}
 			<div
 				id="workspace-search-suggestions"
-				class="absolute left-6 top-10 z-10 w-64 max-w-[calc(100%-2rem)]"
+				class="absolute start-6 top-10 z-10 w-64 max-w-[calc(100%-2rem)]"
 				role="listbox"
 				aria-label={$i18n.t('Search options')}
 			>
@@ -437,7 +437,7 @@
 							on:click={() => applySuggestion(suggestion)}
 							><span class="min-w-0 truncate">{suggestion.label}</span
 							>{#if suggestion.description}<span
-									class="ml-auto truncate text-[0.6875rem] text-gray-500 dark:text-gray-400"
+									class="ms-auto truncate text-[0.6875rem] text-gray-500 dark:text-gray-400"
 									>{suggestion.description}</span
 								>{/if}</button
 						>{/each}</DropdownMenu
@@ -587,7 +587,7 @@
 						>{loading
 							? $i18n.t('Searching…')
 							: results.length
-								? localizeDigits(`${results.length}${hasMore ? '+' : ''}`, $i18n.language)
+								? localizeDigits(`${results.length}${hasMore ? '+' : ''}`, $i18n.language) // dana-hook: Persian digits
 								: ''}</span
 					>
 				</div>

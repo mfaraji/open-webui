@@ -9,7 +9,6 @@
 	import type { Writable } from 'svelte/store';
 
 	import { models, settings } from '$lib/stores';
-	import { contentDirection } from '$lib/i18n/locale';
 	import { user as _user } from '$lib/stores';
 	import {
 		copyToClipboard as _copyToClipboard,
@@ -168,7 +167,7 @@
 			? 'my-2'
 			: 'mb-2'
 		: ''}"
-	dir={contentDirection($settings.chatDirection)}
+	dir={$settings.chatDirection}
 	id="message-{message.id}"
 	style="scroll-margin-top: 3rem;"
 >
@@ -194,7 +193,7 @@
 			message?.meta?.type === 'subagent') ||
 		(message?.meta?.internal === true && message?.meta?.type === 'timer')
 			? ''
-			: 'ps-1'}"
+			: 'pl-1'}"
 	>
 		{#if !compactPreview && (!($settings?.chatBubble ?? true) || !isOwn) && !(message?.meta?.internal === true && message?.meta?.type === 'subagent') && !(message?.meta?.internal === true && message?.meta?.type === 'timer')}
 			<div
@@ -223,7 +222,7 @@
 				{#if message.files}
 					<div
 						class="mb-1 w-full flex flex-col justify-end overflow-x-auto gap-1 flex-wrap"
-						dir={contentDirection($settings?.chatDirection)}
+						dir={$settings?.chatDirection ?? 'auto'}
 					>
 						{#each message.files as file}
 							{@const fileUrl =
@@ -274,7 +273,7 @@
 												imageClassName=" size-14 rounded-xl object-cover"
 											/>
 										</div>
-										<div class=" absolute -top-1 -end-1">
+										<div class=" absolute -top-1 -right-1">
 											<button
 												aria-label={$i18n.t('Remove file')}
 												class=" bg-white text-black border border-white rounded-full {($settings?.highContrastMode ??
@@ -401,7 +400,7 @@
 				<div class="w-full min-w-0">
 					<button
 						type="button"
-						class="flex w-full min-w-0 items-center gap-2 text-start text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+						class="flex w-full min-w-0 items-center gap-2 text-left text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
 						aria-expanded={timerExpanded}
 						on:click={() => {
 							timerExpanded = !timerExpanded;
@@ -424,8 +423,8 @@
 					</button>
 					{#if timerExpanded}
 						<div
-							class="mt-2 ms-3 whitespace-pre-wrap break-words border-s border-gray-100 ps-3 text-[0.78125rem] leading-relaxed text-gray-600 dark:border-white/10 dark:text-gray-400"
-							dir={contentDirection($settings?.chatDirection)}
+							class="mt-2 ml-3 whitespace-pre-wrap break-words border-l border-gray-100 pl-3 text-[0.78125rem] leading-relaxed text-gray-600 dark:border-white/10 dark:text-gray-400"
+							dir={$settings?.chatDirection ?? 'auto'}
 						>
 							{message.content}
 						</div>
@@ -441,11 +440,11 @@
 							: 'w-full'}"
 					>
 						<div
-							class="min-w-0 [overflow-wrap:anywhere] {($settings?.chatBubble ?? true)
-								? `max-w-[95%] sm:max-w-[90%] rounded-2xl bg-[var(--ashpazi-selected)] px-4 py-2 text-[var(--ashpazi-text)] ${
+							class="rounded-3xl {($settings?.chatBubble ?? true)
+								? `max-w-[90%] px-4 py-1.5  bg-gray-50 dark:bg-gray-850 ${
 										message.files ? (isOwn ? 'rounded-se-lg' : 'rounded-ss-lg') : ''
 									}`
-								: 'w-full border-s-2 border-[var(--ashpazi-primary)] ps-3'}"
+								: ' w-full'}"
 						>
 							{#if message.content}
 								{#if $settings?.renderMarkdownInUserMessages ?? true}
@@ -480,7 +479,7 @@
 											content_hash: contentHash(message.content ?? ''),
 											enabled: !!chatId
 										}}
-										dir={contentDirection($settings?.chatDirection)}
+										dir={$settings?.chatDirection ?? 'auto'}
 									>
 										{message.content}
 									</div>
@@ -493,7 +492,7 @@
 
 			{#if edit !== true && !(message?.meta?.internal === true && message?.meta?.type === 'subagent') && !(message?.meta?.internal === true && message?.meta?.type === 'timer')}
 				<div
-					class="flex flex-wrap items-center {($settings?.chatBubble ?? true)
+					class="flex items-center {($settings?.chatBubble ?? true)
 						? isOwn
 							? 'justify-end'
 							: 'justify-start'
@@ -504,7 +503,7 @@
 					{#if message.timestamp}
 						<Tooltip
 							className="flex self-center {($settings?.chatBubble ?? true) && isOwn
-								? 'me-1'
+								? 'mr-1'
 								: 'order-last'}"
 							content={formatMessageTimestampFull(message.timestamp * 1000, $i18n.language)}
 							placement="bottom"
@@ -513,8 +512,8 @@
 								datetime={new Date(message.timestamp * 1000).toISOString()}
 								class="{compactPreview ? '' : 'hover-reveal'} {($settings?.chatBubble ?? true) &&
 								isOwn
-									? 'me-1'
-									: 'ms-1 shrink-0 whitespace-nowrap'} text-[0.6875rem] tabular-nums text-gray-400 dark:text-gray-600 select-none"
+									? 'mr-1'
+									: 'ml-1 shrink-0 whitespace-nowrap'} text-[0.6875rem] tabular-nums text-gray-400 dark:text-gray-600 select-none"
 							>
 								{formatMessageTimestamp(message.timestamp * 1000, $i18n.language)}
 							</time>

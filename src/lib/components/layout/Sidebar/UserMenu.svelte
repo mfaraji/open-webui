@@ -18,7 +18,6 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import UserStatusModal from './UserStatusModal.svelte';
 	import Emoji from '$lib/components/common/Emoji.svelte';
-	import LanguageToggle from '$lib/components/common/LanguageToggle.svelte';
 	import CalendarIcon from './icons/Calendar.svelte';
 	import ClockIcon from './icons/Clock.svelte';
 	import CodeIcon from './icons/Code.svelte';
@@ -62,7 +61,7 @@
 
 	const dispatch = createEventDispatcher();
 
-	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace', 'automations'];
+	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
 
 	$: pinnedItems = $settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS;
 
@@ -132,7 +131,7 @@
 				<div>
 					<button
 						role="menuitem"
-						class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-xs w-full hover:bg-gray-50/60 dark:hover:bg-gray-800/60 transition cursor-pointer select-none text-start"
+						class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-xs w-full hover:bg-gray-50/60 dark:hover:bg-gray-800/60 transition cursor-pointer select-none text-left"
 						type="button"
 						on:click={async () => {
 							show = false;
@@ -160,7 +159,7 @@
 									: $i18n.t('Active Users')}
 							>
 								<div
-									class="ms-auto flex shrink-0 items-center justify-end gap-1 rounded-full px-1.5 py-0.5 text-[0.6875rem] leading-none text-gray-500 dark:text-gray-400"
+									class="ml-auto flex shrink-0 items-center justify-end gap-1 rounded-full px-1.5 py-0.5 text-[0.6875rem] leading-none text-gray-500 dark:text-gray-400"
 									on:mouseenter={() => {
 										if ($config?.features?.enable_public_active_users_count || role === 'admin') {
 											getUsageInfo();
@@ -184,7 +183,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex flex-1 min-w-0 h-[1.6875rem] gap-2 rounded-xl px-2 cursor-pointer select-none text-xs items-center text-start"
+								class="flex flex-1 min-w-0 h-[1.6875rem] gap-2 rounded-xl px-2 cursor-pointer select-none text-xs items-center text-left"
 								type="button"
 								on:click={() => {
 									show = false;
@@ -240,7 +239,7 @@
 					<div class="user-menu-status">
 						<button
 							role="menuitem"
-							class="w-full h-[1.6875rem] gap-2 rounded-xl px-2 hover:bg-gray-50/60 dark:hover:bg-gray-800/60 transition cursor-pointer select-none text-xs flex items-center text-start"
+							class="w-full h-[1.6875rem] gap-2 rounded-xl px-2 hover:bg-gray-50/60 dark:hover:bg-gray-800/60 transition cursor-pointer select-none text-xs flex items-center text-left"
 							type="button"
 							on:click={() => {
 								show = false;
@@ -297,7 +296,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 me-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
+								class="p-1 mr-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('workspace')}
 							>
 								{#if pinnedItems.includes('workspace')}
@@ -348,7 +347,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 me-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
+								class="p-1 mr-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('notes')}
 							>
 								{#if pinnedItems.includes('notes')}
@@ -399,7 +398,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 me-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
+								class="p-1 mr-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('calendar')}
 							>
 								{#if pinnedItems.includes('calendar')}
@@ -450,7 +449,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 me-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
+								class="p-1 mr-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('automations')}
 							>
 								{#if pinnedItems.includes('automations')}
@@ -501,7 +500,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 me-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
+								class="p-1 mr-1 rounded-lg hover:bg-gray-100/60 dark:hover:bg-gray-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('playground')}
 							>
 								{#if pinnedItems.includes('playground')}
@@ -607,10 +606,6 @@
 					<div class=" self-center truncate">{$i18n.t('Admin Panel')}</div>
 				</a>
 			{/if}
-
-			<div class="px-2 py-1">
-				<LanguageToggle variant="menu" />
-			</div>
 
 			<button
 				role="menuitem"

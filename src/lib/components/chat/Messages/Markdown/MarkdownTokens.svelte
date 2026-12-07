@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { decode } from 'html-entities';
+	import { logicalAlign } from '$dana/lib/utils/hooks'; // dana-hook
 	import { onMount, getContext } from 'svelte';
 	import type { Readable } from 'svelte/store';
 	import type { Action } from 'svelte/action';
@@ -52,11 +53,6 @@
 	export let messageId = '';
 	export let tokens: Token[];
 	export let top = true;
-
-	// Markdown column alignment is written as left/right; in mixed-direction content that
-	// means "start"/"end" of the cell's own text so Persian and English tables both read naturally.
-	const logicalAlign = (align: string) =>
-		align === 'left' ? 'start' : align === 'right' ? 'end' : align;
 	export let attributes = {};
 	export let sourceIds = [];
 
@@ -263,9 +259,7 @@
 									scope="col"
 									dir="auto"
 									class="px-2.5! py-2! cursor-pointer border-b border-gray-100! dark:border-gray-800!"
-									style={token.align[headerIdx]
-										? `text-align: ${logicalAlign(token.align[headerIdx])}`
-										: ''}
+									style={token.align[headerIdx] ? `text-align: ${logicalAlign(token.align[headerIdx])}` : ''}
 								>
 									<div class="gap-1.5 text-start">
 										<div class="shrink-0 break-normal">
@@ -293,9 +287,7 @@
 										rowIdx
 											? ''
 											: 'border-b border-gray-50! dark:border-gray-850!'}"
-										style={token.align[cellIdx]
-											? `text-align: ${logicalAlign(token.align[cellIdx])}`
-											: ''}
+										style={token.align[cellIdx] ? `text-align: ${logicalAlign(token.align[cellIdx])}` : ''}
 									>
 										<div class="break-normal">
 											<MarkdownInlineTokens

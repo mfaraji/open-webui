@@ -377,7 +377,7 @@
 					>
 						<button
 							type="button"
-							class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+							class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 							role="menuitemcheckbox"
 							aria-checked={selectedFilterIds.includes(filter.id)}
 						>
@@ -536,7 +536,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Tools')}
-					<span class="ml-0.5 text-gray-500">{toolIds.length}</span>
+					<span class="ms-0.5 text-gray-500">{toolIds.length}</span>
 				</div>
 			</div>
 		</button>
@@ -562,7 +562,7 @@
 							{/if}
 							<button
 								type="button"
-								class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+								class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 								role={(tools?.[toolId]?.authenticated ?? true) ? 'menuitemcheckbox' : 'menuitem'}
 								aria-checked={(tools?.[toolId]?.authenticated ?? true)
 									? selectedToolIds.includes(toolId)
@@ -672,7 +672,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Skills')}
-					<span class="ml-0.5 text-gray-500">{skillIds.length}</span>
+					<span class="ms-0.5 text-gray-500">{skillIds.length}</span>
 				</div>
 			</div>
 		</button>

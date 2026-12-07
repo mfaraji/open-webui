@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { modelPickerName } from '$lib/utils/modelNames';
 	import { getContext, tick } from 'svelte';
 	import { models, mobile, settings, user, type Model } from '$lib/stores';
 	import Controls from '../Controls/Controls.svelte';
@@ -16,7 +15,7 @@
 	import Check from '$lib/components/icons/Check.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Knobs from '$lib/components/icons/Knobs.svelte';
-	import { localizeModelControls } from '$lib/utils/localizedContent';
+	import { localizeModelControls, resolveLocalizedModelName } from '$lib/utils/localizedContent';
 
 	const i18n: any = getContext('i18n');
 	export let selectedModels: string[] = [];
@@ -156,7 +155,7 @@
 					{#each available as model (model.id)}
 						{#if selectedModels.length > 1}
 							<div class="truncate px-2 pt-1.5 pb-0.5 text-xs text-gray-400 dark:text-gray-500">
-								{modelPickerName(model, $i18n.language)}
+								{resolveLocalizedModelName(model, $i18n.language)}
 							</div>
 						{/if}
 						{#each Object.entries(localizeModelControls(model, $i18n.language)) as [key, control] (key)}
@@ -219,7 +218,7 @@
 								</span>
 							</Tooltip>
 							<ChevronDown
-								className={`ml-auto size-3.5 text-gray-400 ${controlsOpen ? 'rotate-180' : ''}`}
+								className={`ms-auto size-3.5 text-gray-400 ${controlsOpen ? 'rotate-180' : ''}`}
 								strokeWidth="1.5"
 							/>
 						</button>

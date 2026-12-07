@@ -53,16 +53,14 @@
 	import { beforeNavigate } from '$app/navigation';
 	import { updated } from '$app/state';
 
-	import i18n, { initI18n, getLanguages } from '$lib/i18n';
-	import {
-		applyDocumentLocale,
-		loadSavedLocale,
-		rememberDeploymentLocale,
-		resolveLocale
-	} from '$lib/i18n/locale';
+	import i18n, { initI18n, getLanguages, changeLanguage } from '$lib/i18n';
+	import { initDanaI18n } from '$dana/lib/i18n/boot'; // dana-hook
+	import PWAInstallPrompt from '$dana/components/PWAInstallPrompt.svelte'; // dana-hook
+	import ConnectionPill from '$dana/components/ConnectionPill.svelte'; // dana-hook
 
 	import '../tailwind.css';
 	import '../app.css';
+	import '$dana/theme/index.css'; // dana-hook: Dana theme, after upstream CSS
 	import 'tippy.js/dist/tippy.css';
 
 	import { executeToolServer, getBackendConfig, getModels, getVersion } from '$lib/apis';
@@ -78,12 +76,17 @@
 	} from '$lib/utils/connections';
 
 	import { COMMUNITY_ORIGINS, WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
-	import { cleanText, displayFileHandler, getUserTimezone, removeAllDetails } from '$lib/utils';
+	import {
+		bestMatchingLanguage,
+		cleanText,
+		displayFileHandler,
+		getUserTimezone,
+		removeAllDetails
+	} from '$lib/utils';
 	import { setTextScale } from '$lib/utils/text-scale';
 	import { initializeTether, renewTetherSession } from '$lib/utils/tether';
 
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
-	import PWAInstallPrompt from '$lib/components/PWAInstallPrompt.svelte';
 	import SyncStatsModal from '$lib/components/chat/Settings/SyncStatsModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import MfaManagement from '$lib/components/auth/MfaManagement.svelte';
@@ -179,17 +182,15 @@
 				return;
 			}
 
-			// A persistent pill instead of a toast that disappears while still offline.
 			disconnectWarningShown = true;
+			// dana-hook: <ConnectionPill> replaces the toast, which vanishes while still offline
 		}, resumeDelay + DISCONNECT_TOAST_DELAY_MS);
 	};
 
-	// Skip socket.io's backoff wait when the page comes back or the network returns;
+	// dana-hook: skip socket.io's backoff when the page returns or the network comes back;
 	// mobile browsers often resume with a dead socket mid-reply.
 	const reconnectNow = () => {
-		if ($socket && !$socket.connected && localStorage.token) {
-			$socket.connect();
-		}
+		if ($socket && !$socket.connected && localStorage.token) $socket.connect();
 	};
 
 	const setupSocket = async (enableWebsocket) => {
@@ -1284,7 +1285,7 @@
 
 			if ($socket && !$socket.connected) {
 				scheduleDisconnectToast();
-				reconnectNow();
+				reconnectNow(); // dana-hook
 			}
 		};
 
@@ -1300,7 +1301,7 @@
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 		window.addEventListener('pagehide', handlePageHidden);
 		window.addEventListener('pageshow', handlePageVisible);
-		window.addEventListener('online', reconnectNow);
+		window.addEventListener('online', reconnectNow); // dana-hook
 
 		// Call visibility change handler initially to set state on load
 		handleVisibilityChange();
@@ -1370,20 +1371,8 @@
 		// Initialize i18n even if we didn't get a backend config,
 		// so `/error` can show something that's not `undefined`.
 
-		const languages = await getLanguages();
-		const browserLanguages = navigator.languages
-			? Array.from(navigator.languages)
-			: [navigator.language || navigator.userLanguage];
-		const lang = resolveLocale({
-			queryLocale: new URLSearchParams(window.location.search).get('lang'),
-			savedLocale: loadSavedLocale(browserLanguages, languages),
-			browserLocales: browserLanguages,
-			supportedLocales: languages,
-			deploymentLocale: backendConfig?.default_locale
-		});
-		rememberDeploymentLocale(backendConfig?.default_locale);
-		applyDocumentLocale(lang);
-		await initI18n(lang, backendConfig?.i18n ?? {});
+		// dana-hook: locale order is URL > explicit choice > deployment default > browser
+		await initDanaI18n(backendConfig);
 
 		if (backendConfig) {
 			// Save Backend Status to Store
@@ -1483,7 +1472,7 @@
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			window.removeEventListener('pagehide', handlePageHidden);
 			window.removeEventListener('pageshow', handlePageVisible);
-			window.removeEventListener('online', reconnectNow);
+			window.removeEventListener('online', reconnectNow); // dana-hook
 			window.removeEventListener('beforeunload', beforeUnloadHandler);
 			unsubscribeQueueUser();
 		};
@@ -1564,32 +1553,11 @@
 	</div>
 {/if}
 
-<PWAInstallPrompt />
+<PWAInstallPrompt /> <!-- dana-hook -->
+<ConnectionPill warned={disconnectWarningShown} onRetry={reconnectNow} /> <!-- dana-hook -->
 
 {#if $config?.features.enable_community_sharing}
 	<SyncStatsModal bind:show={showSyncStatsModal} eventData={syncStatsEventData} />
-{/if}
-
-{#if disconnectWarningShown && !$socketConnected}
-	<div
-		role="status"
-		aria-live="polite"
-		class="pointer-events-none fixed inset-x-0 top-2 z-[9999] flex justify-center px-4"
-	>
-		<div
-			class="pointer-events-auto flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1 text-xs text-amber-800 shadow-sm backdrop-blur dark:border-amber-900/60 dark:bg-amber-950/90 dark:text-amber-200"
-		>
-			<span class="size-1.5 shrink-0 animate-pulse rounded-full bg-amber-500"></span>
-			<span>{$i18n.t('Connection lost. Reconnecting...')}</span>
-			<button
-				type="button"
-				class="font-medium underline-offset-2 hover:underline"
-				on:click={reconnectNow}
-			>
-				{$i18n.t('Retry now')}
-			</button>
-		</div>
-	</div>
 {/if}
 
 <div aria-live="polite">
