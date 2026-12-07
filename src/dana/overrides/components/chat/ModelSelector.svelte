@@ -3,13 +3,14 @@
 	import { pinnedModels, settings, user } from '$lib/stores';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import Selector from '$lib/components/chat/ModelSelector/Selector.svelte';
+	import ModelSheet from '$dana/components/ModelSheet.svelte';
+	import { modelSheetOpen, pickedModels } from '$dana/lib/stores/chatChrome';
 
 	import { updateUserSettings } from '$lib/apis/users';
 
 	import equal from 'fast-deep-equal';
 	import { getChatContext } from '$lib/components/chat/context';
-	const { models } = getChatContext();
+	const { models, temporary } = getChatContext();
 
 	const i18n = getContext('i18n');
 
@@ -24,10 +25,18 @@
 	export let placement: 'top' | 'bottom' | 'auto' = 'bottom';
 	export let align: 'start' | 'end' = 'start';
 
-	let compareModels = selectedModels.length > 1;
-	let selector;
+	export let onTemporaryChange: ((value: boolean) => void) | null = null;
 
-	export const open = () => selector?.open();
+	let compareModels = selectedModels.length > 1;
+
+	// The sheet is the picker; the top bar's model pill opens it.
+	export const open = () => modelSheetOpen.set(true);
+	$: pickedModels.set(selectedModels.filter(Boolean));
+
+	const selectModel = (id: string) => {
+		selectedModels = [id];
+		onModelSelect(selectedModels);
+	};
 
 	const saveDefaultModel = async () => {
 		const hasEmptyModel = selectedModels.filter((it) => it === '');
@@ -79,33 +88,13 @@
 	}
 </script>
 
-<div class="flex min-w-0 max-w-full flex-col items-start">
-	<div class="flex min-w-0 max-w-full">
-		<div class="min-w-0 max-w-full overflow-hidden">
-			<div class="min-w-0 max-w-full">
-				<Selector
-					bind:this={selector}
-					id="model"
-					placeholder={$i18n.t('Select a model')}
-					items={($models ?? []).map((model) => ({
-						value: model.id,
-						label: modelPickerName(model, $i18n.language),
-						model: model
-					}))}
-					{pinModelHandler}
-					{className}
-					{triggerClassName}
-					{placement}
-					{align}
-					{showSetDefault}
-					onSetDefault={saveDefaultModel}
-					multipleEnabled={canCompare}
-					{disabled}
-					bind:compareEnabled={compareModels}
-					bind:values={selectedModels}
-					{onModelSelect}
-				/>
-			</div>
-		</div>
-	</div>
-</div>
+<ModelSheet
+	bind:show={$modelSheetOpen}
+	models={$models ?? []}
+	selected={selectedModels}
+	defaultModelId={$settings?.models?.[0] ?? null}
+	onSelect={selectModel}
+	onSetDefault={showSetDefault ? saveDefaultModel : null}
+	temporary={$temporary ?? false}
+	{onTemporaryChange}
+/>

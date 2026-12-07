@@ -69,74 +69,39 @@
 	}
 </script>
 
-<div class="mb-1 flex gap-1 text-xs font-normal items-center text-base-600 dark:text-base-400">
-	{#if filteredPrompts.length > 0}
-		<h3 id="suggestions-heading">{$i18n.t('Suggested')}</h3>
-	{:else}
-		<!-- Keine Vorschläge -->
-
-		<div
-			class="flex w-full {$settings?.landingPageMode === 'chat'
-				? ' -mt-1'
-				: 'text-center items-center justify-center'}  self-start text-base-600 dark:text-base-400"
-		>
-			<!-- LICENSE covers this Open WebUI footer identifier.
-			Do not alter, remove, obscure, or replace it except as LICENSE permits:
-			https://docs.openwebui.com/license. -->
-			{$WEBUI_NAME} ‧ v{WEBUI_VERSION}
-		</div>
-	{/if}
-</div>
-
-<div class="h-36 w-full">
-	{#if filteredPrompts.length > 0}
-		<div
-			role="list"
-			aria-labelledby="suggestions-heading"
-			class="max-h-36 overflow-auto scrollbar-none items-start {className}"
-		>
-			{#each filteredPrompts as prompt, idx (prompt.id || `${prompt.content}-${idx}`)}
-				<div role="listitem" class="contents">
-					<button
-						class="waterfall flex flex-col flex-1 shrink-0 w-full justify-between
-				       px-1 py-1.5 rounded-lg bg-transparent transition-colors
-				       hover:text-base-950 dark:hover:text-base-0 group"
-						style="animation-delay: {idx * 45}ms"
-						on:click={() => onSelect({ type: 'prompt', data: prompt.content, fillOnly })}
-					>
-						<div class="flex flex-col text-start leading-snug">
-							{#if prompt.title && prompt.title[0] !== ''}
-								<div
-									class="text-sm font-normal group-hover:text-base-950 dark:text-base-300 dark:group-hover:text-base-0 transition line-clamp-1"
-								>
-									{prompt.title[0]}
-								</div>
-								{#if prompt.title[1]}
-									<div
-										class="text-xs text-base-600 group-hover:text-base-900 dark:text-base-400 dark:group-hover:text-base-100 font-normal line-clamp-1"
-									>
-										{prompt.title[1]}
-									</div>
-								{/if}
-							{:else}
-								<div
-									class="text-sm font-normal group-hover:text-base-950 dark:text-base-300 dark:group-hover:text-base-0 transition line-clamp-1"
-								>
-									{prompt.content}
-								</div>
-								<div
-									class="text-xs text-base-600 group-hover:text-base-900 dark:text-base-400 dark:group-hover:text-base-100 font-normal line-clamp-1"
-								>
-									{$i18n.t('Prompt')}
-								</div>
-							{/if}
-						</div>
-					</button>
-				</div>
-			{/each}
-		</div>
-	{/if}
-</div>
+{#if filteredPrompts.length > 0}
+	<div role="list" aria-label={$i18n.t('Suggested')} class="dana-suggestions {className}">
+		{#each filteredPrompts as prompt, idx (prompt.id || `${prompt.content}-${idx}`)}
+			<div role="listitem" class="contents">
+				<button
+					type="button"
+					class="dana-suggestion waterfall"
+					style="animation-delay: {idx * 45}ms"
+					on:click={() => onSelect({ type: 'prompt', data: prompt.content, fillOnly })}
+				>
+					{#if prompt.title && prompt.title[0] !== ''}
+						<span dir="auto" class="dana-suggestion-title">{prompt.title[0]}</span>
+						{#if prompt.title[1]}
+							<span dir="auto" class="dana-suggestion-sub">{prompt.title[1]}</span>
+						{/if}
+					{:else}
+						<span dir="auto" class="dana-suggestion-title">{prompt.content}</span>
+						<span class="dana-suggestion-sub">{$i18n.t('Prompt')}</span>
+					{/if}
+				</button>
+			</div>
+		{/each}
+	</div>
+{:else}
+	<div
+		class="flex w-full text-center items-center justify-center self-start text-base-600 dark:text-base-400 text-xs"
+	>
+		<!-- LICENSE covers this Open WebUI footer identifier.
+		Do not alter, remove, obscure, or replace it except as LICENSE permits:
+		https://docs.openwebui.com/license. -->
+		{$WEBUI_NAME} ‧ v{WEBUI_VERSION}
+	</div>
+{/if}
 
 <style>
 	/* Waterfall animation for the suggestions */
