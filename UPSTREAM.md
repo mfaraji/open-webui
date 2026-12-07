@@ -34,6 +34,10 @@ Frontend customisations live in `src/dana`; upstream files carry only short, mar
 
 `DANA_UI=0` (Docker build arg, default `1`) turns off overrides and the theme import for a plain-upstream UI. The hook lines, `boot.js` and the locale/Persian-digit behaviour they provide stay active; use it to compare layouts and to isolate regressions.
 
+### Design tokens
+
+`src/dana/design/tokens.json` is the Ashpazi AI design system's token file. `npm run dana:tokens` generates `src/dana/theme/ds-tokens.css` (`--ds-*`) from it, and `theme/tokens.css` maps the app's `--dana-*` roles and upstream's gray scale onto those. Update the palette by replacing `tokens.json` and regenerating; `node scripts/dana/tokens.mjs --check` fails when the CSS is stale. OLED is not part of the design system and is derived in `tokens.css`.
+
 ### Hook lines
 
 Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --hooks` lists them). Re-apply from the diff against the upstream tag after a merge. Files with hooks:

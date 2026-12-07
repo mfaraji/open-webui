@@ -183,10 +183,10 @@ export type PreviewColors = {
 
 export const DEFAULT_PREVIEW_COLORS: PreviewColors = {
 	background: '#ffffff',
-	text: '#202624',
-	muted: '#5d6662',
-	link: '#0f6b60',
-	border: '#e2ddd3',
+	text: '#0d0d0d',
+	muted: '#5d5d5d',
+	link: '#0d0d0d',
+	border: '#e5e5e5',
 	colorScheme: 'light'
 };
 

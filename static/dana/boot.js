@@ -24,7 +24,7 @@
 	root.dir = rtlLanguages.includes(language) ? 'rtl' : 'ltr';
 
 	// --- theme ---
-	const COLORS = { light: '#F8F6F1', dark: '#151918', oled: '#000000' };
+	const COLORS = { light: '#FFFFFF', dark: '#212121', oled: '#000000' };
 	const syncTheme = () => {
 		const choice = localStorage.theme;
 		if (choice === 'her') {
@@ -46,8 +46,8 @@
 	// --- splash screen (raised specificity: upstream's <style> comes later in the document) ---
 	const style = document.createElement('style');
 	style.textContent = [
-		"html:root #splash-screen { background: #f8f6f1; }",
-		"html:root.dark #splash-screen { background: #151918; }",
+		"html:root #splash-screen { background: #ffffff; }",
+		"html:root.dark #splash-screen { background: #212121; }",
 		"html:root[data-theme='oled'] #splash-screen { background: #000; }"
 	].join('\n');
 	document.head.appendChild(style);

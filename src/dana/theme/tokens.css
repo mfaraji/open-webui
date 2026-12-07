@@ -1,87 +1,81 @@
-/* Dana colour tokens. Phase 3 replaces this file with output generated from the design system. */
+/* Dana colour roles, mapped onto the design system (ds-tokens.css, generated from
+   src/dana/design/tokens.json). Black means action: `primary` is the system's `inverse`. */
+@import './ds-tokens.css';
 
 :root {
-	/* Ivory canvas, white elevated surfaces, charcoal text, one deep-teal accent. */
-	--dana-canvas: #f8f6f1;
-	--dana-surface: #ffffff;
-	--dana-elevated: #f1eee7;
-	--dana-border: #e2ddd3;
-	--dana-sidebar: #efeadf;
-	--dana-sidebar-edge: #cfc8b8;
-	--dana-text: #202624;
-	--dana-muted: #5d6662;
-	--dana-primary: #0f6b60;
-	--dana-primary-hover: #0b564d;
-	--dana-on-primary: #ffffff;
-	--dana-selected: #e3f0ed;
-	--dana-outline: #8b8b84;
-	--dana-focus: #0f6b60;
-	--dana-warning: #8c5500;
-	--dana-danger: #b42318;
+	--dana-canvas: var(--ds-bg);
+	--dana-surface: var(--ds-surface-raised);
+	--dana-elevated: var(--ds-surface);
+	--dana-border: var(--ds-border);
+	--dana-sidebar: var(--ds-bg-sidebar);
+	--dana-sidebar-edge: var(--ds-border);
+	--dana-text: var(--ds-ink);
+	--dana-muted: var(--ds-ink-secondary);
+	--dana-primary: var(--ds-inverse);
+	--dana-primary-hover: #2b2b2b;
+	--dana-on-primary: var(--ds-on-inverse);
+	--dana-selected: var(--ds-surface-hover);
+	--dana-bubble: var(--ds-surface);
+	/* Form-control edge: 3:1 against the canvas and the surface. */
+	--dana-outline: var(--ds-ink-disabled);
+	--dana-focus: var(--ds-focus);
+	--dana-warning: var(--ds-warning);
+	--dana-danger: var(--ds-danger);
+	--dana-success: var(--ds-success);
+	--dana-info: var(--ds-info);
 
-	--dana-shadow-sm: 0 1px 2px rgb(32 38 36 / 0.06);
-	--dana-shadow-md: 0 4px 16px rgb(32 38 36 / 0.08), 0 1px 3px rgb(32 38 36 / 0.06);
-	--dana-radius-sm: 0.5rem;
-	--dana-radius-md: 0.75rem;
-	--dana-radius-lg: 1.25rem;
+	--dana-shadow-sm: var(--ds-shadow-thumb);
+	--dana-shadow-md: var(--ds-shadow-menu);
+	--dana-shadow-composer: var(--ds-shadow-composer);
+	--dana-radius-sm: var(--ds-radius-sm);
+	--dana-radius-md: var(--ds-radius-md);
+	--dana-radius-lg: var(--ds-radius-lg);
 
-	/* Upstream gray utilities intentionally resolve to this warm neutral scale. */
-	--color-gray-50: #f8f6f1;
-	--color-gray-100: #f1eee7;
-	--color-gray-200: #e2ddd3;
-	--color-gray-300: #cdc8bd;
-	--color-gray-400: #56605a; /* 5.4:1 on the sidebar tint, 6.0:1 on the canvas */
-	--color-gray-500: #5d6662;
-	--color-gray-600: #475049;
-	--color-gray-700: #343c39;
-	--color-gray-800: #2a312f;
-	--color-gray-850: #202624;
-	--color-gray-900: #202624;
-	--color-gray-950: #171c1b;
+	/* Upstream gray utilities resolve to the design system's neutrals. */
+	--color-gray-50: var(--ds-bg-sidebar);
+	--color-gray-100: var(--ds-surface);
+	--color-gray-200: var(--ds-border);
+	--color-gray-300: #d4d4d4;
+	--color-gray-400: #6e6e6e; /* 4.8:1 on the sidebar, 5.1:1 on the canvas */
+	--color-gray-500: var(--ds-ink-secondary);
+	--color-gray-600: #474747;
+	--color-gray-700: #333333;
+	--color-gray-800: #2a2a2a;
+	--color-gray-850: #1a1a1a;
+	--color-gray-900: var(--ds-ink);
+	--color-gray-950: #000000;
 }
 
 /* The 800–950 shades are !important: upstream's theme switcher writes inline values for them. */
 .dark {
-	--dana-canvas: #151918;
-	--dana-surface: #1c2120;
-	--dana-elevated: #242a28;
-	--dana-border: #343b39;
-	--dana-text: #ecefec;
-	--dana-muted: #a3aca8;
-	--dana-primary: #4fb3a5;
-	--dana-primary-hover: #65c4b6;
-	--dana-on-primary: #0b1f1c;
-	--dana-selected: #1f3532;
-	--dana-outline: #878a87;
-	--dana-focus: #6cc7b9;
-	--dana-warning: #e7a52e;
-	--dana-danger: #f97066;
+	--dana-primary-hover: #ffffff;
+	--dana-outline: #8a8a8a;
 
-	--dana-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-	--dana-shadow-md: 0 4px 16px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
-
-	--color-gray-50: #242a28;
-	--color-gray-100: #2e3532;
-	--color-gray-200: #3d4542;
-	--color-gray-300: #5e6864;
-	--color-gray-400: #858f8b;
-	--color-gray-500: #a3aca8;
-	--color-gray-600: #c3cac6;
-	--color-gray-700: #dde2df;
-	--color-gray-800: #242a28 !important;
-	--color-gray-850: #1c2120 !important;
-	--color-gray-900: #1c2120 !important;
-	--color-gray-950: #151918 !important;
+	--color-gray-50: #2a2a2a;
+	--color-gray-100: var(--ds-surface);
+	--color-gray-200: var(--ds-border);
+	--color-gray-300: #5a5a5a;
+	--color-gray-400: #8a8a8a;
+	--color-gray-500: var(--ds-ink-secondary);
+	--color-gray-600: #c8c8c8;
+	--color-gray-700: #dedede;
+	--color-gray-800: #303030 !important;
+	--color-gray-850: #2a2a2a !important;
+	--color-gray-900: var(--ds-bg) !important;
+	--color-gray-950: var(--ds-bg-sidebar) !important;
 }
 
+/* Not part of the design system: true black for OLED screens, derived from the dark roles. */
 .dark[data-theme='oled'] {
 	--dana-canvas: #000;
-	--dana-surface: #0b0d0d;
-	--dana-elevated: #141716;
-	--dana-border: #2a302e;
-	--dana-selected: #12302c;
-	--color-gray-800: #141716 !important;
-	--color-gray-850: #0b0d0d !important;
-	--color-gray-900: #0b0d0d !important;
+	--dana-surface: #0b0b0b;
+	--dana-elevated: #161616;
+	--dana-border: #2a2a2a;
+	--dana-sidebar: #000;
+	--dana-selected: #232323;
+	--dana-bubble: #161616;
+	--color-gray-800: #161616 !important;
+	--color-gray-850: #0b0b0b !important;
+	--color-gray-900: #000 !important;
 	--color-gray-950: #000 !important;
 }

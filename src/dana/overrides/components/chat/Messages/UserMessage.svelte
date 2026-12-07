@@ -391,7 +391,7 @@
 					>
 						<div
 							class="min-w-0 [overflow-wrap:anywhere] {chatBubble
-								? `max-w-[95%] sm:max-w-[90%] rounded-2xl bg-[var(--dana-selected)] px-4 py-2 text-[var(--dana-text)] ${
+								? `max-w-[95%] sm:max-w-[90%] rounded-[var(--ds-radius-xl)] bg-[var(--dana-bubble)] px-4 py-2 text-[var(--dana-text)] ${
 										message.files ? (isOwn ? 'rounded-se-lg' : 'rounded-ss-lg') : ''
 									}`
 								: 'w-full border-s-2 border-[var(--dana-primary)] ps-3'}"
