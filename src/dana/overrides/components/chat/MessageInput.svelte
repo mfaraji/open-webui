@@ -3033,6 +3033,9 @@
 												{onModelSelect}
 												showSetDefault={!history?.currentId}
 												{onTemporaryChange}
+												placement="auto"
+												align="end"
+												triggerClassName="items-center gap-1.5 rounded-lg ps-2 pe-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 											/>
 										</div>
 									{/if}

@@ -270,6 +270,7 @@
 	$: hasResponseContent = Boolean((message.content ?? '').trim() || message.output?.length);
 
 	let edit = false;
+	let moreOpen = false;
 	let editButtonElement: HTMLButtonElement;
 	let editedContent = '';
 	let editedOutput: any[] | null = null;
@@ -1096,17 +1097,36 @@
 				{:else if !edit}
 					<div
 						bind:this={buttonsContainerElement}
+						class:dana-more-open={moreOpen}
 						class="flex items-center justify-start overflow-x-auto whitespace-nowrap buttons {($settings?.highContrastMode ??
 						false)
 							? 'text-base-600 dark:text-base-500'
 							: 'text-base-600/80 dark:text-base-500/70'} mt-0.5 [&>*]:shrink-0"
 					>
+						{#if message.done}
+							<!-- Phones keep five actions in the row; the rest sit behind this button. -->
+							<button
+								type="button"
+								class="dana-more-button"
+								aria-label={$i18n.t('More')}
+								aria-expanded={moreOpen}
+								on:click={() => (moreOpen = !moreOpen)}
+							>
+								<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+									><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle
+										cx="19"
+										cy="12"
+										r="1.7"
+									/></svg
+								>
+							</button>
+						{/if}
 						{#if message.done || siblings.length > 1}
 							{#if message.done && onInsertToNote && visibleResponseContent}
 								<Tooltip content={$i18n.t('Insert into note')} placement="bottom">
 									<button
 										aria-label={$i18n.t('Insert into note')}
-										class="{isLastMessage || ($settings?.highContrastMode ?? false)
+										class="dana-secondary {isLastMessage || ($settings?.highContrastMode ?? false)
 											? 'visible'
 											: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition"
 										on:click={() => {
@@ -1209,7 +1229,7 @@
 											<button
 												aria-label={$i18n.t('Edit')}
 												bind:this={editButtonElement}
-												class="{isLastMessage || ($settings?.highContrastMode ?? false)
+												class="dana-secondary {isLastMessage || ($settings?.highContrastMode ?? false)
 													? 'visible'
 													: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition"
 												on:click={() => {
@@ -1336,7 +1356,7 @@
 											type="button"
 											aria-label={`${$i18n.t('Message details')}: ${modelDetails}`}
 											aria-describedby={hasUsage ? 'usage-' + message.id : undefined}
-											class=" {isLastMessage || ($settings?.highContrastMode ?? false)
+											class="dana-secondary  {isLastMessage || ($settings?.highContrastMode ?? false)
 												? 'visible'
 												: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition whitespace-pre-wrap"
 											on:click={() => {
@@ -1379,7 +1399,7 @@
 									<Tooltip content={$i18n.t('Fork chat')} placement="bottom">
 										<button
 											aria-label={$i18n.t('Fork chat')}
-											class="{isLastMessage || ($settings?.highContrastMode ?? false)
+											class="dana-secondary {isLastMessage || ($settings?.highContrastMode ?? false)
 												? 'visible'
 												: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition"
 											on:click={() => {
@@ -1526,7 +1546,7 @@
 												aria-label={$i18n.t('Continue Response')}
 												type="button"
 												id="continue-response-button"
-												class="{isLastMessage || ($settings?.highContrastMode ?? false)
+												class="dana-secondary {isLastMessage || ($settings?.highContrastMode ?? false)
 													? 'visible'
 													: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition"
 												on:click={() => {
@@ -1730,7 +1750,7 @@
 													$localizedFunctions,
 													$i18n.language
 												)}
-												class="{isLastMessage || ($settings?.highContrastMode ?? false)
+												class="dana-secondary {isLastMessage || ($settings?.highContrastMode ?? false)
 													? 'visible'
 													: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition"
 												on:click={() => {
@@ -1767,7 +1787,7 @@
 													type="button"
 													aria-label={$i18n.t('Delete')}
 													id="delete-response-button"
-													class="{isLastMessage || ($settings?.highContrastMode ?? false)
+													class="dana-secondary {isLastMessage || ($settings?.highContrastMode ?? false)
 														? 'visible'
 														: 'hover-reveal'} inline-flex size-7 shrink-0 items-center justify-center p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg dark:hover:text-base-400 hover:text-base-600 transition disabled:opacity-50 disabled:hover:bg-transparent"
 													disabled={!allowDelete}
