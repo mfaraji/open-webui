@@ -77,7 +77,7 @@ class _Resolver:
     def value(self, value: Any, prop: dict) -> Any:
         if is_binding(value):
             if '$expr' in value:
-                resolved = safe_evaluate(value['$expr'], self.state)
+                resolved = safe_evaluate(value['$expr'], {**self.data, **self.state})
             elif '$state' in value:
                 resolved = self.state.get(value['$state'])
             elif '$data' in value:

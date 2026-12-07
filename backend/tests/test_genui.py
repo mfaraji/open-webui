@@ -284,6 +284,23 @@ def test_projection():
     assert '09: 12' not in project_spec(spec)  # when condition
 
 
+def test_projection_expr_reads_data_keys():
+    spec, _ = validate_spec(
+        {
+            'v': 1,
+            'state': {'unit': 1},
+            'data': {'c': [1, 2], 'f': [34, 36]},
+            'root': {
+                'type': 'chart',
+                'kind': 'line',
+                'labels': ['a', 'b'],
+                'series': [{'name': 'T', 'data': {'$expr': 'unit == 1 ? f : c'}}],
+            },
+        }
+    )
+    assert '34' in project_spec(spec)
+
+
 def test_projection_unresolved_tool_binding():
     spec, _ = validate_spec(
         {'v': 1, 'root': {'type': 'metric', 'label': 'Temp', 'value': {'$tool': 'weather', 'path': '/t'}}}

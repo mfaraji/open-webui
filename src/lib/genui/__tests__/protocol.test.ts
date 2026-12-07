@@ -257,6 +257,9 @@ describe('bindings', () => {
 		const values = catalog.components.chart.props.series.fields!.data;
 		expect(resolveProp({ $state: 'x' }, text, ctx({ x: 'hi' }))).toBe('hi');
 		expect(resolveProp({ $data: '/list' }, values, ctx())).toEqual([1, 2, 3]);
+		// $expr names resolve against state first, then data (switching datasets by a state value).
+		expect(resolveProp({ $expr: 'unit == 1 ? list : nested' }, values, ctx({ unit: 1 }))).toEqual([1, 2, 3]);
+		expect(resolveProp({ $expr: 'list' }, values, ctx({ list: [9] }))).toEqual([9]);
 		expect(resolveProp({ $tool: 'get_forecast', path: '/now/temp' }, text, ctx())).toBe(21);
 		// Tool data cannot inject invalid enum values or further bindings.
 		expect(resolveProp({ $tool: 'get_forecast', path: '/now/tone' }, tone, ctx())).toBeUndefined();

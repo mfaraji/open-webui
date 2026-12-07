@@ -180,7 +180,7 @@ def _build_cached(_key: str, settings_json: str) -> str:
         'Interactions:',
         '- Local and instant (no new message): tabs/segmented + when to switch views, sortable/searchable tables, '
         'inputs and sliders bound to state with {"$expr":"..."} results for calculations and unit conversion.',
-        '- $expr: numbers, state keys, + - * / % ^, comparisons, && || !, c ? a : b, and min max abs round(x,digits) '
+        '- $expr: numbers, state or data keys, + - * / % ^, comparisons, && || !, c ? a : b, and min max abs round(x,digits) '
         'floor ceil sqrt pow exp log log10 clamp sum avg count at(list,i) range(start,stop,step). Operations on lists '
         'apply per item: round(p*(1+r/100)^range(0,n+1)) is a series. Allowed in text, number, boolean, labels and '
         'data props and as when:{"$expr":...}. No strings: give options numeric values (0/1, 15/30) when a formula '

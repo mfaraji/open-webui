@@ -33,7 +33,9 @@ export const resolvePointer = (root: unknown, pointer: string | undefined): unkn
 };
 
 export const readBinding = (binding: Record<string, unknown>, ctx: BindingContext): unknown => {
-	if (typeof binding.$expr === 'string') return safeEvaluate(binding.$expr, ctx.state);
+	// Names resolve against state first, then the block's data, so an expression can switch between
+	// datasets (unit == 1 ? highF : highC) without the author copying them into state.
+	if (typeof binding.$expr === 'string') return safeEvaluate(binding.$expr, { ...ctx.data, ...ctx.state });
 	if (typeof binding.$state === 'string') {
 		return Object.prototype.hasOwnProperty.call(ctx.state, binding.$state) ? ctx.state[binding.$state] : undefined;
 	}
