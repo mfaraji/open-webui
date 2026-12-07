@@ -1,0 +1,24 @@
+{
+ "key": "__empty",
+ "scenario": "__empty",
+ "model": "-",
+ "project": "mobile",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 3478,
+ "heapMB": 19.74,
+ "domNodes": 313,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

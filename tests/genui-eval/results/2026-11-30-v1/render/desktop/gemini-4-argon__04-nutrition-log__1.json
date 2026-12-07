@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-argon__04-nutrition-log__1",
+ "scenario": "04-nutrition-log",
+ "model": "gemini-4-argon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 452,
+ "pageLoadMs": 4585,
+ "heapMB": 22.38,
+ "domNodes": 1657,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 4,
+  "ok": 4,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 2
+ },
+ "errors": []
+}

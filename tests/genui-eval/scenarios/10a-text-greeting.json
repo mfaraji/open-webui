@@ -1,0 +1,18 @@
+{
+ "id": "10a-text-greeting",
+ "title": "Conversational message stays text",
+ "category": "text",
+ "source": "none",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Thanks a lot for the help with the spreadsheet yesterday!"
+  }
+ ],
+ "expect": {
+  "ui": "forbidden",
+  "facts": [],
+  "derived": [],
+  "interactions": {}
+ }
+}

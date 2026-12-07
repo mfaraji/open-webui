@@ -1,0 +1,24 @@
+{
+ "key": "gpt-6.2-astra__10c-text-explain__0",
+ "scenario": "10c-text-explain",
+ "model": "gpt-6.2-astra",
+ "project": "desktop",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 4031,
+ "heapMB": 19.98,
+ "domNodes": 346,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

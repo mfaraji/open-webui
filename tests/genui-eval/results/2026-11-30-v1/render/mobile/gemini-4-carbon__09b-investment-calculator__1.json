@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-carbon__09b-investment-calculator__1",
+ "scenario": "09b-investment-calculator",
+ "model": "gemini-4-carbon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 211,
+ "pageLoadMs": 4194,
+ "heapMB": 23.61,
+ "domNodes": 1151,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 7,
+  "ok": 7,
+  "failed": [],
+  "changedOutputs": 4,
+  "sliders": 4,
+  "messages": 0
+ },
+ "errors": []
+}

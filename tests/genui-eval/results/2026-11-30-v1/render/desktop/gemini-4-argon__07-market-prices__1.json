@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-argon__07-market-prices__1",
+ "scenario": "07-market-prices",
+ "model": "gemini-4-argon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 621,
+ "pageLoadMs": 5248,
+ "heapMB": 23.39,
+ "domNodes": 1134,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 6,
+  "ok": 6,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 2
+ },
+ "errors": []
+}

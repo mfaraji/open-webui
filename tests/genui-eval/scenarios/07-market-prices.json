@@ -1,0 +1,149 @@
+{
+ "id": "07-market-prices",
+ "title": "Market data → price chart",
+ "category": "markets",
+ "source": "json",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Show me how NVLX stock moved over the last two weeks."
+  }
+ ],
+ "tool": {
+  "name": "get_price_history",
+  "description": "Daily OHLCV price history for a ticker (JSON).",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "ticker": {
+     "type": "string"
+    },
+    "days": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "ticker"
+   ]
+  },
+  "arguments": {
+   "ticker": "NVLX",
+   "days": 10
+  },
+  "output": {
+   "ticker": "NVLX",
+   "currency": "USD",
+   "exchange": "NASDAQ",
+   "delayed_minutes": 15,
+   "as_of": "2026-11-28T21:00:00Z",
+   "bars": [
+    {
+     "date": "2026-11-17",
+     "open": 182.4,
+     "high": 185.9,
+     "low": 180.1,
+     "close": 184.7,
+     "volume": 31200000
+    },
+    {
+     "date": "2026-11-18",
+     "open": 184.9,
+     "high": 188.2,
+     "low": 183.5,
+     "close": 187.6,
+     "volume": 28900000
+    },
+    {
+     "date": "2026-11-19",
+     "open": 187.0,
+     "high": 187.8,
+     "low": 179.6,
+     "close": 180.2,
+     "volume": 45100000
+    },
+    {
+     "date": "2026-11-20",
+     "open": 180.5,
+     "high": 183.0,
+     "low": 177.9,
+     "close": 178.8,
+     "volume": 39800000
+    },
+    {
+     "date": "2026-11-21",
+     "open": 179.2,
+     "high": 182.6,
+     "low": 178.4,
+     "close": 181.9,
+     "volume": 30500000
+    },
+    {
+     "date": "2026-11-24",
+     "open": 182.3,
+     "high": 189.4,
+     "low": 181.7,
+     "close": 188.9,
+     "volume": 41700000
+    },
+    {
+     "date": "2026-11-25",
+     "open": 189.1,
+     "high": 192.5,
+     "low": 187.8,
+     "close": 191.3,
+     "volume": 37200000
+    },
+    {
+     "date": "2026-11-26",
+     "open": 191.0,
+     "high": 191.8,
+     "low": 186.2,
+     "close": 187.4,
+     "volume": 29800000
+    },
+    {
+     "date": "2026-11-27",
+     "open": 187.6,
+     "high": 190.3,
+     "low": 186.9,
+     "close": 189.8,
+     "volume": 18600000
+    },
+    {
+     "date": "2026-11-28",
+     "open": 190.2,
+     "high": 194.1,
+     "low": 189.5,
+     "close": 193.6,
+     "volume": 26400000
+    }
+   ]
+  }
+ },
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "chart"
+  ],
+  "components_all": [
+   "chart"
+  ],
+  "facts": [
+   "193.6",
+   "15|delayed"
+  ],
+  "derived": [
+   8.9,
+   4.82,
+   4.8,
+   4.8187,
+   194.1,
+   177.9,
+   3.8,
+   2.0,
+   2.01,
+   1.99
+  ],
+  "interactions": {}
+ }
+}

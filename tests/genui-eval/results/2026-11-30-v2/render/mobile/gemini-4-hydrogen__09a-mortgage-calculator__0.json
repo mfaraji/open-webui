@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-hydrogen__09a-mortgage-calculator__0",
+ "scenario": "09a-mortgage-calculator",
+ "model": "gemini-4-hydrogen",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 367,
+ "pageLoadMs": 6896,
+ "heapMB": 23.4,
+ "domNodes": 1074,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 1,
+  "sliders": 2,
+  "messages": 0
+ },
+ "errors": []
+}

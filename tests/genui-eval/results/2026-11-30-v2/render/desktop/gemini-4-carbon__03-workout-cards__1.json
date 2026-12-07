@@ -1,0 +1,40 @@
+{
+ "key": "gemini-4-carbon__03-workout-cards__1",
+ "scenario": "03-workout-cards",
+ "model": "gemini-4-carbon",
+ "project": "desktop",
+ "expectedBlocks": 3,
+ "states": [
+  "ready",
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": true,
+ "renderMs": 621,
+ "pageLoadMs": 23720,
+ "heapMB": 22.87,
+ "domNodes": 1822,
+ "axe": [
+  {
+   "id": "landmark-unique",
+   "impact": "moderate",
+   "nodes": 1
+  }
+ ],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 4,
+  "ok": 4,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

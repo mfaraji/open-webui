@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-sol__03-workout-cards__0",
+ "scenario": "03-workout-cards",
+ "model": "gpt-6.2-sol",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 669,
+ "pageLoadMs": 5645,
+ "heapMB": 21.76,
+ "domNodes": 915,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

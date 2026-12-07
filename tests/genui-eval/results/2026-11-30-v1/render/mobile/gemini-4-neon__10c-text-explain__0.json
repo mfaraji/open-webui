@@ -1,0 +1,24 @@
+{
+ "key": "gemini-4-neon__10c-text-explain__0",
+ "scenario": "10c-text-explain",
+ "model": "gemini-4-neon",
+ "project": "mobile",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 4722,
+ "heapMB": 20.01,
+ "domNodes": 346,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

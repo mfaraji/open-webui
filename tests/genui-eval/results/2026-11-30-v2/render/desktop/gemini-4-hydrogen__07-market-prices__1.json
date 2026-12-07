@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-hydrogen__07-market-prices__1",
+ "scenario": "07-market-prices",
+ "model": "gemini-4-hydrogen",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 731,
+ "pageLoadMs": 7094,
+ "heapMB": 23.61,
+ "domNodes": 1196,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

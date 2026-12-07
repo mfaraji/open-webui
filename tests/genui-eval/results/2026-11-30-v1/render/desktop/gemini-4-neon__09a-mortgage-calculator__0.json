@@ -1,0 +1,24 @@
+{
+ "key": "gemini-4-neon__09a-mortgage-calculator__0",
+ "scenario": "09a-mortgage-calculator",
+ "model": "gemini-4-neon",
+ "project": "desktop",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 3711,
+ "heapMB": 19.72,
+ "domNodes": 313,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

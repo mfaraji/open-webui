@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__08-architecture-diagram__1",
+ "scenario": "08-architecture-diagram",
+ "model": "gemini-4-neon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 622,
+ "pageLoadMs": 5344,
+ "heapMB": 25.38,
+ "domNodes": 4205,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

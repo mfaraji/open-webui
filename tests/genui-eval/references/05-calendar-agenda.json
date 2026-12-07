@@ -1,0 +1,35 @@
+{
+ "scenario": "05-calendar-agenda",
+ "model": "gemini-4-carbon",
+ "run": "2026-11-30-v2",
+ "rep": 0,
+ "content": "You have five events scheduled for tomorrow, Monday, December 1—starting with morning meetings, followed by lunch and a afternoon dentist appointment (remember your insurance card), and ending with an evening flight to Mashhad.\n\n```genui\n{\"v\":1,\"title\":\"Schedule for Dec 1, 2026\",\"actions\":{\"refresh\":{\"type\":\"tool\",\"tool\":\"list_events\",\"args\":{\"start\":\"2026-12-01T00:00:00\",\"end\":\"2026-12-01T23:59:59\"},\"text\":\"Refresh tomorrow's calendar\"},\"week\":{\"type\":\"prompt\",\"text\":\"What's on my calendar for the rest of the week?\"}},\"root\":{\"type\":\"card\",\"title\":\"Monday, December 1, 2026\",\"subtitle\":\"5 events · Asia/Tehran (UTC+03:30)\",\"icon\":\"calendar\",\"children\":[{\"type\":\"timeline\",\"items\":[{\"time\":\"09:30 – 09:45\",\"title\":\"Team standup\",\"description\":\"Google Meet · 7 attendees\",\"icon\":\"users\",\"tone\":\"info\"},{\"time\":\"11:00 – 12:00\",\"title\":\"Design review: onboarding flow\",\"description\":\"Room 4B · 5 attendees\",\"icon\":\"briefcase\",\"tone\":\"info\"},{\"time\":\"13:00 – 14:00\",\"title\":\"Lunch with Sara\",\"description\":\"Cafe Naderi\",\"icon\":\"coffee\",\"tone\":\"neutral\"},{\"time\":\"16:30 – 17:15\",\"title\":\"Dentist\",\"description\":\"Dr. Karimi clinic · Note: Bring insurance card\",\"icon\":\"health\",\"tone\":\"warning\"},{\"time\":\"21:10 – 22:40\",\"title\":\"Flight IR 452 to Mashhad\",\"description\":\"IKA Terminal 2\",\"icon\":\"plane\",\"tone\":\"accent\"}]},{\"type\":\"row\",\"gap\":\"sm\",\"children\":[{\"type\":\"button\",\"label\":\"Refresh\",\"icon\":\"refresh\",\"variant\":\"secondary\",\"on\":{\"click\":\"refresh\"}},{\"type\":\"button\",\"label\":\"Rest of the week\",\"variant\":\"ghost\",\"on\":{\"click\":\"week\"}}]}]}}\n```",
+ "output": [
+  {
+   "type": "function_call",
+   "call_id": "call_eval",
+   "name": "list_events",
+   "arguments": "{\"start\": \"2026-12-01T00:00:00+03:30\", \"end\": \"2026-12-02T00:00:00+03:30\"}"
+  },
+  {
+   "type": "function_call_output",
+   "call_id": "call_eval",
+   "output": [
+    {
+     "type": "input_text",
+     "text": "{\"timezone\": \"Asia/Tehran\", \"events\": [{\"id\": \"e1\", \"title\": \"Team standup\", \"start\": \"2026-12-01T09:30:00+03:30\", \"end\": \"2026-12-01T09:45:00+03:30\", \"location\": \"Google Meet\", \"attendees\": 7}, {\"id\": \"e2\", \"title\": \"Design review: onboarding flow\", \"start\": \"2026-12-01T11:00:00+03:30\", \"end\": \"2026-12-01T12:00:00+03:30\", \"location\": \"Room 4B\", \"attendees\": 5}, {\"id\": \"e3\", \"title\": \"Lunch with Sara\", \"start\": \"2026-12-01T13:00:00+03:30\", \"end\": \"2026-12-01T14:00:00+03:30\", \"location\": \"Cafe Naderi\"}, {\"id\": \"e4\", \"title\": \"Dentist\", \"start\": \"2026-12-01T16:30:00+03:30\", \"end\": \"2026-12-01T17:15:00+03:30\", \"location\": \"Dr. Karimi clinic\", \"notes\": \"Bring insurance card\"}, {\"id\": \"e5\", \"title\": \"Flight IR 452 to Mashhad\", \"start\": \"2026-12-01T21:10:00+03:30\", \"end\": \"2026-12-01T22:40:00+03:30\", \"location\": \"IKA Terminal 2\"}]}"
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "You have five events scheduled for tomorrow, Monday, December 1—starting with morning meetings, followed by lunch and a afternoon dentist appointment (remember your insurance card), and ending with an evening flight to Mashhad.\n\n```genui\n{\"v\":1,\"title\":\"Schedule for Dec 1, 2026\",\"actions\":{\"refresh\":{\"type\":\"tool\",\"tool\":\"list_events\",\"args\":{\"start\":\"2026-12-01T00:00:00\",\"end\":\"2026-12-01T23:59:59\"},\"text\":\"Refresh tomorrow's calendar\"},\"week\":{\"type\":\"prompt\",\"text\":\"What's on my calendar for the rest of the week?\"}},\"root\":{\"type\":\"card\",\"title\":\"Monday, December 1, 2026\",\"subtitle\":\"5 events · Asia/Tehran (UTC+03:30)\",\"icon\":\"calendar\",\"children\":[{\"type\":\"timeline\",\"items\":[{\"time\":\"09:30 – 09:45\",\"title\":\"Team standup\",\"description\":\"Google Meet · 7 attendees\",\"icon\":\"users\",\"tone\":\"info\"},{\"time\":\"11:00 – 12:00\",\"title\":\"Design review: onboarding flow\",\"description\":\"Room 4B · 5 attendees\",\"icon\":\"briefcase\",\"tone\":\"info\"},{\"time\":\"13:00 – 14:00\",\"title\":\"Lunch with Sara\",\"description\":\"Cafe Naderi\",\"icon\":\"coffee\",\"tone\":\"neutral\"},{\"time\":\"16:30 – 17:15\",\"title\":\"Dentist\",\"description\":\"Dr. Karimi clinic · Note: Bring insurance card\",\"icon\":\"health\",\"tone\":\"warning\"},{\"time\":\"21:10 – 22:40\",\"title\":\"Flight IR 452 to Mashhad\",\"description\":\"IKA Terminal 2\",\"icon\":\"plane\",\"tone\":\"accent\"}]},{\"type\":\"row\",\"gap\":\"sm\",\"children\":[{\"type\":\"button\",\"label\":\"Refresh\",\"icon\":\"refresh\",\"variant\":\"secondary\",\"on\":{\"click\":\"refresh\"}},{\"type\":\"button\",\"label\":\"Rest of the week\",\"variant\":\"ghost\",\"on\":{\"click\":\"week\"}}]}]}}\n```"
+    }
+   ]
+  }
+ ]
+}

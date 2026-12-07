@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-sol__04-nutrition-log__0",
+ "scenario": "04-nutrition-log",
+ "model": "gpt-6.2-sol",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 356,
+ "pageLoadMs": 4435,
+ "heapMB": 21.34,
+ "domNodes": 705,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 1,
+  "ok": 1,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

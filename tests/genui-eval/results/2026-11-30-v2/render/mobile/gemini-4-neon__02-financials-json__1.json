@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__02-financials-json__1",
+ "scenario": "02-financials-json",
+ "model": "gemini-4-neon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 994,
+ "pageLoadMs": 7232,
+ "heapMB": 23.43,
+ "domNodes": 1263,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 6,
+  "ok": 6,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

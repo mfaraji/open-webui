@@ -1,0 +1,43 @@
+{
+ "id": "09b-investment-calculator",
+ "title": "Interactive investment growth calculator",
+ "category": "calculator",
+ "source": "none",
+ "messages": [
+  {
+   "role": "user",
+   "content": "If I start with $10,000 and add $500 every month at a 7% annual return, how much will I have after 25 years? Make it something I can adjust."
+  }
+ ],
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "slider",
+   "input"
+  ],
+  "facts": [],
+  "derived": [
+   10000,
+   500,
+   7,
+   25,
+   160000,
+   150000
+  ],
+  "interactions": {
+   "expr": true
+  },
+  "checks": [
+   {
+    "type": "expr_value",
+    "near_any": [
+     462290,
+     433769,
+     445795
+    ],
+    "rel": 0.02,
+    "$comment": "monthly compounding, annual compounding of yearly contributions, or the effective monthly rate"
+   }
+  ]
+ }
+}

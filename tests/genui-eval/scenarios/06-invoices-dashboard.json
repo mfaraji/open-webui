@@ -1,0 +1,131 @@
+{
+ "id": "06-invoices-dashboard",
+ "title": "Invoice records → payment dashboard",
+ "category": "billing",
+ "source": "json",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Give me an overview of my client invoices."
+  }
+ ],
+ "tool": {
+  "name": "list_invoices",
+  "description": "Invoices with payment status (JSON).",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string"
+    }
+   },
+   "required": []
+  },
+  "arguments": {},
+  "output": {
+   "currency": "EUR",
+   "as_of": "2026-11-30",
+   "invoices": [
+    {
+     "number": "INV-1041",
+     "client": "Acme GmbH",
+     "issued": "2026-09-15",
+     "due": "2026-10-15",
+     "amount": 4800.0,
+     "status": "paid",
+     "paid_on": "2026-10-10"
+    },
+    {
+     "number": "INV-1042",
+     "client": "Blue Fjord AS",
+     "issued": "2026-10-01",
+     "due": "2026-10-31",
+     "amount": 2350.0,
+     "status": "overdue"
+    },
+    {
+     "number": "INV-1043",
+     "client": "Acme GmbH",
+     "issued": "2026-10-15",
+     "due": "2026-11-14",
+     "amount": 5100.0,
+     "status": "paid",
+     "paid_on": "2026-11-12"
+    },
+    {
+     "number": "INV-1044",
+     "client": "Corvid Labs",
+     "issued": "2026-11-01",
+     "due": "2026-12-01",
+     "amount": 3900.0,
+     "status": "sent"
+    },
+    {
+     "number": "INV-1045",
+     "client": "Blue Fjord AS",
+     "issued": "2026-11-10",
+     "due": "2026-12-10",
+     "amount": 1200.0,
+     "status": "sent"
+    },
+    {
+     "number": "INV-1046",
+     "client": "Delta Studio",
+     "issued": "2026-10-20",
+     "due": "2026-11-19",
+     "amount": 760.0,
+     "status": "overdue"
+    },
+    {
+     "number": "INV-1047",
+     "client": "Acme GmbH",
+     "issued": "2026-11-25",
+     "due": "2026-12-25",
+     "amount": 2600.0,
+     "status": "draft"
+    }
+   ]
+  }
+ },
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "table",
+   "metric"
+  ],
+  "components_all": [
+   "table"
+  ],
+  "facts": [
+   "INV-1042",
+   "INV-1046",
+   "2350|2,350",
+   "760"
+  ],
+  "derived": [
+   9900,
+   3110,
+   5100,
+   2600,
+   20710,
+   7,
+   2,
+   3,
+   1,
+   8210,
+   47.8,
+   15.0,
+   24.6,
+   12.6,
+   30,
+   11,
+   6
+  ],
+  "interactions": {
+   "preferred_props": [
+    "sortable",
+    "search"
+   ]
+  }
+ }
+}

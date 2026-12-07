@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-sol__08-architecture-diagram__0",
+ "scenario": "08-architecture-diagram",
+ "model": "gpt-6.2-sol",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 653,
+ "pageLoadMs": 5571,
+ "heapMB": 25.02,
+ "domNodes": 3824,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 1,
+  "ok": 1,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

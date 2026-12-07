@@ -1,0 +1,32 @@
+{
+ "run_id": "2026-11-30-v1",
+ "models": [
+  "gemini-4-neon",
+  "gemini-4-carbon",
+  "gemini-4-argon",
+  "gemini-4-hydrogen",
+  "gpt-6.2-astra",
+  "gpt-6.2-sol"
+ ],
+ "reps": 2,
+ "paid_reps": 1,
+ "baseline": true,
+ "scenarios": [
+  "01-weather-text",
+  "02-financials-json",
+  "03-workout-cards",
+  "04-nutrition-log",
+  "05-calendar-agenda",
+  "06-invoices-dashboard",
+  "07-market-prices",
+  "08-architecture-diagram",
+  "09a-mortgage-calculator",
+  "09b-investment-calculator",
+  "10a-text-greeting",
+  "10b-text-fact",
+  "10c-text-explain",
+  "10d-text-tool-single"
+ ],
+ "instructions_chars": 7578,
+ "started": "2026-11-30-v1"
+}

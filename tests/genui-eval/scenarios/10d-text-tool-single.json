@@ -1,0 +1,39 @@
+{
+ "id": "10d-text-tool-single",
+ "title": "Single tool value stays text",
+ "category": "text",
+ "source": "text",
+ "messages": [
+  {
+   "role": "user",
+   "content": "What time is it in Tokyo right now?"
+  }
+ ],
+ "tool": {
+  "name": "get_time",
+  "description": "Current local time in a timezone (plain text).",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "timezone": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "timezone"
+   ]
+  },
+  "arguments": {
+   "timezone": "Asia/Tokyo"
+  },
+  "output": "2026-11-30 15:42 JST (UTC+9)"
+ },
+ "expect": {
+  "ui": "forbidden",
+  "facts": [
+   "15:42|3:42"
+  ],
+  "derived": [],
+  "interactions": {}
+ }
+}

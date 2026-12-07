@@ -1,0 +1,37 @@
+{
+ "key": "gemini-4-carbon__02-financials-json__1",
+ "scenario": "02-financials-json",
+ "model": "gemini-4-carbon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 686,
+ "pageLoadMs": 7818,
+ "heapMB": 23.56,
+ "domNodes": 1239,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 4,
+  "failed": [
+   "button 1: Error: view broke"
+  ],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": [
+  "pageerror: Failed to fetch dynamically imported module: http://127.0.0.1:5180/node_modules/@sveltejs/kit/src/runtime/client/entry.js"
+ ]
+}

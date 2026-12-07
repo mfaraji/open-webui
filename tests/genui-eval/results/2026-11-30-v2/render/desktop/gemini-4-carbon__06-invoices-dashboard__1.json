@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-carbon__06-invoices-dashboard__1",
+ "scenario": "06-invoices-dashboard",
+ "model": "gemini-4-carbon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 719,
+ "pageLoadMs": 4322,
+ "heapMB": 23.73,
+ "domNodes": 1707,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 8,
+  "ok": 8,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 2
+ },
+ "errors": []
+}

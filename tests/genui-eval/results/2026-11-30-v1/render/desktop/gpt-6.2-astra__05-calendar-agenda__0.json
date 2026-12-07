@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-astra__05-calendar-agenda__0",
+ "scenario": "05-calendar-agenda",
+ "model": "gpt-6.2-astra",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 629,
+ "pageLoadMs": 5671,
+ "heapMB": 21.34,
+ "domNodes": 721,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 1,
+  "ok": 1,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}
