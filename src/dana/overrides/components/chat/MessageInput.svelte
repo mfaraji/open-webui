@@ -137,6 +137,7 @@
 	import StatusDetails from '$lib/components/chat/StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { machineIdOf } from '$lib/utils/machines';
+	import ComposerShortcuts from '$dana/components/chat/ComposerShortcuts.svelte';
 
 	const { models, temporary, getCurrentDirectory } = getChatContext();
 
@@ -2234,6 +2235,24 @@
 									/>
 								</div>
 							</div>
+						{/if}
+
+						{#if $mobile && inputId === 'chat-input' && !history?.currentId}
+							<ComposerShortcuts
+								onFiles={() => filesInputElement?.click()}
+								showWebSearch={showWebSearchButton}
+								{webSearchEnabled}
+								onWebSearch={() => {
+									webSearchEnabled = !webSearchEnabled;
+									onWebSearchToggle(webSearchEnabled);
+								}}
+								showTools={showToolsButton}
+								onTools={async () => {
+									showInputMenu = true;
+									await tick();
+									inputMenuTab = 'tools';
+								}}
+							/>
 						{/if}
 
 						<div

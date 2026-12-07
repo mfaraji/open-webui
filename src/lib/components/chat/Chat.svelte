@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getMachines } from '$lib/apis/machines';
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
-	import { htmlMessagePreview, markStreamActivity, registerChatWatchdog } from '$dana/lib/chat/hooks'; // dana-hook
+	import { defaultFilterIds, htmlMessagePreview, markStreamActivity, registerChatWatchdog } from '$dana/lib/chat/hooks'; // dana-hook
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
 	import { setChatContext } from './context';
 	import {
@@ -1505,9 +1505,7 @@
 						selectedSkillIds.includes(id) ||
 						$skills.some((skill) => skill.id === id && skill.is_active)
 				),
-				selectedFilterIds: [
-					...new Set(currentModels.flatMap((model) => model.info?.meta?.defaultFilterIds ?? []))
-				],
+				selectedFilterIds: defaultFilterIds(currentModels), // dana-hook: Generative UI on by default
 				webSearchEnabled: !!defaultFeature('web_search'),
 				imageGenerationEnabled: !!defaultFeature('image_generation'),
 				videoGenerationEnabled: !!defaultFeature('video_generation'),

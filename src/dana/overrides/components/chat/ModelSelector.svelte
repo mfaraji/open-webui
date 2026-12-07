@@ -74,6 +74,14 @@
 		}
 	}
 
+	$: pillLabel =
+		selectedModels.filter(Boolean).length > 1
+			? $i18n.t('{{count}} models', { count: selectedModels.filter(Boolean).length })
+			: (() => {
+					const model = ($models ?? []).find((m) => m.id === selectedModels[0]);
+					return model ? modelPickerName(model, $i18n.language) : $i18n.t('Select a model');
+				})();
+
 	$: canCompare =
 		multipleEnabled &&
 		($user?.role === 'admin' || ($user?.permissions?.chat?.multiple_models ?? true));
@@ -103,7 +111,26 @@
 	{onTemporaryChange}
 />
 
-{#if !$mobile}
+{#if $mobile}
+	<!-- Phones: the composer's pill opens the model sheet (ChatGPT-style; the top bar stays free). -->
+	<button
+		type="button"
+		class="dana-composer-model"
+		aria-haspopup="dialog"
+		on:click={() => modelSheetOpen.set(true)}
+	>
+		<bdi dir="auto" class="truncate">{pillLabel}</bdi>
+		<svg
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg
+		>
+	</button>
+{:else}
 	<div class="flex min-w-0 max-w-full flex-col items-start">
 		<div class="flex min-w-0 max-w-full">
 			<div class="min-w-0 max-w-full overflow-hidden">

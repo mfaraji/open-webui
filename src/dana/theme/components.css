@@ -358,59 +358,137 @@ button.dana-sheet-row:hover,
 	}
 }
 
-/* ---------- Composer, one row on phones: [+] [message] [dictate] [voice or send] ---------- */
+/* ---------- Composer on phones, two rows (ChatGPT-style) ----------
+   Row 1: the message field, full width.
+   Row 2: [+] [tool badges…] ……… [model ⌄] [dictate] [voice or send]. */
 @media (max-width: 767px) {
 	#message-input-container {
+		position: relative;
+		z-index: 1;
 		flex-direction: row;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 2px;
-		min-height: var(--ds-composer-height);
-		/* Vertical padding keeps the 44px buttons centred in the first row even when a badge
-		   row (web search, Generative UI…) wraps underneath: 6 + 44 + 6 = the 56px composer. */
 		padding: 6px;
 		border-radius: 28px;
 		box-sizing: border-box;
 	}
-	/* Attachments, the @-mentioned model and the like keep their own full-width rows. */
+	/* Attachments, the @-mentioned model, the message field: each its own full-width row. */
 	#message-input-container > * {
 		flex: 0 0 100%;
 		min-width: 0;
 	}
-	/* The footer dissolves so its groups can sit beside the message field. */
+	/* The footer dissolves so its groups share the second row. */
 	#message-input-container > div:last-child {
 		display: contents;
 	}
 	#message-input-container > div:has(#chat-input-container) {
 		order: 1;
-		flex: 1 1 0;
-		padding-inline: 4px;
+		padding: 8px 10px 2px;
 	}
 	/* Start group: the + button. */
 	#message-input-container > div:last-child > div:first-child {
-		order: 0;
+		order: 2;
 		flex: none;
 		margin: 0;
 	}
 	#message-input-container > div:last-child > div:first-child > div[class*='w-[0.0625rem]'] {
 		display: none;
 	}
-	/* Tool badges (web search on, tools on…) wrap under the row when present. */
+	/* Tool badges (web search on, Generative UI…) sit beside the + button. */
 	#message-input-container > div:last-child > div:nth-child(2) {
 		order: 3;
-		flex: 0 0 100%;
-		padding-inline: 6px;
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
 	}
-	/* No badges: the empty group must not open a second row. */
 	#message-input-container > div:last-child > div:nth-child(2):empty {
 		display: none;
 	}
-	/* End group: dictate and voice/send; advanced controls stay on larger screens. */
+	/* End group: model, dictate and voice/send, pushed to the end edge. */
 	#message-input-container > div:last-child > div:last-child {
-		order: 2;
+		order: 4;
 		flex: none;
+		align-self: center;
 		margin: 0;
-		gap: 0;
+		margin-inline-start: auto;
+		gap: 2px;
+	}
+	/* The page is a light grey so the white composer reads as a card. */
+	html:not(.dark) body,
+	html:not(.dark) #chat-container {
+		background-color: var(--ds-bg-sidebar);
+	}
+}
+
+/* Phone composer: the model pill (opens the model sheet). */
+.dana-composer-model {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	max-width: 9rem;
+	height: var(--ds-touch-target);
+	padding-inline: 10px 6px;
+	border-radius: 999px;
+	font-size: 15px;
+	color: var(--dana-muted);
+}
+.dana-composer-model svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+.dana-composer-model:active {
+	background: var(--dana-elevated);
+}
+
+/* Phone top bar: the chat's title in the centre. */
+.dana-topbar-title {
+	min-width: 0;
+	max-width: 100%;
+	padding-inline: var(--ds-space-2);
+	font-size: 17px;
+	font-weight: 600;
+	color: var(--dana-text);
+	display: flex;
+}
+
+/* Phone, empty chat: shortcut tray tucked behind the top of the composer. */
+.dana-shortcuts {
+	position: relative;
+	z-index: 0;
+	display: flex;
+	justify-content: space-around;
+	gap: 4px;
+	margin: 0 14px -26px;
+	padding: 6px 8px 32px;
+	border-radius: 24px 24px 0 0;
+	background: var(--dana-elevated);
+}
+.dana-shortcut {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: var(--ds-touch-target);
+	padding-inline: 10px;
+	border-radius: 14px;
+	font-size: 15px;
+	color: var(--dana-text);
+}
+.dana-shortcut svg {
+	color: var(--dana-muted);
+}
+.dana-shortcut[aria-pressed='true'] {
+	font-weight: 600;
+	color: var(--dana-info);
+}
+.dana-shortcut[aria-pressed='true'] svg {
+	color: currentColor;
+}
+@media (max-width: 767px) {
+	.dana-empty-suggest {
+		display: none; /* the shortcut tray takes their place on phones */
 	}
 	#message-input-container [aria-label='کنترل‌های مدل'],
 	#message-input-container button[aria-label^='Model controls'],
@@ -600,4 +678,9 @@ body > .dana-sheet-scrim {
 }
 #sidebar-chat-item {
 	font-weight: 400;
+}
+
+/* Dark: the tray steps back from the composer's fill. */
+.dark .dana-shortcuts {
+	background: var(--dana-surface);
 }

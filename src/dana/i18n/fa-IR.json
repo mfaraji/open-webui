@@ -143,5 +143,6 @@
   "values": "مقادیر",
   "{{count}} file(s) can be selected.": "می‌توانید {{count}} فایل انتخاب کنید.",
   "{{count}} models": "{{count}} مدل",
-  "{{index}} of {{count}}": "{{index}} از {{count}}"
+  "{{index}} of {{count}}": "{{index}} از {{count}}",
+  "Shortcuts": "میان‌برها"
 }

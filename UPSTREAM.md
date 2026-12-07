@@ -44,7 +44,7 @@ Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --h
 
 - `src/routes/+layout.svelte` (theme CSS import, locale boot, reconnect on resume/online, PWA prompt, connection pill)
 - `src/routes/auth/+page.svelte` (login page always English), `src/routes/(app)/admin/+layout.svelte` (upstream tab row hidden, `AdminShell` navigation)
-- `src/lib/components/chat/Chat.svelte` (stream watchdog, stall detection, HTML message previews, suggestion fill-only)
+- `src/lib/components/chat/Chat.svelte` (stream watchdog, stall detection, HTML message previews, suggestion fill-only, Generative UI toggle on by default)
 - `src/lib/utils/index.ts` (Persian digits in relative times, `{{USER_LANGUAGE}}`), `src/lib/components/channel/MessageInput.svelte` (`{{USER_LANGUAGE}}`)
 - `ChatList.svelte`, `ChatsModal.svelte` (Jalali history group labels), `SearchModal.svelte` (Persian result count)
 - `Markdown/MarkdownTokens.svelte`, `Markdown/MarkdownInlineTokens.svelte` (bidi: `dir="auto"` cells, logical table alignment, `<bdi>` links)

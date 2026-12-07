@@ -87,7 +87,7 @@
 		{#if !chat?.id}
 			<Tooltip content={$i18n.t(`Temporary Chat`)}>
 				<button
-					class="dana-topbar-button dana-desktop-only"
+					class="dana-topbar-button"
 					id="temporary-chat-button"
 					on:click={() => onTemporaryChange?.(!$temporaryChat)}
 					aria-label={$i18n.t(`Temporary Chat`)}
@@ -144,7 +144,7 @@
 		{/if}
 	{/if}
 
-	{#if $mobile && !$temporaryChat}
+	{#if $mobile && !$temporaryChat && history?.currentId}
 		<button
 			class="dana-topbar-button"
 			on:click={() => {
@@ -210,7 +210,14 @@
 				<div class="dana-topbar-center">
 					<!-- The title stays for screen readers; the conversation is named in the chat list. -->
 					<h1 class="sr-only">{title || chat?.chat?.title || $i18n.t('New Chat')}</h1>
-					{#if !tabbed}
+					{#if !tabbed && $mobile}
+						<!-- Phones pick the model in the composer; the bar names the chat. -->
+						<div class="dana-topbar-title" aria-hidden="true">
+							<bdi dir="auto" class="truncate"
+								>{chat?.id ? title || chat?.chat?.title || $i18n.t('New Chat') : $i18n.t('Dana')}</bdi
+							>
+						</div>
+					{:else if !tabbed}
 						<button
 							type="button"
 							id="dana-model-pill"

@@ -57,3 +57,22 @@ export const registerChatWatchdog = (chat: {
 			await chat.resync();
 		}
 	});
+
+/** The managed Generative UI filter (backend/open_webui/genui/catalog.py FILTER_ID). */
+const GENUI_FILTER_ID = 'generative_ui';
+
+/**
+ * Composer toggles that start switched on for a new chat: each model's own defaults, plus
+ * Generative UI on every model that offers it. The filter is global, so that is every model
+ * while the admin keeps it enabled; users can still switch it off per chat.
+ */
+export const defaultFilterIds = (
+	models: { filters?: { id: string }[]; info?: { meta?: { defaultFilterIds?: string[] } } }[]
+): string[] => [
+	...new Set(
+		models.flatMap((model) => [
+			...(model.info?.meta?.defaultFilterIds ?? []),
+			...((model.filters ?? []).some((filter) => filter.id === GENUI_FILTER_ID) ? [GENUI_FILTER_ID] : [])
+		])
+	)
+];
