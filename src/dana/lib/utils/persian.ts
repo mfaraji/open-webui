@@ -22,7 +22,7 @@ export const formatLocalizedNumber = (
 export const relativeTime = (value: dayjs.ConfigType, lang?: string | null) =>
 	localizeDigits(
 		dayjs(value)
-			.locale(getDayjsLocale(lang ?? 'en-US'))
+			.locale(getDayjsLocale(lang ?? 'en-US') ?? 'en')
 			.fromNow(),
 		lang
 	);

@@ -1,6 +1,6 @@
 # Upstream maintenance
 
-`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.13.3` plus the Dana overlay (below) and these Ashpazi commits:
+`origin` is the Ashpazi fork (`mfaraji/open-webui`) and `upstream` is official Open WebUI. This fork is currently based on `v0.13.5` plus the Dana overlay (below) and these Ashpazi commits:
 
 - `1cf40b72e` build: raise Node heap limit for frontend build
 - `5e01fe603` feat: add PWA install prompt
@@ -42,21 +42,23 @@ Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --h
 - `src/routes/auth/+page.svelte` (login page always English), `src/routes/(app)/admin/+layout.svelte` (upstream tab row hidden, `AdminShell` navigation)
 - `src/lib/components/chat/Chat.svelte` (stream watchdog, stall detection, HTML message previews, suggestion fill-only)
 - `src/lib/utils/index.ts` (Persian digits in relative times, `{{USER_LANGUAGE}}`), `src/lib/components/channel/MessageInput.svelte` (`{{USER_LANGUAGE}}`)
-- `ChatList.svelte`, `Placeholder/ChatList.svelte`, `ChatsModal.svelte` (Jalali history group labels), `SearchModal.svelte` (Persian result count)
+- `ChatList.svelte`, `ChatsModal.svelte` (Jalali history group labels), `SearchModal.svelte` (Persian result count)
 - `Markdown/MarkdownTokens.svelte`, `Markdown/MarkdownInlineTokens.svelte` (bidi: `dir="auto"` cells, logical table alignment, `<bdi>` links)
+- `chat/Settings/Account.svelte` (renders `DanaIntegrations`: external MCP access and Telegram, which lost their tab when upstream removed personal Integrations in v0.13.5)
 - `ModelSelector/Selector.svelte`, `ModelSelector/ModelItem.svelte` (search by shown label, exact ID in labels, `dir="auto"` trigger)
 - `Messages/MCPApp.svelte` (tools the server flags as auto-approved skip the generic confirmation)
 - `src/tailwind.css`, `src/app.html` (one line each)
 
 ### Overrides and why
 
-Copied verbatim from upstream with Dana changes (Phase 3 of the redesign rewrites most of these): `layout/Sidebar.svelte`, `layout/Sidebar/{ChatItem,UserMenu}.svelte`, `chat/{MessageInput,Placeholder,Suggestions,ModelSelector,Artifacts}.svelte`, `chat/MessageInput/InputMenu.svelte`, `chat/Messages/{UserMessage,ResponseMessage}.svelte`, `chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte`, `chat/Settings/Integrations.svelte`, `common/{Dropdown,MobileSwipePanel}.svelte`, `i18n/index.ts`. Thin override: `utils/localizedContent.ts` (re-exports upstream; adds Persian-first prompt suggestions and makes `resolveLocalizedModelName` return the picker name with aliases, so every caller, including workspace pages, shows the same name).
+Copied verbatim from upstream with Dana changes (Phase 3 of the redesign rewrites most of these): `layout/Sidebar.svelte`, `layout/Sidebar/{ChatItem,UserMenu}.svelte`, `chat/{MessageInput,Placeholder,Suggestions,ModelSelector,Artifacts}.svelte`, `chat/MessageInput/InputMenu.svelte`, `chat/Messages/{UserMessage,ResponseMessage}.svelte`, `chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte`, `common/{Dropdown,MobileSwipePanel}.svelte`, `i18n/index.ts`. Thin override: `utils/localizedContent.ts` (re-exports upstream; adds Persian-first prompt suggestions and makes `resolveLocalizedModelName` return the picker name with aliases, so every caller, including workspace pages, shows the same name).
 
 ### Merging an upstream release
 
 1. `git merge --no-ff vX.Y.Z` on `upgrade/open-webui-vX.Y.Z`.
 2. For files listed in `rtl-codemod.files.json`: take upstream's version, rerun the codemod. Files with hook lines: take upstream's version, re-apply the hooks above.
-3. `npm run dana:check`: for each drifted override, diff upstream between the old and new blob, merge the change into the override, then `node scripts/dana/check-overrides.mjs --adopt`-style re-record (or `--record <path> --upstream-ref HEAD`).
+3. `npm run dana:check`: for each drifted override run `node scripts/dana/check-overrides.mjs --rebase <src/lib path>`. It three-way merges upstream's change since the recorded blob into the override (conflict markers where both sides touched the same lines; fix them by hand) and records the new blob. If upstream rewrote the file, `--adopt <path>` it afresh and re-apply the Dana changes from `git diff <old tag> main -- <override>`.
+   An override whose upstream file is gone is dead: move its Dana parts to a hook or component, delete it and its manifest entry.
 4. Run the regression checks below.
 
 ## Patch inventory and hotspots

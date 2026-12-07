@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { hasConfiguredName, modelPickerName } from '$dana/lib/utils/modelNames';
-	import type { TerminalContext } from '$lib/types';
+	import type { MachineContext } from '$lib/types';
+	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
@@ -12,14 +12,9 @@
 
 	import { updateFolderById } from '$lib/apis/folders';
 
-	import {
-		config,
-		user,
-		models as _models,
-		temporaryChatEnabled,
-		selectedFolder
-	} from '$lib/stores';
-	import { refreshChatList, refreshFolderChatLists } from '$lib/stores/chatList';
+	import { hasConfiguredName, modelPickerName } from '$dana/lib/utils/modelNames';
+	import LanguageToggle from '$dana/components/common/LanguageToggle.svelte';
+	import { config, user, selectedFolder, recentChats, refreshRecentChats } from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
 		resolveLocalizedModelDescription,
@@ -29,12 +24,15 @@
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 
 	import Suggestions from '$lib/components/chat/Suggestions.svelte';
+	import ContinueFolders from '$lib/components/chat/ContinueFolders.svelte';
+	import RecentChats from '$lib/components/chat/RecentChats.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import LanguageToggle from '$dana/components/common/LanguageToggle.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from '$lib/components/chat/MessageInput.svelte';
 	import FolderPlaceholder from '$lib/components/chat/Placeholder/FolderPlaceholder.svelte';
-	import FolderTitle from '$lib/components/chat/Placeholder/FolderTitle.svelte';
+	import { getChatContext } from '$lib/components/chat/context';
+
+	const { models: _models, temporary } = getChatContext();
 
 	const i18n: any = getContext('i18n');
 
@@ -54,10 +52,17 @@
 
 	export let history;
 	export let chatId = '';
+	export let onNewFolderChat: () => void = () => {};
+	export let folderTabActions: import('svelte').Snippet | undefined = undefined;
 
 	export let prompt = '';
 	export let files = [];
-	export let terminalContext: TerminalContext | null = null;
+	export let machineContext: MachineContext | null = null;
+	export let machineSelectionEnabled = true;
+	export let disabled = false;
+	export let placeholder = '';
+	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
+	export let machineSkills: Writable<any[]>;
 	export let messageInput = null;
 
 	export let selectedToolIds = [];
@@ -68,6 +73,9 @@
 	export let showCommands = false;
 
 	export let imageGenerationEnabled = false;
+	export let selectedImageModelId = '';
+	export let videoGenerationEnabled = false;
+	export let selectedVideoModelId = '';
 	export let codeInterpreterEnabled = false;
 	export let webSearchEnabled = false;
 	export let toolApprovalMode = 'full';
@@ -77,6 +85,7 @@
 	export let onUpload: Function = (e) => {};
 	export let onUpdate: (data?: { file?: any }) => void = () => {};
 	export let onSelect = (e) => {};
+	export let onTemporaryChange: ((value: boolean) => void) | null = null;
 	export let onChange = (e) => {};
 	export let onWebSearchToggle: Function = () => {};
 	export let messageQueue: { id: string; prompt: string; files: any[] }[] = [];
@@ -94,20 +103,32 @@
 
 	export let dragged = false;
 
+	// Height of the floating folder composer, so lists can scroll clear of it.
+	let composerHeight = 0;
+	// The composer only belongs with the folder's chats, not its notes or automations.
+	let folderSection: 'chats' | 'notes' | 'automations' | 'knowledge' = 'chats';
+
 	let models = [];
 	export let selectedModelIdx = 0;
 	let selectedModel;
 	let selectedModelDescription = '';
 	let selectedSuggestionPrompts = [];
 
-	$: models = selectedModels.map((id) => $_models.find((m) => m.id === id));
+	$: models = selectedModels.map((id) => ($_models ?? []).find((m) => m.id === id));
 	$: selectedModel = atSelectedModel ?? models[selectedModelIdx];
 	$: selectedModelDescription =
 		$config?.license_metadata?.chat_placeholder_description ||
 		resolveLocalizedModelDescription(selectedModel, $i18n.language);
-	$: selectedSuggestionPrompts =
+
+	// The model's own suggestions come first, then recent chats, then the default suggestions.
+	$: modelSuggestionPrompts =
 		resolveLocalizedModelPromptSuggestions(atSelectedModel, $i18n.language) ??
-		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language) ??
+		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language);
+	$: showRecentChats = !modelSuggestionPrompts?.length && ($recentChats?.length ?? 0) > 0;
+	// Until recent chats first load, show neither rather than flash the defaults.
+	$: waitingForRecentChats = !modelSuggestionPrompts?.length && $recentChats === null;
+	$: selectedSuggestionPrompts =
+		modelSuggestionPrompts ??
 		resolveLocalizedPromptSuggestions(
 			$config?.default_prompt_suggestions,
 			$config?.default_prompt_suggestions_i18n ?? {},
@@ -115,46 +136,133 @@
 			(key) => $i18n.t(key)
 		);
 
+	onMount(() => {
+		refreshRecentChats(localStorage.token);
+	});
+
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
 	$: folderReadOnly =
 		$selectedFolder != null &&
+		$user?.role !== 'admin' &&
 		$selectedFolder.user_id !== $user?.id &&
 		!$selectedFolder.write_access;
 </script>
 
-<div class="m-auto w-full max-w-[58rem] px-1 md:@3xl:px-20 translate-y-6 py-24 text-center">
-	<div class="mb-6 flex justify-center">
-		<LanguageToggle />
-	</div>
+{#snippet composer(defaultPlaceholder = '')}
+	<MessageInput
+		{selectedMachineId}
+		{machineSelectionEnabled}
+		{disabled}
+		{machineSkills}
+		{chatId}
+		{onTemporaryChange}
+		bind:machineContext
+		{callActive}
+		{callEnabled}
+		bind:this={messageInput}
+		{history}
+		bind:selectedModels
+		{onModelSelect}
+		bind:chatFiles
+		bind:params
+		{onParamChange}
+		bind:files
+		bind:prompt
+		bind:autoScroll
+		bind:selectedToolIds
+		bind:selectedSkillIds
+		bind:selectedFilterIds
+		bind:imageGenerationEnabled
+		bind:selectedImageModelId
+		bind:videoGenerationEnabled
+		bind:selectedVideoModelId
+		bind:codeInterpreterEnabled
+		bind:webSearchEnabled
+		bind:atSelectedModel
+		bind:showCommands
+		bind:dragged
+		{pendingOAuthTools}
+		{oauthRedirectHandler}
+		{toolApprovalMode}
+		{onToolApprovalModeChange}
+		{stopResponse}
+		{createMessagePair}
+		placeholder={placeholder || defaultPlaceholder}
+		{onChange}
+		{onUpload}
+		{onUpdate}
+		{messageQueue}
+		{onQueueSendNow}
+		{onQueueEdit}
+		{onQueueDelete}
+		{askUser}
+		{onWebSearchToggle}
+		on:chatVariables
+		on:submit={(e) => {
+			dispatch('submit', e.detail);
+		}}
+	/>
+{/snippet}
 
-	{#if $temporaryChatEnabled}
+<div
+	class="w-full {$selectedFolder
+		? 'flex h-full min-h-0 flex-col overflow-hidden'
+		: 'm-auto max-w-[58rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
+>
+	{#if !$selectedFolder}
+		<div class="mb-6 flex justify-center">
+			<LanguageToggle />
+		</div>
+	{/if}
+
+	<!-- In a folder, temporary mode shows on the composer alone. -->
+	{#if $temporary && !$selectedFolder}
 		<Tooltip
 			content={$i18n.t("This chat won't appear in history and your messages will not be saved.")}
 			className="w-full flex justify-center mb-0.5"
 			placement="top"
 		>
-			<div class="flex items-center gap-1.5 text-gray-500 text-xs my-1 w-fit">
+			<div class="flex items-center gap-1.5 text-base-500 text-xs my-1 w-fit">
 				<EyeSlash strokeWidth="2" className="size-3.5" />{$i18n.t('Temporary Chat')}
 			</div>
 		</Tooltip>
 	{/if}
 
-	<div class="w-full text-3xl text-gray-800 dark:text-gray-100 text-center flex items-center gap-4">
-		<div class="w-full flex flex-col justify-center items-center">
-			{#if $selectedFolder}
-				<FolderTitle
-					folder={$selectedFolder}
-					readOnly={folderReadOnly}
-					onUpdate={async () => {
-						await Promise.all([refreshChatList(localStorage.token), refreshFolderChatLists(null)]);
-					}}
-					onDelete={async () => {
-						await Promise.all([refreshChatList(localStorage.token), refreshFolderChatLists(null)]);
+	{#if $selectedFolder}
+		<div
+			class="relative min-h-0 w-full flex-1"
+			style="--folder-composer-space: {folderReadOnly || folderSection !== 'chats'
+				? 0
+				: composerHeight}px"
+		>
+			<FolderPlaceholder
+				folder={$selectedFolder}
+				readOnly={folderReadOnly}
+				bind:folderTabActions
+				bind:folderSection
+				onNewChat={onNewFolderChat}
+			/>
 
-						selectedFolder.set(null);
-					}}
-				/>
-			{:else}
+			{#if !folderReadOnly}
+				<!-- Same mount as the in-chat composer, floating over the list and board. -->
+				<div
+					class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-2 text-start dark:from-base-900 {dragged
+						? 'z-0'
+						: 'z-10'}"
+					class:hidden={folderSection !== 'chats'}
+					bind:clientHeight={composerHeight}
+				>
+					<div class="pointer-events-auto">
+						{@render composer()}
+					</div>
+				</div>
+			{/if}
+		</div>
+	{:else}
+		<div
+			class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
+		>
+			<div class="w-full flex flex-col justify-center items-center">
 				<!-- The model is chosen from the composer toolbar; the hero only welcomes the user. -->
 				{#if models.length > 1}
 					<div class="flex shrink-0 justify-center mb-3">
@@ -172,7 +280,7 @@
 										}}
 									>
 										<img
-											src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}${hasConfiguredName(model) ? `&lang=${$i18n.language}` : ''}`}
+											src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}${hasConfiguredName(model) ? `&lang=${$i18n.language}` : ''}&v=${model?.info?.updated_at}`}
 											class=" size-9 @sm:size-10 rounded-2xl"
 											aria-hidden="true"
 											draggable="false"
@@ -208,7 +316,7 @@
 								placement="top"
 							>
 								<div
-									class="mt-0.5 px-2 text-sm font-normal text-gray-500 dark:text-gray-400 line-clamp-2 max-w-xl markdown"
+									class="mt-0.5 px-2 text-sm font-normal text-base-500 dark:text-base-400 line-clamp-2 max-w-xl markdown"
 								>
 									{@html DOMPurify.sanitize(
 										marked.parse(
@@ -219,7 +327,7 @@
 							</Tooltip>
 
 							{#if models[selectedModelIdx]?.info?.meta?.user && (!models[selectedModelIdx]?.info?.meta?.user.community || $config?.features.enable_community_sharing)}
-								<div class="mt-0.5 text-sm font-normal text-gray-400 dark:text-gray-500">
+								<div class="mt-0.5 text-sm font-normal text-base-400 dark:text-base-500">
 									{$i18n.t('By')}
 									{#if models[selectedModelIdx]?.info?.meta?.user.community}
 										<a
@@ -237,74 +345,45 @@
 						{/if}
 					</div>
 				</div>
-			{/if}
-
-			<div class="text-base font-normal @md:max-w-3xl w-full py-3 {atSelectedModel ? 'mt-2' : ''}">
-				{#if !($selectedFolder && folderReadOnly)}
-					<MessageInput
-						{chatId}
-						bind:terminalContext
-						{callActive}
-						{callEnabled}
-						bind:this={messageInput}
-						{history}
-						bind:selectedModels
-						{onModelSelect}
-						bind:chatFiles
-						bind:params
-						{onParamChange}
-						bind:files
-						bind:prompt
-						bind:autoScroll
-						bind:selectedToolIds
-						bind:selectedSkillIds
-						bind:selectedFilterIds
-						bind:imageGenerationEnabled
-						bind:codeInterpreterEnabled
-						bind:webSearchEnabled
-						bind:atSelectedModel
-						bind:showCommands
-						bind:dragged
-						{pendingOAuthTools}
-						{oauthRedirectHandler}
-						{toolApprovalMode}
-						{onToolApprovalModeChange}
-						{stopResponse}
-						{createMessagePair}
-						placeholder={$i18n.t('How can I help you today?')}
-						{onChange}
-						{onUpload}
-						{onUpdate}
-						{messageQueue}
-						{onQueueSendNow}
-						{onQueueEdit}
-						{onQueueDelete}
-						{askUser}
-						{onWebSearchToggle}
-						on:chatVariables
-						on:submit={(e) => {
-							dispatch('submit', e.detail);
-						}}
-					/>
-				{/if}
 			</div>
 		</div>
-	</div>
 
-	{#if $selectedFolder}
-		<div class="mx-auto px-4 md:max-w-3xl md:px-6 min-h-62" in:fade={{ duration: 200, delay: 200 }}>
-			<FolderPlaceholder folder={$selectedFolder} />
+		<div
+			class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
+				? 'mt-2'
+				: ''}"
+		>
+			<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
+			<div
+				aria-hidden="true"
+				class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:bg-base-900/40"
+			></div>
+			<div class="relative">
+				{@render composer($i18n.t('How can I help you today?'))}
+			</div>
 		</div>
-	{:else}
-		<div class="mx-auto max-w-2xl mt-2" in:fade={{ duration: 200, delay: 200 }}>
-			<div class="mx-5">
-				<Suggestions
-					suggestionPrompts={selectedSuggestionPrompts}
-					inputValue={prompt}
-					{onSelect}
-					hideWhenTyping
-					fillOnly
-				/>
+
+		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
+			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
+			<div class="mx-5 min-h-[10.5rem]">
+				{#if !$temporary}
+					<ContinueFolders />
+				{/if}
+				{#if showRecentChats}
+					<div in:fade={{ duration: 150 }}>
+						<RecentChats chats={$recentChats} showIdentifier={!selectedSuggestionPrompts?.length} />
+					</div>
+				{:else if !waitingForRecentChats}
+					<div in:fade={{ duration: 150 }}>
+						<Suggestions
+							suggestionPrompts={selectedSuggestionPrompts}
+							inputValue={prompt}
+							{onSelect}
+							hideWhenTyping
+							fillOnly
+						/>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/if}

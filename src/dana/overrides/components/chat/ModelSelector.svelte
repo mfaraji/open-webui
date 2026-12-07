@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
-	import { models, pinnedModels, settings, user } from '$lib/stores';
+	import { pinnedModels, settings, user } from '$lib/stores';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import Selector from '$lib/components/chat/ModelSelector/Selector.svelte';
@@ -8,6 +8,9 @@
 	import { updateUserSettings } from '$lib/apis/users';
 
 	import equal from 'fast-deep-equal';
+	import { getChatContext } from '$lib/components/chat/context';
+	const { models } = getChatContext();
+
 	const i18n = getContext('i18n');
 
 	export let selectedModels = [''];
@@ -48,9 +51,9 @@
 		await updateUserSettings(localStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
 	};
 
-	$: if (selectedModels.length > 0 && $models.length > 0) {
+	$: if (selectedModels.length > 0 && ($models ?? []).length > 0) {
 		const _selectedModels = selectedModels.map((model) =>
-			model.startsWith('agent:') || $models.map((m) => m.id).includes(model) ? model : ''
+			model.startsWith('agent:') || ($models ?? []).map((m) => m.id).includes(model) ? model : ''
 		);
 
 		if (!equal(_selectedModels, selectedModels)) {
@@ -58,7 +61,20 @@
 		}
 	}
 
-	$: if (selectedModels.length > 1 && !compareModels) {
+	$: canCompare =
+		multipleEnabled &&
+		($user?.role === 'admin' || ($user?.permissions?.chat?.multiple_models ?? true));
+
+	$: if (!canCompare && (compareModels || selectedModels.length > 1)) {
+		compareModels = false;
+
+		if (selectedModels.length > 1) {
+			selectedModels = [selectedModels[0]];
+			onModelSelect(selectedModels);
+		}
+	}
+
+	$: if (canCompare && selectedModels.length > 1 && !compareModels) {
 		compareModels = true;
 	}
 </script>
@@ -71,7 +87,7 @@
 					bind:this={selector}
 					id="model"
 					placeholder={$i18n.t('Select a model')}
-					items={$models.map((model) => ({
+					items={($models ?? []).map((model) => ({
 						value: model.id,
 						label: modelPickerName(model, $i18n.language),
 						model: model
@@ -83,8 +99,7 @@
 					{align}
 					{showSetDefault}
 					onSetDefault={saveDefaultModel}
-					multipleEnabled={multipleEnabled &&
-						($user?.role === 'admin' || ($user?.permissions?.chat?.multiple_models ?? true))}
+					multipleEnabled={canCompare}
 					{disabled}
 					bind:compareEnabled={compareModels}
 					bind:values={selectedModels}

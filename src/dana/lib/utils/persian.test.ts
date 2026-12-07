@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { loadDayjsLocale } from '$lib/dayjs';
 
 import {
 	formatLocalizedNumber,
@@ -31,6 +33,11 @@ describe('Persian digits', () => {
 });
 
 describe('relative time', () => {
+	// Upstream loads dayjs locales on demand.
+	beforeAll(async () => {
+		await loadDayjsLocale('fa-IR');
+	});
+
 	it('shows Persian digits in Persian and Latin digits in English', () => {
 		const thirteenHoursAgo = Date.now() - 13 * 60 * 60 * 1000;
 		expect(relativeTime(thirteenHoursAgo, 'fa-IR')).toMatch(/^۱۳ ساعت.*پیش$/);
@@ -53,6 +60,14 @@ describe('Solar Hijri dates', () => {
 
 describe('history groups', () => {
 	const now = new Date('2026-11-09T12:00:00Z');
+	// getTimeRange reads the clock, so pin it to the fixture date.
+	beforeAll(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(now);
+	});
+	afterAll(() => {
+		vi.useRealTimers();
+	});
 	const t = (key: string) => key;
 	const secondsAgo = (days: number) => Math.floor((now.getTime() - days * 86400000) / 1000);
 

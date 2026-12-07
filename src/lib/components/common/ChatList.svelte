@@ -120,14 +120,14 @@
 				<Spinner />
 			</div>
 		{:else if !chatList || chatList.length === 0}
-			<div class="text-center text-gray-500 text-sm py-8">
+			<div class="text-center text-base-500 text-sm py-8">
 				{$i18n.t(emptyMessage)}
 			</div>
 		{:else}
 			{#each chatList as chat, idx (chat.id)}
 				{#if chat.time_range && (idx === 0 || chatTimeGroup(chat, $i18n.language, $i18n.t).key !== chatTimeGroup(chatList[idx - 1], $i18n.language, $i18n.t).key)} <!-- dana-hook: Jalali history groups -->
 					<div
-						class="w-full text-xs text-gray-500 dark:text-gray-500 font-normal {idx === 0
+						class="w-full text-xs text-base-500 dark:text-base-500 font-normal {idx === 0
 							? ''
 							: 'pt-5'} pb-2 px-2"
 					>
@@ -136,7 +136,7 @@
 				{/if}
 
 				<div
-					class="w-full flex items-center rounded-lg text-sm py-2 px-3 hover:bg-gray-50 dark:hover:bg-gray-850"
+					class="w-full flex items-center rounded-lg text-sm py-2 px-3 hover:bg-base-50 dark:hover:bg-base-850"
 				>
 					{#if showUserInfo && chat.user_id}
 						<div class="w-32 shrink-0 flex items-center gap-2">
@@ -145,7 +145,7 @@
 								alt={chat.user_name || 'User'}
 								class="size-5 rounded-full object-cover shrink-0"
 							/>
-							<span class="text-xs text-gray-600 dark:text-gray-400 truncate"
+							<span class="text-xs text-base-600 dark:text-base-400 truncate"
 								>{chat.user_name || 'Unknown'}</span
 							>
 						</div>
@@ -161,7 +161,7 @@
 					</a>
 
 					<div class="{showUserInfo ? 'w-28' : 'basis-2/5'} flex items-center justify-end">
-						<div class="hidden sm:flex text-gray-500 dark:text-gray-400 text-xs">
+						<div class="hidden sm:flex text-base-500 dark:text-base-400 text-xs">
 							{dayjs(chat.updated_at * 1000)
 								.locale($i18n.language)
 								.calendar(null, {
