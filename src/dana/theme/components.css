@@ -522,3 +522,52 @@ body > .dana-sheet-scrim {
 		min-width: 36px;
 	}
 }
+
+/* ---------- Answer actions: five on phones, the rest behind ⋯ ---------- */
+.dana-more-button {
+	display: none;
+}
+@media (max-width: 767px) {
+	.dana-more-button {
+		display: flex;
+		order: 99;
+		align-items: center;
+		justify-content: center;
+		width: var(--ds-touch-target);
+		height: var(--ds-touch-target);
+		flex: none;
+		border-radius: var(--ds-radius-md);
+		color: var(--dana-muted);
+	}
+	.buttons:not(.dana-more-open) .dana-secondary {
+		display: none !important;
+	}
+	.buttons.dana-more-open {
+		flex-wrap: wrap;
+	}
+}
+
+/* ---------- + sheet: camera/files tiles ---------- */
+.dana-tiles {
+	display: flex;
+	gap: var(--ds-space-2);
+	margin-bottom: var(--ds-space-3);
+}
+.dana-tiles > button {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 84px;
+	border-radius: var(--ds-radius-lg);
+	background: var(--dana-elevated);
+	font-size: 14px;
+	color: var(--dana-text);
+}
+@media (max-width: 767px) {
+	.dana-dropdown-sheet .dana-hide-on-phone {
+		display: none;
+	}
+}

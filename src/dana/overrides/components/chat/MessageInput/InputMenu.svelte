@@ -208,6 +208,38 @@
 				? 'flex flex-col overflow-hidden'
 				: 'overflow-y-auto overflow-x-hidden scrollbar-thin'}"
 		>
+			{#if tab === '' && $mobile}
+				<!-- Phones: camera, photos and files as three tiles on top of the sheet. -->
+				<div class="dana-tiles" in:fly={{ x: -20, duration: 150 }}>
+					{#if visionCapableModels.length > 0 && fileUploadEnabled}
+						<button
+							type="button"
+							role="menuitem"
+							on:click={() => {
+								document.getElementById('camera-input')?.click();
+								show = false;
+							}}
+						>
+							<Camera className="size-6" />
+							<span>{$i18n.t('Camera')}</span>
+						</button>
+					{/if}
+					{#if fileUploadEnabled}
+						<button
+							type="button"
+							role="menuitem"
+							on:click={() => {
+								uploadFilesHandler();
+								show = false;
+							}}
+						>
+							<Clip className="size-6" />
+							<span>{$i18n.t('Upload Files')}</span>
+						</button>
+					{/if}
+				</div>
+			{/if}
+
 			{#if tab === ''}
 				<div in:fly={{ x: -20, duration: 150 }}>
 					{#if toolPermissionsEnabled}
@@ -268,7 +300,7 @@
 					>
 						<button
 							role="menuitem"
-							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
+							class="dana-hide-on-phone flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 								? 'opacity-50'
 								: ''}"
 							type="button"

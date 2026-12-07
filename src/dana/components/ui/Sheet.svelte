@@ -83,7 +83,7 @@
 <svelte:window on:keydown={onKeydown} />
 
 {#if show}
-	<div use:portal class="dana-sheet-root" dir={document.documentElement.dir}>
+	<div use:portal class="dana-sheet-root" dir={document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr'}>
 		<button
 			type="button"
 			class="dana-sheet-scrim"

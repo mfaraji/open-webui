@@ -104,6 +104,18 @@
 {/snippet}
 
 {#snippet renderTabBarActions()}
+	{#if !$mobile}
+		<!-- Quick model switch; comparing and pinning stay in the composer's dropdown. -->
+		<button
+			type="button"
+			class="dana-model-pill"
+			aria-haspopup="dialog"
+			on:click={() => modelSheetOpen.set(true)}
+		>
+			<bdi dir="auto" class="truncate">{pillLabel}</bdi>
+			<Icon name="chevron-down" size={16} strokeWidth={2} />
+		</button>
+	{/if}
 	{@render renderTemporaryChatToggle()}
 	{#if liveParticipants.length > 0}
 		<div class="flex h-6 shrink-0 items-center px-1">
