@@ -60,7 +60,7 @@
 				tabindex={selected === index || (selected === -1 && index === 0) ? 0 : -1}
 				class="min-h-9 rounded-full px-3.5 text-sm font-medium transition-colors"
 				style={selected === index
-					? 'background: var(--g-surface); color: var(--g-text); box-shadow: var(--ashpazi-shadow-sm, 0 1px 2px rgb(0 0 0 / 0.08))'
+					? 'background: var(--g-surface); color: var(--g-text); box-shadow: var(--dana-shadow-sm, 0 1px 2px rgb(0 0 0 / 0.08))'
 					: 'color: var(--g-muted)'}
 				on:click={() => choose(index)}
 				on:keydown={(event) => onKeydown(event, index)}

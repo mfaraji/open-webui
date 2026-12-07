@@ -16,8 +16,8 @@
 		"reason": "fork behaviour too large for hook lines"
 	},
 	"src/lib/components/chat/Messages/ResponseMessage.svelte": {
-		"upstreamBlob": "d4384ab057cf4d469cc9601fe791afe6645ec765",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
+		"upstreamBlob": "a95bd75fd34d32578a3cc0f7ff50d806f3a511cf",
+		"reason": ""
 	},
 	"src/lib/components/chat/Messages/UserMessage.svelte": {
 		"upstreamBlob": "bc5f9905f8665f74a410cfa7e715634ce8379ece",

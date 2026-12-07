@@ -1,24 +1,24 @@
 /*
- * Generative UI styles. Colours come from the Ashpazi theme variables (app.css) with neutral
+ * Generative UI styles. Colours come from the Dana theme variables (src/dana/theme/tokens.css) with neutral
  * fallbacks, so the renderer also works on an unthemed upstream build. Everything is scoped to
  * .genui-root; components never accept colours or CSS from the model, only these tone names.
  */
 .genui-root {
-	--g-text: var(--ashpazi-text, #1f2937);
-	--g-muted: var(--ashpazi-muted, #5b6470);
-	--g-surface: var(--ashpazi-surface, #ffffff);
-	--g-elevated: var(--ashpazi-elevated, #f3f4f6);
-	--g-border: var(--ashpazi-border, #e2e5e9);
-	--g-accent: var(--ashpazi-primary, #0f6b60);
-	--g-on-accent: var(--ashpazi-on-primary, #ffffff);
-	--g-focus: var(--ashpazi-focus, #0f6b60);
-	--g-warning: var(--ashpazi-warning, #8c5500);
-	--g-danger: var(--ashpazi-danger, #b42318);
+	--g-text: var(--dana-text, #1f2937);
+	--g-muted: var(--dana-muted, #5b6470);
+	--g-surface: var(--dana-surface, #ffffff);
+	--g-elevated: var(--dana-elevated, #f3f4f6);
+	--g-border: var(--dana-border, #e2e5e9);
+	--g-accent: var(--dana-primary, #0d0d0d);
+	--g-on-accent: var(--dana-on-primary, #ffffff);
+	--g-focus: var(--dana-focus, #0d0d0d);
+	--g-warning: var(--dana-warning, #8c5500);
+	--g-danger: var(--dana-danger, #b42318);
 	--g-success: #1d7340;
 	--g-info: #1f5c9e;
 	--g-violet: #6d4bc4;
-	--g-radius: var(--ashpazi-radius-md, 0.75rem);
-	--g-radius-sm: var(--ashpazi-radius-sm, 0.5rem);
+	--g-radius: var(--ds-radius-md, 0.75rem);
+	--g-radius-sm: var(--ds-radius-sm, 0.5rem);
 	--g-tone: var(--g-text);
 	container-type: inline-size;
 	color: var(--g-text);
@@ -36,16 +36,16 @@
 }
 
 .dark .genui-root {
-	--g-text: var(--ashpazi-text, #e8eaed);
-	--g-muted: var(--ashpazi-muted, #a4abb3);
-	--g-surface: var(--ashpazi-surface, #1d2125);
-	--g-elevated: var(--ashpazi-elevated, #262b30);
-	--g-border: var(--ashpazi-border, #363c42);
-	--g-accent: var(--ashpazi-primary, #4fb3a5);
-	--g-on-accent: var(--ashpazi-on-primary, #0b1f1c);
-	--g-focus: var(--ashpazi-focus, #6cc7b9);
-	--g-warning: var(--ashpazi-warning, #e7a52e);
-	--g-danger: var(--ashpazi-danger, #f97066);
+	--g-text: var(--dana-text, #e8eaed);
+	--g-muted: var(--dana-muted, #a4abb3);
+	--g-surface: var(--dana-surface, #1d2125);
+	--g-elevated: var(--dana-elevated, #262b30);
+	--g-border: var(--dana-border, #363c42);
+	--g-accent: var(--dana-primary, #ececec);
+	--g-on-accent: var(--dana-on-primary, #0d0d0d);
+	--g-focus: var(--dana-focus, #8a8a8a);
+	--g-warning: var(--dana-warning, #e7a52e);
+	--g-danger: var(--dana-danger, #f97066);
 	--g-success: #5ccb8b;
 	--g-info: #7ab4f0;
 	--g-violet: #b29cf5;
@@ -152,7 +152,7 @@
 .genui-button:hover:not(:disabled) { background: var(--g-elevated); }
 .genui-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .genui-button-primary { background: var(--g-accent); border-color: var(--g-accent); color: var(--g-on-accent); }
-.genui-button-primary:hover:not(:disabled) { background: var(--ashpazi-primary-hover, var(--g-accent)); }
+.genui-button-primary:hover:not(:disabled) { background: var(--dana-primary-hover, var(--g-accent)); }
 .genui-button-ghost { background: transparent; border-color: transparent; }
 .genui-button-danger { color: var(--g-danger); border-color: color-mix(in srgb, var(--g-danger) 40%, var(--g-border)); }
 
