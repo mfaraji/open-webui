@@ -2,6 +2,7 @@
 	import { flyAndScale } from '$lib/utils/transitions';
 	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import i18next from 'i18next';
 	import { mobile } from '$lib/stores';
 
 	/** Whether the dropdown is open */
@@ -23,8 +24,9 @@
 	export let closeOnSelect = false;
 
 	/** Phones show the content as a bottom sheet (scrim, grabber) instead of a popover. */
-	export let sheet = false;
-	$: asSheet = sheet && $mobile;
+	export let sheet: boolean | undefined = undefined;
+	// Action menus (closeOnSelect) are sheets on phones by default.
+	$: asSheet = (sheet ?? closeOnSelect) && $mobile;
 
 	/** Called when open/close state changes */
 	export let onOpenChange: (state: boolean) => void = () => {};
@@ -275,6 +277,11 @@
 		contentEl
 			?.querySelectorAll('button:not([role]), a[href]:not([role])')
 			.forEach((item) => item.setAttribute('role', 'menuitem'));
+		// Destructive actions read as such in sheets.
+		const deleteLabels = [i18next.t('Delete'), i18next.t('Delete Chat')].map((label) => label.trim());
+		contentEl?.querySelectorAll('[role="menuitem"]').forEach((item) => {
+			if (deleteLabels.includes(item.textContent?.trim() ?? '')) item.setAttribute('data-danger', '');
+		});
 	}
 
 	async function afterOpen() {

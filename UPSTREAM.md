@@ -64,6 +64,9 @@ Copied verbatim from upstream with Dana changes (Phase 3 of the redesign rewrite
 - `common/Dropdown.svelte` gained a `sheet` prop: on phones the content is a bottom sheet with scrim and grabber (used by the composer's `+` menu, `InputMenu`). Other menus can opt in with `sheet`.
 - The composer is one row on phones, done in `theme/components.css` by turning the footer into `display: contents`. If upstream restructures the `MessageInput` footer, check those selectors first.
 - Answers show no avatar or name (kept as screen-reader text); the user bubble is start-aligned. `common/FileItem.svelte` isolates file names with `<bdi>`.
+- Action menus (`Dropdown` with `closeOnSelect`: chat ⋯, sidebar chat menu) are bottom sheets on phones; delete rows are matched by their translated label and coloured as danger. Long-press on a chat row opens its sheet (`longPress` action in `ChatItem`).
+- Messages and the composer use a 768px column (CSS override of `max-w-[58rem]`); a disclaimer line shows under the desktop composer.
+- Desktop top bar stays upstream's tab strip (no model pill, Share and ⋯ as upstream); the model is chosen in the composer.
 - Not done on phones: message actions beyond the usual row scroll sideways instead of moving into a menu; the chat actions sheet and long-press on chat rows reuse upstream's menus.
 
 ### Merging an upstream release

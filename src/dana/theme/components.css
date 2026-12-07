@@ -428,20 +428,40 @@ button.dana-sheet-row:hover,
 .dana-dropdown-sheet .dana-sheet-grabber {
 	margin-bottom: 8px;
 }
-.dana-dropdown-sheet [class*='w-70'],
-.dana-dropdown-sheet [class*='w-full'] {
+.dana-dropdown-sheet .app-dropdown-menu,
+.dana-dropdown-sheet > div:not(.dana-sheet-grabber) {
 	width: 100%;
+	min-width: 0;
 	max-width: none;
 	box-shadow: none;
 	border: 0;
 	background: transparent;
+	padding: 0;
 }
+.dana-dropdown-sheet .app-dropdown-menu > :is(button, a),
 .dana-dropdown-sheet [role='menuitem'],
 .dana-dropdown-sheet [role='menuitemcheckbox'] {
 	min-height: 52px;
+	height: auto;
 	padding-inline: var(--ds-space-3);
+	gap: var(--ds-space-3);
 	border-radius: 14px;
 	font-size: 16px;
+}
+.dana-dropdown-sheet .app-dropdown-menu > :is(button, a) svg,
+.dana-dropdown-sheet [role='menuitem'] svg {
+	width: 22px;
+	height: 22px;
+	flex: none;
+}
+.dana-dropdown-sheet .app-dropdown-menu > hr {
+	margin: 6px var(--ds-space-3);
+	border-color: var(--dana-border);
+}
+/* Destructive row: the design system's danger colour. */
+.dana-dropdown-sheet [data-danger],
+.dana-dropdown-sheet #delete-chat-confirm {
+	color: var(--ds-danger);
 }
 body > .dana-sheet-scrim {
 	position: fixed;
@@ -466,4 +486,39 @@ body > .dana-sheet-scrim {
 }
 .buttons button svg {
 	flex: none;
+}
+
+@media (pointer: coarse) {
+	#sidebar-chat-item button[name='sidebar-chat-menu'] {
+		width: var(--ds-touch-target);
+		height: var(--ds-touch-target);
+		margin-inline-end: -8px;
+	}
+	#sidebar-chat-item {
+		-webkit-touch-callout: none;
+		user-select: none;
+	}
+}
+
+/* ---------- Reading column: 768px for messages and the composer ---------- */
+.max-w-\[58rem\] {
+	max-width: var(--ds-content-max, 768px);
+}
+
+/* ---------- Disclaimer under the composer ---------- */
+.dana-disclaimer {
+	text-align: center;
+	font-size: 12px;
+	line-height: 1.8;
+	color: var(--dana-muted);
+	padding: 0 var(--ds-space-4) 6px;
+}
+
+@media (pointer: coarse) {
+	.copy-code-button,
+	.save-code-button,
+	.run-code-button {
+		min-height: 36px;
+		min-width: 36px;
+	}
 }

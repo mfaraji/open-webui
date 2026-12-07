@@ -163,6 +163,59 @@
 	let mouseOver = false;
 	let focusWithin = false;
 	let menuOpen = false;
+
+	/** Touch long-press opens the chat actions sheet; the click that follows the press is swallowed. */
+	function longPress(node: HTMLElement, onPress: () => void) {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let startX = 0;
+		let startY = 0;
+		let fired = false;
+		const clear = () => {
+			clearTimeout(timer);
+			timer = undefined;
+		};
+		const down = (event: PointerEvent) => {
+			if (event.pointerType !== 'touch') return;
+			fired = false;
+			startX = event.clientX;
+			startY = event.clientY;
+			timer = setTimeout(() => {
+				fired = true;
+				navigator.vibrate?.(10);
+				onPress();
+			}, 450);
+		};
+		const move = (event: PointerEvent) => {
+			if (timer && Math.hypot(event.clientX - startX, event.clientY - startY) > 8) clear();
+		};
+		const click = (event: MouseEvent) => {
+			if (fired) {
+				event.preventDefault();
+				event.stopPropagation();
+				fired = false;
+			}
+		};
+		const menu = (event: Event) => {
+			if (fired || timer) event.preventDefault();
+		};
+		node.addEventListener('pointerdown', down);
+		node.addEventListener('pointermove', move);
+		node.addEventListener('pointerup', clear);
+		node.addEventListener('pointercancel', clear);
+		node.addEventListener('click', click, true);
+		node.addEventListener('contextmenu', menu);
+		return {
+			destroy() {
+				clear();
+				node.removeEventListener('pointerdown', down);
+				node.removeEventListener('pointermove', move);
+				node.removeEventListener('pointerup', clear);
+				node.removeEventListener('pointercancel', clear);
+				node.removeEventListener('click', click, true);
+				node.removeEventListener('contextmenu', menu);
+			}
+		};
+	}
 	let openPreview = false;
 	let activeProfileId: string | null = null;
 	let overflowOpen = false;
@@ -786,7 +839,7 @@
 			/>
 		</div>
 	{:else}
-		<div id="sidebar-chat-item" class={chatItemClass}>
+		<div id="sidebar-chat-item" class={chatItemClass} use:longPress={() => menuButtonElement?.click()}>
 			{#if selecting}
 				<button
 					type="button"

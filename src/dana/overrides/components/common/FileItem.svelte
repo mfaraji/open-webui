@@ -225,7 +225,7 @@
 			>
 				<div class="flex min-w-0 flex-1 items-center overflow-hidden">
 					<div class="flex min-w-0 flex-1 items-center justify-between dark:text-base-100">
-						<div class="min-w-0 flex-1 truncate pe-1 font-normal">
+						<div class="min-w-0 flex-1 truncate pe-1 font-normal text-[var(--dana-text)]">
 							<bdi dir="auto">{decodeString(name)}</bdi>
 						</div>
 						{#if size}

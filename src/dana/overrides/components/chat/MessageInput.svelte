@@ -3227,6 +3227,10 @@
 							<div class=" text-xs text-base-500 text-center line-clamp-1 marked">
 								{@html DOMPurify.sanitize(marked($config?.license_metadata?.input_footer))}
 							</div>
+						{:else if !$mobile && !embedded}
+							<div class="dana-disclaimer">
+								{$i18n.t('LLMs can make mistakes. Verify important information.')}
+							</div>
 						{:else}
 							<div class="mb-0.5" />
 						{/if}
