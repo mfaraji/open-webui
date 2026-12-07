@@ -102,6 +102,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Loader from '$lib/components/common/Loader.svelte';
 	import Folder from '$lib/components/common/Folder.svelte';
+	import LanguageToggle from '$dana/components/common/LanguageToggle.svelte';
 	import SidebarSection from '$lib/components/layout/Sidebar/Section.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Folders from '$lib/components/layout/Sidebar/Folders.svelte';
@@ -1508,7 +1509,9 @@
 							{$WEBUI_NAME}
 						</div>
 					</a>
-					<div class="flex shrink-0 items-center gap-px">
+					<div class="flex shrink-0 items-center gap-1">
+						<!-- Language handle: always one tap away, not buried in the account menu. -->
+						<LanguageToggle />
 						{#if $config?.features?.enable_notifications}<InboxButton
 								onClose={() => inboxHost.close()}
 							/>{/if}

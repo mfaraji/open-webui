@@ -571,3 +571,26 @@ body > .dana-sheet-scrim {
 		display: none;
 	}
 }
+
+/* ---------- Sidebar: section labels stand out from chat rows ---------- */
+#sidebar h3,
+#sidebar [aria-controls$='-content'] {
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.6;
+	letter-spacing: 0;
+	color: var(--dana-text);
+}
+#sidebar h3 button,
+#sidebar h3 > div {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--dana-text);
+}
+#sidebar h3 svg,
+#sidebar [aria-controls$='-content'] svg {
+	color: var(--dana-muted);
+}
+#sidebar-chat-item {
+	font-weight: 400;
+}

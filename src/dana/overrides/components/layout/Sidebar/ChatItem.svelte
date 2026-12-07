@@ -716,13 +716,20 @@
 		</div>
 	{/if}
 
-	<div class="flex self-center flex-1 w-full min-w-0">
+	<!-- The room for the ⋯ button is reserved on this wrapper, which follows the UI direction.
+	     Putting it on the title (dir=auto) would flip it to the wrong side for names written
+	     against the UI direction. -->
+	<div
+		class="flex self-center flex-1 w-full min-w-0 {($mobile || showInlineActions) &&
+		(!readonly || canRename) &&
+		!selecting
+			? 'pe-12'
+			: ''}"
+	>
 		<div
 			dir="auto"
 			class="text-start self-center overflow-hidden w-full h-5 truncate {unread
 				? 'font-normal text-base-800 dark:text-base-200'
-				: ''} {($mobile || showInlineActions) && (!readonly || canRename) && !selecting
-				? 'pe-12'
 				: ''}"
 		>
 			{title}
