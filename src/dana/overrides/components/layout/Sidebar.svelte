@@ -843,7 +843,7 @@
 	let viewportWidth = 320;
 	// The drawer opens from the inline-start edge: right in RTL.
 	$: isRtl = getLocaleDirection($i18n.language) === 'rtl';
-	$: mobileWidth = Math.min(380, Math.max(0, viewportWidth - 40));
+	$: mobileWidth = Math.min(324, Math.max(0, viewportWidth - 40));
 
 	let isResizing = false;
 	let activePointerId: number | null = null;
@@ -919,6 +919,8 @@
 			const width = Number(localStorage.getItem('sidebarWidth'));
 			if (!Number.isNaN(width) && width >= MIN_WIDTH && width <= MAX_WIDTH) {
 				sidebarWidth.set(width);
+			} else {
+				sidebarWidth.set(272); // design system default
 			}
 		} catch {}
 

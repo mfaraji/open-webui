@@ -48,8 +48,6 @@
 	import { getCarriedSources } from '$lib/utils/citations';
 	import equal from 'fast-deep-equal';
 
-	import Name from '$lib/components/chat/Messages/Name.svelte';
-	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import RateComment from '$lib/components/chat/Messages/RateComment.svelte';
@@ -789,29 +787,9 @@
 		dir={forcedDirection}
 		style="scroll-margin-top: 3rem;"
 	>
-		<div class={`shrink-0 ltr:me-2 rtl:ms-2 hidden @lg:flex mt-0.5 `}>
-			<ProfileImage
-				src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id ?? message.model}${hasConfiguredName(model) ? `&lang=${$i18n.language}` : ''}&v=${model?.info?.updated_at}`}
-				className={'size-7 assistant-message-profile-image'}
-			/>
-		</div>
-
 		<div class="flex-auto w-0 ps-1 relative">
-			{#if !compactPreview}
-				<Name>
-					<Tooltip content={modelDetails} placement="top-start">
-						<span
-							id="response-message-model-name"
-							class="line-clamp-1 text-base-1000 dark:text-base-0"
-						>
-							{localizedModelName}
-						</span>
-					</Tooltip>
-					{#if showSelectedModel}
-						<span class="truncate text-base-500">{selectedModelName}</span>
-					{/if}
-				</Name>
-			{/if}
+			<!-- The answer carries no avatar or name; the model is in the top bar. Kept for screen readers. -->
+			<span id="response-message-model-name" class="sr-only">{localizedModelName}</span>
 
 			{#if isInternalMessage(parentMessage)}
 				{#if parentMessage.meta.type === 'timer'}

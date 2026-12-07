@@ -18,7 +18,8 @@
   "Explain this topic with a simple example": "این موضوع رو با یه مثال ساده توضیح بده",
   "External MCP access": "دسترسی خارجی MCP",
   "Failed to load note preview": "بارگذاری پیش‌نمایش یادداشت ناموفق بود.",
-  "How can I help you?": "چطور می‌تونم کمکت کنم؟",
+  "How can I help you today?": "هر چیزی بپرسید",
+  "How can I help you?": "چه کمکی از دستم برمی‌آید؟",
   "Language": "زبان",
   "Link OAuth login": "اتصال ورود OAuth",
   "Link copied to clipboard": "پیوند در کلیپ‌بورد کپی شد",
@@ -29,6 +30,7 @@
   "New Chat": "گفت‌وگوی جدید",
   "No direct access grants.": "دسترسی مستقیمی داده نشده است.",
   "No files found.": "فایلی پیدا نشد.",
+  "Not saved to history": "در تاریخچه ذخیره نمی‌شود",
   "OAuth login linked": "ورود OAuth متصل است",
   "OAuth login not linked": "ورود OAuth متصل نیست",
   "Refresh failed.": "به‌روزرسانی ناموفق بود.",
@@ -41,6 +43,9 @@
   "Search workspace…": "جست‌وجو در محیط کار…",
   "Search your workspace": "جست‌وجو در محیط کار شما",
   "Searching…": "در حال جست‌وجو…",
+  "Select a model": "انتخاب مدل",
+  "Send a Message": "پیام بنویسید",
+  "Set as default": "انتخاب به‌عنوان پیش‌فرض",
   "Still working…": "هنوز در حال کار…",
   "Stop response": "توقف پاسخ",
   "Summarize this text in three points": "این متن رو در سه نکته خلاصه کن",
@@ -55,5 +60,6 @@
   "Workspace search": "جست‌وجوی محیط کار",
   "Write a formal email to follow up on an interview": "یه ایمیل رسمی برای پیگیری مصاحبه بنویس",
   "Your comparison changes will be discarded. Your prompt will stay unchanged.": "تغییرات مقایسه کنار گذاشته می‌شوند و پرامپت شما بدون تغییر می‌ماند.",
-  "{{count}} file(s) can be selected.": "می‌توانید {{count}} فایل انتخاب کنید."
+  "{{count}} file(s) can be selected.": "می‌توانید {{count}} فایل انتخاب کنید.",
+  "{{count}} models": "{{count}} مدل"
 }

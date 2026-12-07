@@ -213,7 +213,7 @@
 								file.url?.startsWith('data') || file.url?.startsWith('http')
 									? file.url
 									: `${WEBUI_API_BASE_URL}/files/${file.url}${file?.content_type ? '/content' : ''}`}
-							<div class={chatBubble ? (isOwn ? 'self-end' : 'self-start') : ''}>
+							<div class={chatBubble ? 'self-start' : ''}>
 								{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
 									<Image src={fileUrl} imageClassName=" max-h-96 rounded-lg" />
 								{:else}
@@ -387,11 +387,11 @@
 			{:else if message.content !== ''}
 				<div class="w-full">
 					<div
-						class="flex {chatBubble ? `${isOwn ? 'justify-end' : 'justify-start'} pb-1` : 'w-full'}"
+						class="flex {chatBubble ? `$justify-start pb-1` : 'w-full'}"
 					>
 						<div
 							class="min-w-0 [overflow-wrap:anywhere] {chatBubble
-								? `max-w-[95%] sm:max-w-[90%] rounded-2xl bg-[var(--dana-selected)] px-4 py-2 text-[var(--dana-text)] ${
+								? `max-w-[85%] rounded-[var(--ds-radius-xl)] bg-[var(--dana-bubble)] px-4 py-2 text-[var(--dana-text)] ${
 										message.files ? (isOwn ? 'rounded-se-lg' : 'rounded-ss-lg') : ''
 									}`
 								: 'w-full border-s-2 border-[var(--dana-primary)] ps-3'}"

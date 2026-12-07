@@ -54,11 +54,11 @@
 			style.getPropertyValue(name).trim() || fallback;
 		const dark = document.documentElement.classList.contains('dark');
 		return {
-			background: token('--dana-surface', dark ? '#1c2120' : '#ffffff'),
-			text: token('--dana-text', dark ? '#ecefec' : '#202624'),
-			muted: token('--dana-muted', dark ? '#a3aca8' : '#5d6662'),
-			link: token('--dana-primary', dark ? '#4fb3a5' : '#0f6b60'),
-			border: token('--dana-border', dark ? '#343b39' : '#e2ddd3'),
+			background: token('--dana-surface', dark ? '#2a2a2a' : '#ffffff'),
+			text: token('--dana-text', dark ? '#ececec' : '#0d0d0d'),
+			muted: token('--dana-muted', dark ? '#b4b4b4' : '#5d5d5d'),
+			link: token('--dana-primary', dark ? '#ececec' : '#0d0d0d'),
+			border: token('--dana-border', dark ? '#3a3a3a' : '#e5e5e5'),
 			colorScheme: dark ? 'dark' : 'light'
 		};
 	};

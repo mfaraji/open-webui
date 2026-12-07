@@ -1,50 +1,524 @@
 /* Per-component styling that targets upstream ids and classes. */
 
-/* Light mode only: the sidebar gets its own tint and a visible edge. */
+/* Light mode only: the sidebar sits on its own grey, separated by a hairline. */
 html:not(.dark) #sidebar {
 	background: var(--dana-sidebar);
 	border-inline-end: 1px solid var(--dana-sidebar-edge);
-	box-shadow: 2px 0 8px rgb(32 38 36 / 0.06);
 }
-html:not(.dark)[dir='rtl'] #sidebar {
-	box-shadow: -2px 0 8px rgb(32 38 36 / 0.06);
-}
-/* The sticky header/footer fades must blend into the tinted sidebar. */
+/* The sticky header/footer fades must blend into the sidebar. */
 html:not(.dark) #sidebar :is(.sidebar-bg-gradient-to-b, .sidebar-bg-gradient-to-t) {
 	--tw-gradient-from: var(--dana-sidebar);
 }
 
-/* The composer is the main control on the page: a real surface, a clear outline (3:1 against
-   the canvas) and an accent focus ring that does not rely on color alone for its edge. */
+/* The composer is a pill. Light: hairline border and a soft shadow. Dark: a surface fill
+   instead of a border and shadow. The focus state turns the edge to ink in both. */
 #message-input-container {
 	background-color: var(--dana-surface);
-	border-color: var(--dana-outline);
-	box-shadow: var(--dana-shadow-md);
+	border-color: var(--dana-border);
+	box-shadow: var(--dana-shadow-composer);
+}
+
+.dark #message-input-container {
+	background-color: var(--dana-elevated);
+	border-color: transparent;
 }
 
 #message-input-container:hover {
-	border-color: var(--dana-text);
+	border-color: var(--dana-outline);
 }
 
 #message-input-container:focus-within {
-	border-color: var(--dana-primary);
-	box-shadow:
-		0 0 0 3px color-mix(in srgb, var(--dana-primary) 24%, transparent),
-		var(--dana-shadow-md);
+	border-color: var(--dana-focus);
 }
 
-/* The open chat gets a tinted background and an accent bar on the inline-start edge. */
+/* The open chat is marked by a filled row, no accent bar. */
 #sidebar-chat-item.selected {
 	background-color: var(--dana-selected);
-	box-shadow: inset 3px 0 0 var(--dana-primary);
-}
-
-[dir='rtl'] #sidebar-chat-item.selected {
-	box-shadow: inset -3px 0 0 var(--dana-primary);
 }
 
 @media (pointer: coarse) {
 	#sidebar-chat-item {
-		min-height: max(44px, calc(32px * var(--app-text-scale, 1)));
+		min-height: max(var(--ds-touch-target), calc(32px * var(--app-text-scale, 1)));
+	}
+}
+
+/* ---------- Top bar ---------- */
+.dana-topbar-button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--ds-touch-target);
+	height: var(--ds-touch-target);
+	flex: none;
+	border-radius: var(--ds-radius-md);
+	color: var(--dana-text);
+	transition: background-color 120ms;
+}
+.dana-topbar-button:hover {
+	background: var(--dana-elevated);
+}
+@media (min-width: 768px) {
+	.dana-topbar-button {
+		width: 40px;
+		height: 40px;
+	}
+}
+
+.dana-topbar-center {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+@media (min-width: 768px) {
+	.dana-topbar-center {
+		justify-content: flex-start;
+	}
+}
+
+.dana-model-pill {
+	display: flex;
+	align-items: center;
+	gap: var(--ds-space-1);
+	max-width: 100%;
+	min-width: 0;
+	height: 40px;
+	padding-inline: var(--ds-space-3);
+	border-radius: var(--ds-radius-md);
+	font-size: 17px;
+	font-weight: 600;
+	color: var(--dana-text);
+	transition: background-color 120ms;
+}
+.dana-model-pill:hover {
+	background: var(--dana-elevated);
+}
+.dana-model-pill svg {
+	flex: none;
+	color: var(--dana-muted);
+}
+
+/* ---------- Sheet ---------- */
+.dana-sheet-root {
+	position: fixed;
+	inset: 0;
+	z-index: 70;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	font-family: inherit;
+	color: var(--dana-text);
+}
+.dana-sheet-scrim {
+	position: absolute;
+	inset: 0;
+	background: var(--ds-scrim);
+	cursor: default;
+}
+.dana-sheet {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	background: var(--dana-canvas);
+	max-height: 86dvh;
+	overflow-y: auto;
+	box-sizing: border-box;
+}
+.dana-sheet.is-sheet {
+	width: 100%;
+	padding: 8px var(--ds-space-3) 20px;
+	border-radius: var(--ds-radius-2xl) var(--ds-radius-2xl) 0 0;
+}
+.dana-sheet.is-dialog {
+	align-self: center;
+	width: min(440px, calc(100vw - 32px));
+	padding: var(--ds-space-4) var(--ds-space-3) var(--ds-space-3);
+	border-radius: var(--ds-radius-2xl);
+	box-shadow: var(--ds-shadow-menu);
+}
+.dana-sheet-grabber {
+	width: var(--ds-sheet-grabber);
+	height: 5px;
+	margin: 0 auto 10px;
+	border-radius: 3px;
+	background: var(--ds-grabber);
+}
+.dana-sheet-head {
+	margin: 0 var(--ds-space-3) var(--ds-space-2);
+}
+.dana-sheet-head h2 {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.6;
+}
+.dana-sheet-head p {
+	margin: 0;
+	font-size: 13px;
+	color: var(--dana-muted);
+}
+.dana-sheet-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.dana-sheet-row {
+	display: flex;
+	align-items: center;
+	gap: var(--ds-space-3);
+	width: 100%;
+	min-height: 56px;
+	padding: 6px var(--ds-space-3);
+	border-radius: 14px;
+	text-align: start;
+	font-size: 16px;
+	color: var(--dana-text);
+}
+button.dana-sheet-row:hover,
+.dana-sheet-row[aria-current='true'] {
+	background: var(--dana-elevated);
+}
+.dana-sheet-row-quiet {
+	min-height: 48px;
+	color: var(--dana-muted);
+}
+.dana-sheet-row-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+.dana-sheet-row-title {
+	font-weight: 500;
+	align-self: flex-start;
+}
+.dana-sheet-row-note {
+	font-size: 13px;
+	color: var(--dana-muted);
+}
+.dana-sheet-rule {
+	height: 1px;
+	margin: 10px var(--ds-space-3);
+	background: var(--dana-border);
+}
+.dana-sheet-search {
+	display: flex;
+	align-items: center;
+	gap: var(--ds-space-2);
+	height: 40px;
+	margin: 0 var(--ds-space-2) var(--ds-space-2);
+	padding-inline: var(--ds-space-3);
+	border-radius: var(--ds-radius-md);
+	background: var(--dana-elevated);
+	color: var(--dana-muted);
+}
+.dana-sheet-search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	outline: none;
+	background: none;
+	font-size: 15px;
+	color: var(--dana-text);
+}
+
+/* ---------- Switch ---------- */
+.dana-switch {
+	position: relative;
+	flex: none;
+	width: 48px;
+	height: 30px;
+	border-radius: var(--ds-radius-pill);
+	background: var(--dana-border);
+	transition: background-color 150ms;
+}
+.dana-switch span {
+	position: absolute;
+	top: 3px;
+	inset-inline-start: 3px;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: var(--ds-shadow-thumb);
+	transition: inset-inline-start 150ms;
+}
+.dana-switch[aria-checked='true'],
+.dana-switch[aria-pressed='true'] {
+	background: var(--dana-primary);
+}
+.dana-switch[aria-checked='true'] span,
+.dana-switch[aria-pressed='true'] span {
+	inset-inline-start: 21px;
+}
+.dark .dana-switch span {
+	background: var(--ds-bg);
+}
+@media (prefers-reduced-motion: reduce) {
+	.dana-switch,
+	.dana-switch span {
+		transition: none;
+	}
+}
+
+[dir='rtl'] .dana-flip {
+	transform: scaleX(-1);
+}
+
+/* ---------- Suggestion cards ---------- */
+.dana-suggestions {
+	display: flex;
+	gap: var(--ds-space-2);
+	overflow-x: auto;
+	scrollbar-width: none;
+	padding: 2px 0;
+}
+.dana-suggestions::-webkit-scrollbar {
+	display: none;
+}
+.dana-suggestion {
+	flex: none;
+	min-width: 168px;
+	max-width: 260px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 12px 14px;
+	text-align: start;
+	border: 1px solid var(--dana-border);
+	border-radius: var(--ds-radius-lg);
+	background: transparent;
+	transition: background-color 120ms;
+}
+.dana-suggestion:hover {
+	background: var(--dana-elevated);
+}
+.dana-suggestion-title {
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.6;
+	color: var(--dana-text);
+}
+.dana-suggestion-sub {
+	font-size: 14px;
+	line-height: 1.6;
+	color: var(--dana-muted);
+}
+@media (min-width: 768px) {
+	.dana-suggestions {
+		flex-wrap: wrap;
+		justify-content: center;
+		overflow: visible;
+	}
+}
+
+.dana-desktop-only {
+	display: none !important;
+}
+@media (min-width: 768px) {
+	.dana-desktop-only {
+		display: flex !important;
+	}
+}
+
+/* ---------- Empty chat ---------- */
+.dana-empty-hero h1 {
+	font-size: 26px;
+	line-height: 1.5;
+	font-weight: 600;
+}
+@media (max-width: 767px) {
+	/* Phone: the greeting centres in the free space, the cards and composer sit at the bottom. */
+	.dana-empty {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		min-height: 60dvh;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+	}
+	.dana-empty-hero {
+		flex: 1;
+		justify-content: center;
+		padding-inline: 32px;
+	}
+	.dana-empty-suggest {
+		order: 1;
+		margin: 0;
+		padding: 0 var(--ds-space-3) 10px;
+	}
+	.dana-empty-composer {
+		order: 2;
+		padding: 0 var(--ds-space-3) 16px;
+	}
+	.dana-empty-composer > div:first-child {
+		display: none; /* the soft halo is for the centred desktop composer */
+	}
+}
+
+/* ---------- Composer, one row on phones: [+] [message] [dictate] [voice or send] ---------- */
+@media (max-width: 767px) {
+	#message-input-container {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2px;
+		min-height: var(--ds-composer-height);
+		padding: 0 6px;
+		border-radius: 28px;
+		box-sizing: border-box;
+	}
+	/* Attachments, the @-mentioned model and the like keep their own full-width rows. */
+	#message-input-container > * {
+		flex: 0 0 100%;
+		min-width: 0;
+	}
+	/* The footer dissolves so its groups can sit beside the message field. */
+	#message-input-container > div:last-child {
+		display: contents;
+	}
+	#message-input-container > div:has(#chat-input-container) {
+		order: 1;
+		flex: 1 1 0;
+		padding-inline: 4px;
+	}
+	/* Start group: the + button. */
+	#message-input-container > div:last-child > div:first-child {
+		order: 0;
+		flex: none;
+		margin: 0;
+	}
+	#message-input-container > div:last-child > div:first-child > div[class*='w-[0.0625rem]'] {
+		display: none;
+	}
+	/* Tool badges (web search on, tools on…) wrap under the row when present. */
+	#message-input-container > div:last-child > div:nth-child(2) {
+		order: 3;
+		flex: 0 0 100%;
+	}
+	/* End group: dictate and voice/send; advanced controls stay on larger screens. */
+	#message-input-container > div:last-child > div:last-child {
+		order: 2;
+		flex: none;
+		margin: 0;
+		gap: 0;
+	}
+	#message-input-container [aria-label='کنترل‌های مدل'],
+	#message-input-container button[aria-label^='Model controls'],
+	#message-input-container button[aria-label^='Controls'] {
+		display: none;
+	}
+}
+
+/* ---------- Menus as bottom sheets on phones (Dropdown `sheet` mode) ---------- */
+.dana-dropdown-sheet {
+	position: fixed;
+	z-index: 9999;
+	inset-inline: 0;
+	bottom: 0;
+	max-height: 80dvh;
+	padding: 8px var(--ds-space-3) calc(16px + env(safe-area-inset-bottom));
+	border-radius: var(--ds-radius-2xl) var(--ds-radius-2xl) 0 0;
+	background: var(--dana-canvas);
+	color: var(--dana-text);
+	box-sizing: border-box;
+}
+.dana-dropdown-sheet .dana-sheet-grabber {
+	margin-bottom: 8px;
+}
+.dana-dropdown-sheet .app-dropdown-menu,
+.dana-dropdown-sheet > div:not(.dana-sheet-grabber) {
+	width: 100%;
+	min-width: 0;
+	max-width: none;
+	box-shadow: none;
+	border: 0;
+	background: transparent;
+	padding: 0;
+}
+.dana-dropdown-sheet .app-dropdown-menu > :is(button, a),
+.dana-dropdown-sheet [role='menuitem'],
+.dana-dropdown-sheet [role='menuitemcheckbox'] {
+	min-height: 52px;
+	height: auto;
+	padding-inline: var(--ds-space-3);
+	gap: var(--ds-space-3);
+	border-radius: 14px;
+	font-size: 16px;
+}
+.dana-dropdown-sheet .app-dropdown-menu > :is(button, a) svg,
+.dana-dropdown-sheet [role='menuitem'] svg {
+	width: 22px;
+	height: 22px;
+	flex: none;
+}
+.dana-dropdown-sheet .app-dropdown-menu > hr {
+	margin: 6px var(--ds-space-3);
+	border-color: var(--dana-border);
+}
+/* Destructive row: the design system's danger colour. */
+.dana-dropdown-sheet [data-danger],
+.dana-dropdown-sheet #delete-chat-confirm {
+	color: var(--ds-danger);
+}
+body > .dana-sheet-scrim {
+	position: fixed;
+	inset: 0;
+	z-index: 9998;
+	background: var(--ds-scrim);
+}
+
+/* ---------- Messages ---------- */
+/* Answer actions are touch targets on phones; the row scrolls sideways when more actions exist. */
+@media (pointer: coarse), (max-width: 767px) {
+	#response-content-container ~ div .buttons button,
+	.buttons button.copy-response-button,
+	.buttons button.regenerate-response-button {
+		min-width: var(--ds-touch-target);
+		min-height: var(--ds-touch-target);
+	}
+	.buttons {
+		gap: 0;
+		scrollbar-width: none;
+	}
+}
+.buttons button svg {
+	flex: none;
+}
+
+@media (pointer: coarse) {
+	#sidebar-chat-item button[name='sidebar-chat-menu'] {
+		width: var(--ds-touch-target);
+		height: var(--ds-touch-target);
+		margin-inline-end: -8px;
+	}
+	#sidebar-chat-item {
+		-webkit-touch-callout: none;
+		user-select: none;
+	}
+}
+
+/* ---------- Reading column: 768px for messages and the composer ---------- */
+.max-w-\[58rem\] {
+	max-width: var(--ds-content-max, 768px);
+}
+
+/* ---------- Disclaimer under the composer ---------- */
+.dana-disclaimer {
+	text-align: center;
+	font-size: 12px;
+	line-height: 1.8;
+	color: var(--dana-muted);
+	padding: 0 var(--ds-space-4) 6px;
+}
+
+@media (pointer: coarse) {
+	.copy-code-button,
+	.save-code-button,
+	.run-code-button {
+		min-height: 36px;
+		min-width: 36px;
 	}
 }

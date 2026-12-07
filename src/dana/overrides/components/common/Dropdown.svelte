@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { flyAndScale } from '$lib/utils/transitions';
 	import { tick } from 'svelte';
+	import { fade } from 'svelte/transition';
+	import i18next from 'i18next';
 	import { mobile } from '$lib/stores';
 
 	/** Whether the dropdown is open */
@@ -20,6 +22,11 @@
 
 	/** Close action menus after selection. Submenu triggers prevent the default click. */
 	export let closeOnSelect = false;
+
+	/** Phones show the content as a bottom sheet (scrim, grabber) instead of a popover. */
+	export let sheet: boolean | undefined = undefined;
+	// Action menus (closeOnSelect) are sheets on phones by default.
+	$: asSheet = (sheet ?? closeOnSelect) && $mobile;
 
 	/** Called when open/close state changes */
 	export let onOpenChange: (state: boolean) => void = () => {};
@@ -241,6 +248,7 @@
 	}
 
 	function positionContent() {
+		if (asSheet) return;
 		if (visualViewportAware) {
 			positionContentVisualViewport();
 		} else {
@@ -269,6 +277,11 @@
 		contentEl
 			?.querySelectorAll('button:not([role]), a[href]:not([role])')
 			.forEach((item) => item.setAttribute('role', 'menuitem'));
+		// Destructive actions read as such in sheets.
+		const deleteLabels = [i18next.t('Delete'), i18next.t('Delete Chat')].map((label) => label.trim());
+		contentEl?.querySelectorAll('[role="menuitem"]').forEach((item) => {
+			if (deleteLabels.includes(item.textContent?.trim() ?? '')) item.setAttribute('data-danger', '');
+		});
 	}
 
 	async function afterOpen() {
@@ -432,17 +445,21 @@
 	<slot />
 </span>
 
+{#if show && asSheet}
+	<div use:portal class="dana-sheet-scrim" aria-hidden="true" transition:fade={{ duration: 150 }}></div>
+{/if}
+
 {#if show}
 	<!-- svelte-ignore a11y-click-events-have-key-events -->
 	<div
 		use:portal
 		bind:this={contentEl}
-		class="no-drag-region {contentClass}"
+		class="no-drag-region {asSheet ? 'dana-dropdown-sheet' : contentClass}"
 		role="menu"
 		tabindex="-1"
-		style:max-height={resolvedMaxHeight}
+		style:max-height={asSheet ? undefined : resolvedMaxHeight}
 		style:overflow-y="auto"
-		transition:flyAndScale
+		transition:flyAndScale={asSheet ? { y: 240, duration: 200, start: 1 } : undefined}
 		on:click={(e) => {
 			e.stopPropagation();
 			if (closeOnSelect && !e.defaultPrevented) closeDropdown();
@@ -450,6 +467,7 @@
 		on:pointerdown={(e) => e.stopPropagation()}
 		on:keydown={handleKeydown}
 	>
+		{#if asSheet}<div class="dana-sheet-grabber" aria-hidden="true"></div>{/if}
 		<slot name="content" />
 	</div>
 {/if}

@@ -34,6 +34,10 @@ Frontend customisations live in `src/dana`; upstream files carry only short, mar
 
 `DANA_UI=0` (Docker build arg, default `1`) turns off overrides and the theme import for a plain-upstream UI. The hook lines, `boot.js` and the locale/Persian-digit behaviour they provide stay active; use it to compare layouts and to isolate regressions.
 
+### Design tokens
+
+`src/dana/design/tokens.json` is the Ashpazi AI design system's token file. `npm run dana:tokens` generates `src/dana/theme/ds-tokens.css` (`--ds-*`) from it, and `theme/tokens.css` maps the app's `--dana-*` roles and upstream's gray scale onto those. Update the palette by replacing `tokens.json` and regenerating; `node scripts/dana/tokens.mjs --check` fails when the CSS is stale. OLED is not part of the design system and is derived in `tokens.css`.
+
 ### Hook lines
 
 Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --hooks` lists them). Re-apply from the diff against the upstream tag after a merge. Files with hooks:
@@ -52,6 +56,18 @@ Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --h
 ### Overrides and why
 
 Copied verbatim from upstream with Dana changes (Phase 3 of the redesign rewrites most of these): `layout/Sidebar.svelte`, `layout/Sidebar/{ChatItem,UserMenu}.svelte`, `chat/{MessageInput,Placeholder,Suggestions,ModelSelector,Artifacts}.svelte`, `chat/MessageInput/InputMenu.svelte`, `chat/Messages/{UserMessage,ResponseMessage}.svelte`, `chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte`, `common/{Dropdown,MobileSwipePanel}.svelte`, `i18n/index.ts`. Thin override: `utils/localizedContent.ts` (re-exports upstream; adds Persian-first prompt suggestions and makes `resolveLocalizedModelName` return the picker name with aliases, so every caller, including workspace pages, shows the same name).
+
+### Mobile-first UI (design mockup)
+
+- Phones (`$mobile`, under 768px) get the mockup layout; desktop keeps upstream's structure with the same palette. Shared pieces live in `src/dana/components/ui/` (`Sheet`, `Icon`) and `src/dana/components/ModelSheet.svelte`; `src/dana/lib/stores/chatChrome.ts` bridges the top bar and the composer's model selection.
+- `chat/Navbar.svelte` (override): menu | model pill | new chat | actions. The pill opens the model sheet. Desktop uses upstream's tab bar (`tabbed`), which has no pill, so `chat/ModelSelector.svelte` keeps upstream's `Selector` dropdown there (compare and pin stay desktop-only) and renders the sheet on phones.
+- `common/Dropdown.svelte` gained a `sheet` prop: on phones the content is a bottom sheet with scrim and grabber (used by the composer's `+` menu, `InputMenu`). Other menus can opt in with `sheet`.
+- The composer is one row on phones, done in `theme/components.css` by turning the footer into `display: contents`. If upstream restructures the `MessageInput` footer, check those selectors first.
+- Answers show no avatar or name (kept as screen-reader text); the user bubble is start-aligned. `common/FileItem.svelte` isolates file names with `<bdi>`.
+- Action menus (`Dropdown` with `closeOnSelect`: chat ⋯, sidebar chat menu) are bottom sheets on phones; delete rows are matched by their translated label and coloured as danger. Long-press on a chat row opens its sheet (`longPress` action in `ChatItem`).
+- Messages and the composer use a 768px column (CSS override of `max-w-[58rem]`); a disclaimer line shows under the desktop composer.
+- Desktop top bar stays upstream's tab strip (no model pill, Share and ⋯ as upstream); the model is chosen in the composer.
+- Not done on phones: message actions beyond the usual row scroll sideways instead of moving into a menu; the chat actions sheet and long-press on chat rows reuse upstream's menus.
 
 ### Merging an upstream release
 

@@ -13,11 +13,9 @@
 	import { updateFolderById } from '$lib/apis/folders';
 
 	import { hasConfiguredName, modelPickerName } from '$dana/lib/utils/modelNames';
-	import LanguageToggle from '$dana/components/common/LanguageToggle.svelte';
 	import { config, user, selectedFolder, recentChats, refreshRecentChats } from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
-		resolveLocalizedModelDescription,
 		resolveLocalizedModelPromptSuggestions,
 		resolveLocalizedPromptSuggestions
 	} from '$lib/utils/localizedContent';
@@ -116,9 +114,8 @@
 
 	$: models = selectedModels.map((id) => ($_models ?? []).find((m) => m.id === id));
 	$: selectedModel = atSelectedModel ?? models[selectedModelIdx];
-	$: selectedModelDescription =
-		$config?.license_metadata?.chat_placeholder_description ||
-		resolveLocalizedModelDescription(selectedModel, $i18n.language);
+	// The hero only welcomes the user; a licence may still set its own line under the heading.
+	$: selectedModelDescription = $config?.license_metadata?.chat_placeholder_description || '';
 
 	// The model's own suggestions come first, then recent chats, then the default suggestions.
 	$: modelSuggestionPrompts =
@@ -207,14 +204,8 @@
 <div
 	class="w-full {$selectedFolder
 		? 'flex h-full min-h-0 flex-col overflow-hidden'
-		: 'm-auto max-w-[58rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
+		: 'dana-empty m-auto max-w-[58rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
 >
-	{#if !$selectedFolder}
-		<div class="mb-6 flex justify-center">
-			<LanguageToggle />
-		</div>
-	{/if}
-
 	<!-- In a folder, temporary mode shows on the composer alone. -->
 	{#if $temporary && !$selectedFolder}
 		<Tooltip
@@ -260,7 +251,7 @@
 		</div>
 	{:else}
 		<div
-			class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
+			class="dana-empty-hero w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
 		>
 			<div class="w-full flex flex-col justify-center items-center">
 				<!-- The model is chosen from the composer toolbar; the hero only welcomes the user. -->
@@ -349,7 +340,7 @@
 		</div>
 
 		<div
-			class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
+			class="dana-empty-composer relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
 				? 'mt-2'
 				: ''}"
 		>
@@ -363,28 +354,17 @@
 			</div>
 		</div>
 
-		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
-			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
-			<div class="mx-5 min-h-[10.5rem]">
-				{#if !$temporary}
-					<ContinueFolders />
-				{/if}
-				{#if showRecentChats}
-					<div in:fade={{ duration: 150 }}>
-						<RecentChats chats={$recentChats} showIdentifier={!selectedSuggestionPrompts?.length} />
-					</div>
-				{:else if !waitingForRecentChats}
-					<div in:fade={{ duration: 150 }}>
-						<Suggestions
-							suggestionPrompts={selectedSuggestionPrompts}
-							inputValue={prompt}
-							{onSelect}
-							hideWhenTyping
-							fillOnly
-						/>
-					</div>
-				{/if}
-			</div>
+		<div class="dana-empty-suggest mx-auto max-w-3xl mt-3 w-full" in:fade={{ duration: 200, delay: 200 }}>
+			{#if !$temporary}
+				<ContinueFolders />
+			{/if}
+			<Suggestions
+				suggestionPrompts={selectedSuggestionPrompts}
+				inputValue={prompt}
+				{onSelect}
+				hideWhenTyping
+				fillOnly
+			/>
 		</div>
 	{/if}
 </div>

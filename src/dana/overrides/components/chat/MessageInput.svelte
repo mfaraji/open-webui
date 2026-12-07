@@ -2248,7 +2248,9 @@
 								: ''} {disabled && !isActive
 								? 'opacity-60'
 								: ''} transition px-0.5 bg-base-0/80 dark:bg-[color-mix(in_oklab,var(--color-base-850)_55%,var(--color-base-900))]/90 backdrop-blur-md dark:text-base-100"
-							dir={contentDirection($settings?.chatDirection)}
+							dir={$settings?.chatDirection && contentDirection($settings.chatDirection) !== 'auto'
+								? contentDirection($settings.chatDirection)
+								: undefined}
 						>
 							{#if atSelectedModel !== undefined}
 								<div class="px-2.5 pt-2.5 text-start w-full flex flex-col z-10">
@@ -3030,9 +3032,7 @@
 												bind:selectedModels
 												{onModelSelect}
 												showSetDefault={!history?.currentId}
-												placement="auto"
-												align="end"
-												triggerClassName="items-center gap-1.5 rounded-lg ps-2 pe-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+												{onTemporaryChange}
 											/>
 										</div>
 									{/if}
@@ -3226,6 +3226,10 @@
 						{#if $config?.license_metadata?.input_footer}
 							<div class=" text-xs text-base-500 text-center line-clamp-1 marked">
 								{@html DOMPurify.sanitize(marked($config?.license_metadata?.input_footer))}
+							</div>
+						{:else if !$mobile && !embedded}
+							<div class="dana-disclaimer">
+								{$i18n.t('LLMs can make mistakes. Verify important information.')}
 							</div>
 						{:else}
 							<div class="mb-0.5" />

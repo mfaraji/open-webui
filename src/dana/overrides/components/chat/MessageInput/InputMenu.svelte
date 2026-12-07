@@ -188,6 +188,7 @@
 <Dropdown
 	bind:show
 	{closeOnOutsideClick}
+	sheet
 	visualViewportAware
 	maxHeight={hasInternalList ? '18rem' : undefined}
 	contentClass="flex flex-col overflow-hidden!"

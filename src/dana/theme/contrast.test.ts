@@ -2,24 +2,44 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Reads the real tokens out of tokens.css so the palette has one source of truth,
- * then checks WCAG contrast for the text/background pairs the UI relies on.
+ * Reads the real tokens out of tokens.css and the generated ds-tokens.css so the palette has
+ * one source of truth, resolves `var()` references, then checks WCAG contrast for the
+ * text/background pairs the UI relies on.
  */
-const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
+const read = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8');
+const css = `${read('ds-tokens.css')}\n${read('tokens.css')}`;
 
-const block = (selector: string) => {
-	const start = css.indexOf(`${selector} {`);
-	if (start === -1) throw new Error(`Missing ${selector} block in tokens.css`);
-	return css.slice(start, css.indexOf('\n}', start));
+const declarations = (selector: string) => {
+	const out: Record<string, string> = {};
+	let from = 0;
+	for (;;) {
+		const start = css.indexOf(`\n${selector} {`, from);
+		if (start === -1) break;
+		const end = css.indexOf('\n}', start + 1);
+		for (const m of css.slice(start, end).matchAll(/--([a-z0-9-]+):\s*([^;]+?)\s*(?:!important)?;/g)) {
+			out[m[1]] = m[2];
+		}
+		from = end;
+	}
+	return out;
 };
 
-const tokens = (selector: string) =>
-	Object.fromEntries(
-		[...block(selector).matchAll(/--dana-([a-z-]+):\s*(#[0-9a-fA-F]{3,6})\s*;/g)].map((m) => [
-			m[1],
-			m[2]
-		])
+const resolveAll = (vars: Record<string, string>) => {
+	const resolve = (value: string, depth = 0): string => {
+		const ref = value.match(/^var\(--([a-z0-9-]+)\)$/);
+		if (!ref) return value;
+		if (depth > 8 || !(ref[1] in vars)) throw new Error(`Cannot resolve ${value}`);
+		return resolve(vars[ref[1]], depth + 1);
+	};
+	return Object.fromEntries(
+		Object.entries(vars)
+			.filter(([key]) => key.startsWith('dana-'))
+			.map(([key, value]) => [key.slice(5), resolve(value)])
 	) as Record<string, string>;
+};
+
+const tokens = (...selectors: string[]) =>
+	resolveAll(Object.assign({}, ...selectors.map((selector) => declarations(selector))));
 
 const expand = (hex: string) =>
 	hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;
@@ -38,8 +58,8 @@ export const contrast = (a: string, b: string) => {
 
 const themes = {
 	light: tokens(':root'),
-	dark: { ...tokens(':root'), ...tokens('.dark') },
-	oled: { ...tokens(':root'), ...tokens('.dark'), ...tokens(".dark[data-theme='oled']") }
+	dark: tokens(':root', '.dark'),
+	oled: tokens(':root', '.dark', ".dark[data-theme='oled']")
 };
 
 describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
@@ -76,11 +96,12 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
 	});
 });
 
-it('uses the specified light palette', () => {
+it('uses the design system light palette', () => {
 	expect(themes.light).toMatchObject({
-		canvas: '#f8f6f1',
-		surface: '#ffffff',
-		text: '#202624',
-		primary: '#0f6b60'
+		canvas: '#ffffff',
+		elevated: '#f4f4f4',
+		text: '#0d0d0d',
+		primary: '#0d0d0d',
+		'on-primary': '#ffffff'
 	});
 });
