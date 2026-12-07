@@ -1,70 +1,66 @@
 {
-	"src/lib/components/chat/Artifacts.svelte": {
-		"upstreamBlob": "423bf793b8a8bb22fc5a725af506cb7087a12cca",
-		"reason": "fork behaviour too large for hook lines"
-	},
-	"src/lib/components/chat/MessageInput.svelte": {
-		"upstreamBlob": "8232f77668a1b48ca9e18a56080c936b50dad1ce",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/chat/MessageInput/InputMenu.svelte": {
-		"upstreamBlob": "2afa6e71122ea35aab47866afd5a934a49577fda",
-		"reason": "fork behaviour too large for hook lines"
-	},
-	"src/lib/components/chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte": {
-		"upstreamBlob": "38e5dd144be26a3b9ecf0478e291ca728b3b3ed4",
-		"reason": "fork behaviour too large for hook lines"
-	},
-	"src/lib/components/chat/Messages/ResponseMessage.svelte": {
-		"upstreamBlob": "692f28e8d5010a05ba5127c7256e60be70ac8c3b",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/chat/Messages/UserMessage.svelte": {
-		"upstreamBlob": "8ac72335cf0ae12541d9fca627bab894ad60d533",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/chat/ModelSelector.svelte": {
-		"upstreamBlob": "da551aa343bf20a689851bbcc7bdebf0934d2b75",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/chat/Placeholder.svelte": {
-		"upstreamBlob": "ad4f11cfb82d50e7cc80097590c8ed5b1122d84f",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/chat/Settings/Integrations.svelte": {
-		"upstreamBlob": "ccb030d1f47f3f3831187895938f3ca29fe0e43b",
-		"reason": "fork behaviour too large for hook lines"
-	},
-	"src/lib/components/chat/Suggestions.svelte": {
-		"upstreamBlob": "b3afa53b3776d5fbe67d8d152e1bbd98fc41132d",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/common/Dropdown.svelte": {
-		"upstreamBlob": "5543e6a6bbc19b2559b257d2c5fe887662429cbd",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/common/MobileSwipePanel.svelte": {
-		"upstreamBlob": "e6c51878e802fd35ef6012a47141fd9deb242c0a",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/layout/Sidebar.svelte": {
-		"upstreamBlob": "5674ecd41533f2534bc6c9c77ef53517710c5b88",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/layout/Sidebar/ChatItem.svelte": {
-		"upstreamBlob": "0ec0952f583388600e08b2c348902feb6eae7572",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/components/layout/Sidebar/UserMenu.svelte": {
-		"upstreamBlob": "a5bf286aff53c0243728a22fd2d99c8b0daa82f6",
-		"reason": "redesign target (Phase 3); today's fork behaviour"
-	},
-	"src/lib/i18n/index.ts": {
-		"upstreamBlob": "48b8a4f9b93f28719ac5320a62682f5109021b96",
-		"reason": "fork behaviour too large for hook lines"
-	},
-	"src/lib/utils/localizedContent.ts": {
-		"upstreamBlob": "abb70a3bb97b49b1df13e7242261cebf25cab458",
-		"reason": "prompt suggestions + model picker names"
-	}
+  "src/lib/components/chat/Artifacts.svelte": {
+    "upstreamBlob": "f0a868ecde895f365e184d546f71ef0d4c40ac28",
+    "reason": "message HTML previews follow the theme (Dana)"
+  },
+  "src/lib/components/chat/MessageInput.svelte": {
+    "upstreamBlob": "d0ca554e366fdecdc3f7a16b8906ffb264ffd25c",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/chat/MessageInput/InputMenu.svelte": {
+    "upstreamBlob": "de7f12bc1164403e062bb45b92eba7b6b73f3a88",
+    "reason": "fork behaviour too large for hook lines"
+  },
+  "src/lib/components/chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte": {
+    "upstreamBlob": "38e5dd144be26a3b9ecf0478e291ca728b3b3ed4",
+    "reason": "fork behaviour too large for hook lines"
+  },
+  "src/lib/components/chat/Messages/ResponseMessage.svelte": {
+    "upstreamBlob": "d4384ab057cf4d469cc9601fe791afe6645ec765",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/chat/Messages/UserMessage.svelte": {
+    "upstreamBlob": "bc5f9905f8665f74a410cfa7e715634ce8379ece",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/chat/ModelSelector.svelte": {
+    "upstreamBlob": "dd4160f0605f6fc35174e1cd1bac7863d1935bb9",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/chat/Placeholder.svelte": {
+    "upstreamBlob": "7be86e159c0269ab8e93aa86520e6ab40be654da",
+    "reason": "Dana welcome heading, composer-toolbar model picker, fill-only suggestions"
+  },
+  "src/lib/components/chat/Suggestions.svelte": {
+    "upstreamBlob": "f2f3d0e1022085d7cd964d0d1aeb6579f98a0205",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/common/Dropdown.svelte": {
+    "upstreamBlob": "b87794afba6e617eaa1f399bee52732ec06736b9",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/common/MobileSwipePanel.svelte": {
+    "upstreamBlob": "e6c51878e802fd35ef6012a47141fd9deb242c0a",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/layout/Sidebar.svelte": {
+    "upstreamBlob": "dad09ca18e6b8579b03c9165de558f68b32c7d1e",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/layout/Sidebar/ChatItem.svelte": {
+    "upstreamBlob": "0e7eec6eacb44a32a986288d5a1a77d58910d0d8",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/components/layout/Sidebar/UserMenu.svelte": {
+    "upstreamBlob": "41344ba49c82468d28c06d53c3c7422e4ae94c11",
+    "reason": "redesign target (Phase 3); today's fork behaviour"
+  },
+  "src/lib/i18n/index.ts": {
+    "upstreamBlob": "dd3645738a250719cacde96d6bd85b68cebe86a9",
+    "reason": "fork behaviour too large for hook lines"
+  },
+  "src/lib/utils/localizedContent.ts": {
+    "upstreamBlob": "abb70a3bb97b49b1df13e7242261cebf25cab458",
+    "reason": "prompt suggestions + model picker names"
+  }
 }

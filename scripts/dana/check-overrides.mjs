@@ -5,6 +5,8 @@
  *   node scripts/dana/check-overrides.mjs                 # report drift (exit 1 on problems)
  *   node scripts/dana/check-overrides.mjs --adopt <src/lib/path> [--reason "..."]
  *        [--from-ref <ref>] [--upstream-ref <ref>]
+ *   node scripts/dana/check-overrides.mjs --rebase <src/lib/path>
+ *        (3-way merge upstream's change since the recorded blob into the override; conflicts get markers)
  *   node scripts/dana/check-overrides.mjs --record <src/lib/path> [--reason "..."] [--upstream-ref <ref>]
  *        (register a hand-written override without copying anything)
  *
@@ -14,6 +16,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +57,41 @@ function relocateImports(source, upstreamPath) {
 			return abs.startsWith(LIB) ? `${pre}${q}$lib/${abs.slice(LIB.length)}${q}` : m;
 		}
 	);
+}
+
+if (args[0] === '--rebase') {
+	const rel = args[1];
+	const { transform } = await import('./rtl-codemod.mjs');
+	const m = readManifest();
+	const entry = m[rel];
+	if (!entry) {
+		console.error(`${rel} is not in the manifest`);
+		process.exit(2);
+	}
+	const target = path.join(overridesDir, rel.slice(LIB.length));
+	const norm = (text) => transform(rel, relocateImports(text, rel));
+	const oldUpstream = execFileSync('git', ['cat-file', 'blob', entry.upstreamBlob], {
+		cwd: root,
+		encoding: 'utf8',
+		maxBuffer: 1 << 28
+	});
+	const newUpstream = fs.readFileSync(path.join(root, rel), 'utf8');
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dana-rebase-'));
+	fs.writeFileSync(path.join(tmp, 'base'), norm(oldUpstream));
+	fs.writeFileSync(path.join(tmp, 'theirs'), norm(newUpstream));
+	fs.copyFileSync(target, path.join(tmp, 'ours'));
+	let conflicts = 0;
+	try {
+		execFileSync('git', ['merge-file', '-L', 'override', '-L', 'old upstream', '-L', 'new upstream',
+			path.join(tmp, 'ours'), path.join(tmp, 'base'), path.join(tmp, 'theirs')]);
+	} catch (e) {
+		conflicts = e.status ?? 1;
+	}
+	fs.copyFileSync(path.join(tmp, 'ours'), target);
+	m[rel] = { ...entry, upstreamBlob: git('hash-object', rel) };
+	writeManifest(m);
+	console.log(`${conflicts ? `CONFLICTS(${conflicts})` : 'merged   '} ${rel}`);
+	process.exit(0);
 }
 
 if (args[0] === '--record') {

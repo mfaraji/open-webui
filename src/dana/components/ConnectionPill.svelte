@@ -1,6 +1,6 @@
 <script lang="ts">
 	import i18n from '$lib/i18n';
-	import { socketConnected } from '$lib/stores';
+	import { socketLost } from '$lib/stores';
 
 	/** True once the layout has decided the outage is real (not a resume from background). */
 	export let warned = false;
@@ -8,7 +8,7 @@
 </script>
 
 <!-- A persistent pill instead of a toast that disappears while still offline. -->
-{#if warned && !$socketConnected}
+{#if warned && $socketLost}
 	<div
 		role="status"
 		aria-live="polite"

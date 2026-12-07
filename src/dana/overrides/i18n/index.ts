@@ -3,13 +3,19 @@ import resourcesToBackend from 'i18next-resources-to-backend';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import type { i18n as i18nType } from 'i18next';
 import { writable } from 'svelte/store';
-import dayjs, { getDayjsLocale } from '$lib/dayjs';
+import dayjs, { loadDayjsLocale } from '$lib/dayjs';
 import type { I18nOverrides } from '$lib/utils/translationDictionary';
 
 import { assembleSettingsTranslations } from '$lib/i18n/settings-translations';
 import languages from '$lib/i18n/locales/languages.json';
 
 let overrides: I18nOverrides = {};
+let dayjsLocale: Promise<void> = Promise.resolve();
+// Resolve language switches only once dates can be localized too.
+const withDayjsLocale = async <T>(value: T) => {
+	await dayjsLocale;
+	return value;
+};
 
 import danaEnUS from '$dana/i18n/en-US.json';
 import danaFaIR from '$dana/i18n/fa-IR.json';
@@ -63,7 +69,12 @@ const createI18nStore = (i18n: i18nType) => {
 	});
 	i18n.on('added', () => i18nWritable.set(i18n));
 	i18n.on('languageChanged', (lang) => {
-		dayjs.locale(getDayjsLocale(lang));
+		// The locale file loads on demand; update the store again once dates can be localized.
+		dayjsLocale = loadDayjsLocale(lang).then((locale) => {
+			if (i18n.language !== lang) return;
+			dayjs.locale(locale);
+			i18nWritable.set(i18n);
+		});
 		i18nWritable.set(i18n);
 		applyDocumentLocale(lang);
 	});
@@ -128,7 +139,8 @@ export const initI18n = (defaultLocale?: string, value: I18nOverrides = {}) => {
 			interpolation: {
 				escapeValue: false // not needed for svelte as it escapes by default
 			}
-		});
+		})
+		.then(withDayjsLocale);
 };
 
 const i18n = createI18nStore(i18next);
@@ -139,7 +151,9 @@ export const getLanguages = async () => languages;
 let languageChange = Promise.resolve();
 export const changeLanguage = (lang: string) => {
 	saveExplicitLocale(lang);
-	const change = languageChange.then(() => i18next.changeLanguage(toBundleCode(lang)));
+	const change = languageChange
+		.then(() => i18next.changeLanguage(toBundleCode(lang)))
+		.then(withDayjsLocale);
 	languageChange = change.then(
 		() => {},
 		() => {}
