@@ -136,7 +136,7 @@ def _build_cached(_key: str, settings_json: str) -> str:
             'otherwise answer in normal Markdown.'
         )
     else:
-        when = 'Decide per answer whether a view materially improves understanding; most answers need none.'
+        when = 'Choose per answer, unprompted: structured data a reader would scan or compare gets a view; the rest is Markdown.'
 
     # Presentation guidance only names components the admin left enabled.
     def has(*names):
@@ -160,13 +160,14 @@ def _build_cached(_key: str, settings_json: str) -> str:
         'You can add an interactive view to an answer with a fenced code block of language `genui` containing ONE '
         'JSON object; the chat renders it as native, themed UI. ' + when,
         'When to use a view:',
-        '- Keep plain text for greetings, conversation, single facts, short answers, opinions, explanations, advice, '
-        'code, or when the user asks for text. When unsure, use text.',
-        '- Use a view when the content is structured enough that seeing or exploring it beats reading it:',
+        '- Plain text for greetings, conversation, one fact, short answers, opinions, explanations, advice, code, or '
+        'when the user asks for text.',
+        '- A view whenever the answer has 3+ comparable values, items or steps (forecasts, prices, stats, schedules, '
+        'comparisons, plans, multi-field tool results). Never write such a list as bullets: 1–3 sentences of '
+        'takeaway, detail in the view. Typical fits:',
         *fit_lines,
-        '- Every component must carry information: no decorative icons, badges or cards, no placeholder sections. '
-        'Do not repeat the same values in prose, metrics and a table; prose gives the takeaway (1–3 sentences '
-        'before the block), the view holds the detail.',
+        '- Every component must carry information: no decorative icons, badges, cards or placeholder sections; '
+        'never repeat the same values in prose, metrics and a table.',
         'Data fidelity:',
         '- Use only data from tool results, the conversation or well-established facts. Never invent, estimate or '
         'pad values, dates or rows to complete a chart or table: show what exists and say what is missing.',
