@@ -57,6 +57,15 @@ Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --h
 
 Copied verbatim from upstream with Dana changes (Phase 3 of the redesign rewrites most of these): `layout/Sidebar.svelte`, `layout/Sidebar/{ChatItem,UserMenu}.svelte`, `chat/{MessageInput,Placeholder,Suggestions,ModelSelector,Artifacts}.svelte`, `chat/MessageInput/InputMenu.svelte`, `chat/Messages/{UserMessage,ResponseMessage}.svelte`, `chat/Messages/Markdown/MarkdownInlineTokens/TextToken.svelte`, `common/{Dropdown,MobileSwipePanel}.svelte`, `i18n/index.ts`. Thin override: `utils/localizedContent.ts` (re-exports upstream; adds Persian-first prompt suggestions and makes `resolveLocalizedModelName` return the picker name with aliases, so every caller, including workspace pages, shows the same name).
 
+### Mobile-first UI (design mockup)
+
+- Phones (`$mobile`, under 768px) get the mockup layout; desktop keeps upstream's structure with the same palette. Shared pieces live in `src/dana/components/ui/` (`Sheet`, `Icon`) and `src/dana/components/ModelSheet.svelte`; `src/dana/lib/stores/chatChrome.ts` bridges the top bar and the composer's model selection.
+- `chat/Navbar.svelte` (override): menu | model pill | new chat | actions. The pill opens the model sheet. Desktop uses upstream's tab bar (`tabbed`), which has no pill, so `chat/ModelSelector.svelte` keeps upstream's `Selector` dropdown there (compare and pin stay desktop-only) and renders the sheet on phones.
+- `common/Dropdown.svelte` gained a `sheet` prop: on phones the content is a bottom sheet with scrim and grabber (used by the composer's `+` menu, `InputMenu`). Other menus can opt in with `sheet`.
+- The composer is one row on phones, done in `theme/components.css` by turning the footer into `display: contents`. If upstream restructures the `MessageInput` footer, check those selectors first.
+- Answers show no avatar or name (kept as screen-reader text); the user bubble is start-aligned. `common/FileItem.svelte` isolates file names with `<bdi>`.
+- Not done on phones: message actions beyond the usual row scroll sideways instead of moving into a menu; the chat actions sheet and long-press on chat rows reuse upstream's menus.
+
 ### Merging an upstream release
 
 1. `git merge --no-ff vX.Y.Z` on `upgrade/open-webui-vX.Y.Z`.

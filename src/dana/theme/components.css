@@ -449,3 +449,21 @@ body > .dana-sheet-scrim {
 	z-index: 9998;
 	background: var(--ds-scrim);
 }
+
+/* ---------- Messages ---------- */
+/* Answer actions are touch targets on phones; the row scrolls sideways when more actions exist. */
+@media (pointer: coarse), (max-width: 767px) {
+	#response-content-container ~ div .buttons button,
+	.buttons button.copy-response-button,
+	.buttons button.regenerate-response-button {
+		min-width: var(--ds-touch-target);
+		min-height: var(--ds-touch-target);
+	}
+	.buttons {
+		gap: 0;
+		scrollbar-width: none;
+	}
+}
+.buttons button svg {
+	flex: none;
+}

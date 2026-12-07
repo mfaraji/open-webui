@@ -43,6 +43,10 @@
 		"upstreamBlob": "b87794afba6e617eaa1f399bee52732ec06736b9",
 		"reason": "redesign target (Phase 3); today's fork behaviour"
 	},
+	"src/lib/components/common/FileItem.svelte": {
+		"upstreamBlob": "06a8a6a105f8c6234b1059a5566efa883acd7e10",
+		"reason": ""
+	},
 	"src/lib/components/common/MobileSwipePanel.svelte": {
 		"upstreamBlob": "e6c51878e802fd35ef6012a47141fd9deb242c0a",
 		"reason": "redesign target (Phase 3); today's fork behaviour"
