@@ -366,7 +366,9 @@ button.dana-sheet-row:hover,
 		align-items: center;
 		gap: 2px;
 		min-height: var(--ds-composer-height);
-		padding: 0 6px;
+		/* Vertical padding keeps the 44px buttons centred in the first row even when a badge
+		   row (web search, Generative UI…) wraps underneath: 6 + 44 + 6 = the 56px composer. */
+		padding: 6px;
 		border-radius: 28px;
 		box-sizing: border-box;
 	}
@@ -397,6 +399,11 @@ button.dana-sheet-row:hover,
 	#message-input-container > div:last-child > div:nth-child(2) {
 		order: 3;
 		flex: 0 0 100%;
+		padding-inline: 6px;
+	}
+	/* No badges: the empty group must not open a second row. */
+	#message-input-container > div:last-child > div:nth-child(2):empty {
+		display: none;
 	}
 	/* End group: dictate and voice/send; advanced controls stay on larger screens. */
 	#message-input-container > div:last-child > div:last-child {
