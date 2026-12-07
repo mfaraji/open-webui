@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-astra__02-financials-json__0",
+ "scenario": "02-financials-json",
+ "model": "gpt-6.2-astra",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 890,
+ "pageLoadMs": 6287,
+ "heapMB": 21.69,
+ "domNodes": 989,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

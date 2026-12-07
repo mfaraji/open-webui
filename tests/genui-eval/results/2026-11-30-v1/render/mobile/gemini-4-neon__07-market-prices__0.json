@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__07-market-prices__0",
+ "scenario": "07-market-prices",
+ "model": "gemini-4-neon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 563,
+ "pageLoadMs": 5886,
+ "heapMB": 23.4,
+ "domNodes": 1116,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

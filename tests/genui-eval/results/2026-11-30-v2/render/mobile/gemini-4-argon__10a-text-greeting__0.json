@@ -1,0 +1,24 @@
+{
+ "key": "gemini-4-argon__10a-text-greeting__0",
+ "scenario": "10a-text-greeting",
+ "model": "gemini-4-argon",
+ "project": "mobile",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 3877,
+ "heapMB": 20.05,
+ "domNodes": 346,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

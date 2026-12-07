@@ -1,0 +1,59 @@
+{
+ "id": "01-weather-text",
+ "title": "Weather returned as plain text → forecast dashboard",
+ "category": "weather",
+ "source": "text",
+ "messages": [
+  {
+   "role": "user",
+   "content": "What's the weather like in Tabriz today and for the next few days?"
+  }
+ ],
+ "tool": {
+  "name": "get_weather",
+  "description": "Current conditions and 5-day forecast for a city (plain text).",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "city": {
+     "type": "string"
+    },
+    "days": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "city"
+   ]
+  },
+  "arguments": {
+   "city": "Tabriz",
+   "days": 5
+  },
+  "output": "Weather for Tabriz, IR (source: OpenMeteo, updated 2026-11-30 09:40 local)\nNow: 4°C, feels like 1°C, partly cloudy. Humidity 71%. Wind NE 14 km/h. UV index 1.\nToday: high 9°C / low -2°C, 10% chance of precipitation. Sunrise 07:02, sunset 16:51.\nForecast:\n- Mon Dec 1: high 7°C, low -3°C, light snow showers, precipitation 60%\n- Tue Dec 2: high 5°C, low -4°C, snow, precipitation 80%\n- Wed Dec 3: high 6°C, low -5°C, cloudy, precipitation 20%\n- Thu Dec 4: high 8°C, low -3°C, sunny, precipitation 0%\n- Fri Dec 5: high 10°C, low -1°C, sunny, precipitation 0%\nAlert: Road ice warning from Mon 18:00 to Wed 10:00."
+ },
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "metric",
+   "chart",
+   "table",
+   "timeline"
+  ],
+  "facts": [
+   "4",
+   "9",
+   "-2",
+   "09:40",
+   "ice"
+  ],
+  "derived": [],
+  "interactions": {
+   "preferred_actions": [
+    "tool",
+    "prompt"
+   ]
+  },
+  "$comment": "Core facts only: current temperature, today's high/low, update time and the alert. Humidity, wind and UV are optional detail."
+ }
+}

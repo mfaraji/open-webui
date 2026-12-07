@@ -52,6 +52,7 @@
 	import AdminWebSearch from '$lib/components/admin/Settings/WebSearch.svelte';
 	import AdminCodeExecution from '$lib/components/admin/Settings/CodeExecution.svelte';
 	import AdminPipelines from '$lib/components/admin/Settings/Pipelines.svelte';
+	import AdminGenUI from '$lib/genui/admin/GenUISettings.svelte';
 	import AdminInterface from '$lib/components/admin/Settings/Interface.svelte';
 	import AdminAudio from '$lib/components/admin/Settings/Audio.svelte';
 	import AdminImages from '$lib/components/admin/Settings/Images.svelte';
@@ -166,6 +167,7 @@
 		'admin:images': $i18n.t('Tools'),
 		'admin:web': $i18n.t('Tools'),
 		'admin:code-execution': $i18n.t('Tools'),
+		'admin:genui': $i18n.t('Tools'),
 		'admin:pipelines': $i18n.t('Tools'),
 		'admin:analytics': $i18n.t('Quality'),
 		'admin:db': $i18n.t('Data')
@@ -330,6 +332,12 @@
 			titleKey: 'settings.admin.codeExecution.title',
 			title: $i18n.t('settings.admin.codeExecution.title'),
 			searchPrefixes: ['settings.admin.codeExecution.']
+		},
+		{
+			id: 'admin:genui',
+			titleKey: 'Generative UI',
+			title: $i18n.t('Generative UI'),
+			searchPrefixes: []
 		},
 		{
 			id: 'admin:pipelines',
@@ -878,6 +886,8 @@
 						toast.success($i18n.t('Settings saved successfully!'));
 					}}
 				/>
+			{:else if selectedTab === 'admin:genui'}
+				<AdminGenUI />
 			{:else if selectedTab === 'admin:interface'}
 				<AdminInterface
 					saveHandler={() => {

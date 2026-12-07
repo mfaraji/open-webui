@@ -1,0 +1,502 @@
+{
+	"$comment": "Generative UI protocol v1 component catalog. Single source of truth for the TypeScript renderer/validator (src/lib/genui), the Python validator, the model instructions and the admin component list. Changes must stay additive within v1.",
+	"version": 1,
+	"fence": "genui",
+	"limits": {
+		"maxBytes": 65536,
+		"maxNodes": 300,
+		"maxDepth": 12,
+		"maxString": 2000,
+		"maxMarkdown": 8000,
+		"maxRows": 500,
+		"maxPoints": 2000,
+		"maxListItems": 200,
+		"maxActions": 30,
+		"maxStateKeys": 50,
+		"maxBlocksPerMessage": 8
+	},
+	"tones": ["neutral", "muted", "accent", "info", "success", "warning", "danger"],
+	"formats": ["number", "integer", "percent", "compact", "currency", "date", "time", "datetime", "duration"],
+	"icons": [
+		"sun", "moon", "cloud", "cloud-sun", "cloud-rain", "cloud-snow", "cloud-lightning", "fog", "wind",
+		"droplet", "thermometer", "umbrella", "sunrise", "sunset",
+		"arrow-up", "arrow-down", "arrow-left", "arrow-right", "trend-up", "trend-down",
+		"check", "x", "alert", "info", "help", "star", "heart", "clock", "calendar", "map-pin",
+		"home", "user", "users", "mail", "phone", "link", "external", "money", "chart", "cart",
+		"tag", "briefcase", "book", "file", "folder", "search", "settings", "bell", "lock", "globe",
+		"zap", "battery", "car", "plane", "train", "food", "coffee", "gift", "flag", "trophy",
+		"fire", "leaf", "music", "camera", "play", "plus", "minus", "refresh", "download", "edit",
+		"trash", "eye", "filter", "list", "grid", "activity", "shield", "wifi", "bed", "health"
+	],
+	"common": {
+		"id": { "type": "id", "desc": "optional stable id" },
+		"when": { "type": "when", "desc": "show only when a state condition holds" },
+		"a11y": { "type": "a11y", "desc": "{label, description, live: off|polite}" },
+		"hide": { "type": "enum", "values": ["narrow", "wide"], "desc": "hide on narrow (<480px) or wide containers" },
+		"span": { "type": "number", "min": 1, "max": 6, "desc": "column span inside grid" }
+	},
+	"components": {
+		"card": {
+			"category": "layout",
+			"desc": "bordered container",
+			"children": true,
+			"props": {
+				"title": { "type": "text" },
+				"subtitle": { "type": "text" },
+				"icon": { "type": "icon" },
+				"tone": { "type": "tone" }
+			}
+		},
+		"stack": {
+			"category": "layout",
+			"desc": "vertical layout",
+			"children": true,
+			"props": {
+				"gap": { "type": "enum", "values": ["none", "xs", "sm", "md", "lg"] },
+				"align": { "type": "enum", "values": ["start", "center", "end", "stretch"] }
+			}
+		},
+		"row": {
+			"category": "layout",
+			"desc": "horizontal layout; wraps on narrow screens",
+			"children": true,
+			"props": {
+				"gap": { "type": "enum", "values": ["none", "xs", "sm", "md", "lg"] },
+				"align": { "type": "enum", "values": ["start", "center", "end", "stretch", "baseline"] },
+				"justify": { "type": "enum", "values": ["start", "center", "end", "between", "around"] },
+				"wrap": { "type": "boolean" }
+			}
+		},
+		"grid": {
+			"category": "layout",
+			"desc": "responsive grid; cols is a number or {base,sm,md,lg} by container width",
+			"children": true,
+			"props": {
+				"cols": { "type": "cols" },
+				"gap": { "type": "enum", "values": ["none", "xs", "sm", "md", "lg"] }
+			}
+		},
+		"tabs": {
+			"category": "layout",
+			"desc": "tabbed panels",
+			"children": false,
+			"props": {
+				"tabs": {
+					"type": "list",
+					"required": true,
+					"maxItems": 12,
+					"fields": {
+						"label": { "type": "text", "required": true },
+						"icon": { "type": "icon" },
+						"children": { "type": "nodes", "required": true }
+					}
+				},
+				"bind": { "type": "key", "desc": "state key holding the selected tab index" }
+			}
+		},
+		"collapsible": {
+			"category": "layout",
+			"desc": "expandable section",
+			"children": true,
+			"props": {
+				"title": { "type": "text", "required": true },
+				"open": { "type": "boolean" }
+			}
+		},
+		"divider": {
+			"category": "layout",
+			"desc": "separator line",
+			"children": false,
+			"props": { "label": { "type": "text" } }
+		},
+		"carousel": {
+			"category": "layout",
+			"desc": "horizontally scrolling slides (each child is a slide)",
+			"children": true,
+			"props": { "perView": { "type": "number", "min": 1, "max": 4 } }
+		},
+		"chart": {
+			"category": "data",
+			"desc": "line/bar/area/pie/doughnut/scatter chart",
+			"children": false,
+			"props": {
+				"kind": { "type": "enum", "required": true, "values": ["line", "bar", "area", "pie", "doughnut", "scatter"] },
+				"title": { "type": "text" },
+				"labels": { "type": "strings", "desc": "x-axis categories (or slice names for pie)" },
+				"series": {
+					"type": "list",
+					"required": true,
+					"maxItems": 12,
+					"fields": {
+						"name": { "type": "text" },
+						"data": { "type": "values", "required": true, "desc": "numbers aligned with labels; scatter uses [[x,y],...]" },
+						"tone": { "type": "tone" }
+					}
+				},
+				"stacked": { "type": "boolean" },
+				"horizontal": { "type": "boolean" },
+				"unit": { "type": "text" },
+				"xLabel": { "type": "text" },
+				"yLabel": { "type": "text" },
+				"format": { "type": "format" },
+				"height": { "type": "enum", "values": ["sm", "md", "lg"] },
+				"legend": { "type": "boolean" }
+			}
+		},
+		"metric": {
+			"category": "data",
+			"desc": "key number with label, unit and change",
+			"children": false,
+			"props": {
+				"label": { "type": "text", "required": true },
+				"value": { "type": "text", "required": true },
+				"unit": { "type": "text" },
+				"format": { "type": "format" },
+				"delta": { "type": "text" },
+				"trend": { "type": "enum", "values": ["up", "down", "flat"] },
+				"sentiment": { "type": "enum", "values": ["positive", "negative", "neutral"] },
+				"icon": { "type": "icon" },
+				"tone": { "type": "tone" },
+				"caption": { "type": "text" }
+			}
+		},
+		"progress": {
+			"category": "data",
+			"desc": "progress bar",
+			"children": false,
+			"props": {
+				"value": { "type": "number", "required": true },
+				"max": { "type": "number" },
+				"label": { "type": "text" },
+				"tone": { "type": "tone" },
+				"showValue": { "type": "boolean" },
+				"format": { "type": "format" }
+			}
+		},
+		"gauge": {
+			"category": "data",
+			"desc": "semicircle gauge",
+			"children": false,
+			"props": {
+				"value": { "type": "number", "required": true },
+				"min": { "type": "number" },
+				"max": { "type": "number" },
+				"label": { "type": "text" },
+				"unit": { "type": "text" },
+				"format": { "type": "format" },
+				"thresholds": {
+					"type": "list",
+					"maxItems": 6,
+					"fields": {
+						"value": { "type": "number", "required": true },
+						"tone": { "type": "tone", "required": true }
+					}
+				}
+			}
+		},
+		"table": {
+			"category": "data",
+			"desc": "sortable table; good for comparisons (true/false cells show as check/cross)",
+			"children": false,
+			"props": {
+				"columns": {
+					"type": "list",
+					"required": true,
+					"maxItems": 20,
+					"fields": {
+						"label": { "type": "text", "required": true },
+						"align": { "type": "enum", "values": ["start", "center", "end"] },
+						"format": { "type": "format" },
+						"highlight": { "type": "boolean" }
+					}
+				},
+				"rows": { "type": "rows", "required": true, "desc": "array of arrays aligned with columns" },
+				"caption": { "type": "text" },
+				"sortable": { "type": "boolean" },
+				"search": { "type": "boolean", "desc": "show a filter box above the rows" },
+				"maxRows": { "type": "number", "min": 1, "max": 500, "desc": "rows shown before 'show more'" }
+			}
+		},
+		"timeline": {
+			"category": "data",
+			"desc": "ordered events",
+			"children": false,
+			"props": {
+				"items": {
+					"type": "list",
+					"required": true,
+					"fields": {
+						"time": { "type": "text" },
+						"title": { "type": "text", "required": true },
+						"description": { "type": "text" },
+						"tone": { "type": "tone" },
+						"icon": { "type": "icon" }
+					}
+				}
+			}
+		},
+		"calendar": {
+			"category": "data",
+			"desc": "month calendar with events",
+			"children": false,
+			"props": {
+				"month": { "type": "date", "desc": "YYYY-MM shown first" },
+				"events": {
+					"type": "list",
+					"fields": {
+						"date": { "type": "date", "required": true },
+						"title": { "type": "text", "required": true },
+						"time": { "type": "text" },
+						"tone": { "type": "tone" }
+					}
+				},
+				"bind": { "type": "key", "desc": "state key receiving the selected date" },
+				"on": { "type": "events", "values": ["change"] }
+			}
+		},
+		"kv": {
+			"category": "data",
+			"desc": "key/value details list",
+			"children": false,
+			"props": {
+				"items": {
+					"type": "list",
+					"required": true,
+					"fields": {
+						"label": { "type": "text", "required": true },
+						"value": { "type": "text", "required": true },
+						"icon": { "type": "icon" }
+					}
+				},
+				"cols": { "type": "number", "min": 1, "max": 3 }
+			}
+		},
+		"text": {
+			"category": "content",
+			"desc": "plain text",
+			"children": false,
+			"props": {
+				"value": { "type": "text", "required": true },
+				"tone": { "type": "tone" },
+				"size": { "type": "enum", "values": ["xs", "sm", "md", "lg", "xl"] },
+				"weight": { "type": "enum", "values": ["normal", "medium", "bold"] },
+				"align": { "type": "enum", "values": ["start", "center", "end"] }
+			}
+		},
+		"heading": {
+			"category": "content",
+			"desc": "section heading",
+			"children": false,
+			"props": {
+				"text": { "type": "text", "required": true },
+				"level": { "type": "number", "min": 2, "max": 4 }
+			}
+		},
+		"markdown": {
+			"category": "content",
+			"desc": "rich text in Markdown (no nested genui)",
+			"children": false,
+			"props": { "text": { "type": "markdown", "required": true } }
+		},
+		"image": {
+			"category": "content",
+			"desc": "image (https URL)",
+			"children": false,
+			"props": {
+				"src": { "type": "image", "required": true },
+				"alt": { "type": "text" },
+				"caption": { "type": "text" },
+				"fit": { "type": "enum", "values": ["cover", "contain"] },
+				"aspect": { "type": "enum", "values": ["auto", "square", "video", "wide"] }
+			}
+		},
+		"icon": {
+			"category": "content",
+			"desc": "icon from the built-in set",
+			"children": false,
+			"props": {
+				"name": { "type": "icon", "required": true },
+				"tone": { "type": "tone" },
+				"size": { "type": "enum", "values": ["sm", "md", "lg", "xl"] },
+				"label": { "type": "text" }
+			}
+		},
+		"badge": {
+			"category": "content",
+			"desc": "small status label",
+			"children": false,
+			"props": {
+				"text": { "type": "text", "required": true },
+				"tone": { "type": "tone" },
+				"icon": { "type": "icon" }
+			}
+		},
+		"link": {
+			"category": "content",
+			"desc": "external https link",
+			"children": false,
+			"props": {
+				"text": { "type": "text", "required": true },
+				"url": { "type": "url", "required": true }
+			}
+		},
+		"code": {
+			"category": "content",
+			"desc": "highlighted code block",
+			"children": false,
+			"props": {
+				"code": { "type": "markdown", "required": true },
+				"lang": { "type": "string" }
+			}
+		},
+		"diagram": {
+			"category": "content",
+			"desc": "mermaid or vega-lite diagram source",
+			"children": false,
+			"props": {
+				"syntax": { "type": "enum", "required": true, "values": ["mermaid", "vega-lite"] },
+				"source": { "type": "markdown", "required": true }
+			}
+		},
+		"button": {
+			"category": "input",
+			"desc": "button running a registered action",
+			"children": false,
+			"props": {
+				"label": { "type": "text", "required": true },
+				"icon": { "type": "icon" },
+				"variant": { "type": "enum", "values": ["primary", "secondary", "ghost", "danger"] },
+				"on": { "type": "events", "values": ["click"], "required": true }
+			}
+		},
+		"checkbox": {
+			"category": "input",
+			"desc": "checkbox bound to a state key",
+			"children": false,
+			"props": {
+				"label": { "type": "text", "required": true },
+				"bind": { "type": "key", "required": true },
+				"on": { "type": "events", "values": ["change"] }
+			}
+		},
+		"slider": {
+			"category": "input",
+			"desc": "range slider bound to a state key",
+			"children": false,
+			"props": {
+				"label": { "type": "text" },
+				"bind": { "type": "key", "required": true },
+				"min": { "type": "number" },
+				"max": { "type": "number" },
+				"step": { "type": "number" },
+				"unit": { "type": "text" },
+				"format": { "type": "format" },
+				"on": { "type": "events", "values": ["change"] }
+			}
+		},
+		"select": {
+			"category": "input",
+			"desc": "dropdown bound to a state key",
+			"children": false,
+			"props": {
+				"label": { "type": "text" },
+				"bind": { "type": "key", "required": true },
+				"options": { "type": "options", "required": true },
+				"placeholder": { "type": "text" },
+				"on": { "type": "events", "values": ["change"] }
+			}
+		},
+		"date": {
+			"category": "input",
+			"desc": "date/time picker bound to a state key",
+			"children": false,
+			"props": {
+				"label": { "type": "text" },
+				"bind": { "type": "key", "required": true },
+				"mode": { "type": "enum", "values": ["date", "time", "datetime"] },
+				"min": { "type": "date" },
+				"max": { "type": "date" },
+				"on": { "type": "events", "values": ["change"] }
+			}
+		},
+		"input": {
+			"category": "input",
+			"desc": "text input bound to a state key",
+			"children": false,
+			"props": {
+				"label": { "type": "text" },
+				"bind": { "type": "key", "required": true },
+				"placeholder": { "type": "text" },
+				"multiline": { "type": "boolean" },
+				"inputType": { "type": "enum", "values": ["text", "number"] },
+				"maxLength": { "type": "number", "min": 1, "max": 2000 }
+			}
+		},
+		"form": {
+			"category": "input",
+			"desc": "groups inputs; submit runs a registered action (use {{key}} in its prompt)",
+			"children": true,
+			"props": {
+				"submitLabel": { "type": "text" },
+				"on": { "type": "events", "values": ["submit"], "required": true }
+			}
+		},
+		"segmented": {
+			"category": "input",
+			"desc": "segmented toggle bound to a state key",
+			"children": false,
+			"props": {
+				"label": { "type": "text" },
+				"bind": { "type": "key", "required": true },
+				"options": { "type": "options", "required": true },
+				"on": { "type": "events", "values": ["change"] }
+			}
+		}
+	},
+	"actions": {
+		"prompt": {
+			"desc": "put text in the chat composer for the user to send (send:true asks the user to confirm, then sends); every action accepts confirm:\"question\" for sensitive steps",
+			"props": {
+				"text": { "type": "text", "required": true },
+				"send": { "type": "boolean" },
+				"confirm": { "type": "text" }
+			}
+		},
+		"tool": {
+			"desc": "ask the assistant to run one of the tools available in this chat (refresh data, fetch more detail); it goes through the normal chat, so the user's tool permissions and approvals apply",
+			"props": {
+				"tool": { "type": "tool", "required": true, "desc": "exact tool name from this conversation" },
+				"args": { "type": "args", "desc": "tool arguments; string values accept {{key}} templates" },
+				"text": { "type": "text", "required": true, "desc": "the request in plain words, shown to the user" },
+				"send": { "type": "boolean" },
+				"confirm": { "type": "text" }
+			}
+		},
+		"setState": {
+			"desc": "set a local state key",
+			"props": {
+				"key": { "type": "key", "required": true },
+				"value": { "type": "json", "required": true },
+				"confirm": { "type": "text" }
+			}
+		},
+		"reset": {
+			"desc": "restore the initial state",
+			"props": { "confirm": { "type": "text" } }
+		},
+		"link": {
+			"desc": "open an https URL in a new tab",
+			"props": {
+				"url": { "type": "url", "required": true },
+				"confirm": { "type": "text" }
+			}
+		},
+		"copy": {
+			"desc": "copy text to the clipboard",
+			"props": {
+				"text": { "type": "text", "required": true },
+				"confirm": { "type": "text" }
+			}
+		}
+	}
+}

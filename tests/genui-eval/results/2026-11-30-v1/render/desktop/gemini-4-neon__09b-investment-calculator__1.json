@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-neon__09b-investment-calculator__1",
+ "scenario": "09b-investment-calculator",
+ "model": "gemini-4-neon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "error"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 1163,
+ "pageLoadMs": 6743,
+ "heapMB": 21.41,
+ "domNodes": 593,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 0,
+  "ok": 0,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

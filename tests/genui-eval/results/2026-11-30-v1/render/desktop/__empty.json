@@ -1,0 +1,24 @@
+{
+ "key": "__empty",
+ "scenario": "__empty",
+ "model": "-",
+ "project": "desktop",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 6570,
+ "heapMB": 19.72,
+ "domNodes": 313,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

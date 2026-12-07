@@ -1,0 +1,118 @@
+{
+ "id": "02-financials-json",
+ "title": "Financial data as JSON → metrics and charts",
+ "category": "finance",
+ "source": "json",
+ "messages": [
+  {
+   "role": "user",
+   "content": "How did Northwind Traders do over the last four quarters?"
+  }
+ ],
+ "tool": {
+  "name": "get_company_financials",
+  "description": "Quarterly financial statements for a company (JSON).",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "company": {
+     "type": "string"
+    },
+    "quarters": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "company"
+   ]
+  },
+  "arguments": {
+   "company": "Northwind Traders",
+   "quarters": 4
+  },
+  "output": {
+   "company": "Northwind Traders",
+   "currency": "USD",
+   "unit": "millions",
+   "as_of": "2026-10-28",
+   "source": "10-Q filings",
+   "quarters": [
+    {
+     "period": "Q4 2025",
+     "revenue": 412.5,
+     "gross_margin_pct": 38.2,
+     "operating_income": 61.3,
+     "net_income": 44.1,
+     "eps": 0.88
+    },
+    {
+     "period": "Q1 2026",
+     "revenue": 398.0,
+     "gross_margin_pct": 37.5,
+     "operating_income": 55.2,
+     "net_income": 39.7,
+     "eps": 0.79
+    },
+    {
+     "period": "Q2 2026",
+     "revenue": 431.9,
+     "gross_margin_pct": 39.1,
+     "operating_income": 68.0,
+     "net_income": 49.5,
+     "eps": 0.99
+    },
+    {
+     "period": "Q3 2026",
+     "revenue": 455.2,
+     "gross_margin_pct": 40.4,
+     "operating_income": 74.6,
+     "net_income": 54.8,
+     "eps": 1.1
+    }
+   ],
+   "guidance": {
+    "q4_2026_revenue_low": 460,
+    "q4_2026_revenue_high": 475
+   }
+  }
+ },
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "chart"
+  ],
+  "components_all": [
+   "chart"
+  ],
+  "facts": [
+   "455.2",
+   "54.8",
+   "1.10",
+   "2026-10-28|Oct 28|October 28|10-Q"
+  ],
+  "derived": [
+   10.35,
+   10.4,
+   24.3,
+   24.26,
+   1697.6,
+   1697.5,
+   188.1,
+   5.4,
+   5.39,
+   2.2,
+   23.3,
+   23.26,
+   3.3,
+   0.22,
+   25,
+   11.2,
+   11.18,
+   8.5,
+   10.7,
+   12.0,
+   16.4
+  ],
+  "interactions": {}
+ }
+}

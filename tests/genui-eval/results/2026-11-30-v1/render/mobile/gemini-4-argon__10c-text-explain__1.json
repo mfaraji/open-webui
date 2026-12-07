@@ -1,0 +1,24 @@
+{
+ "key": "gemini-4-argon__10c-text-explain__1",
+ "scenario": "10c-text-explain",
+ "model": "gemini-4-argon",
+ "project": "mobile",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 4606,
+ "heapMB": 20.4,
+ "domNodes": 435,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

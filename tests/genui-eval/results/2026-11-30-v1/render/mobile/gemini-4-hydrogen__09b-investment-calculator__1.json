@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-hydrogen__09b-investment-calculator__1",
+ "scenario": "09b-investment-calculator",
+ "model": "gemini-4-hydrogen",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 446,
+ "pageLoadMs": 3950,
+ "heapMB": 23.66,
+ "domNodes": 1276,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 7,
+  "ok": 7,
+  "failed": [],
+  "changedOutputs": 4,
+  "sliders": 4,
+  "messages": 0
+ },
+ "errors": []
+}

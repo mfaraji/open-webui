@@ -50,6 +50,7 @@
 				{ label: $i18n.t('Documents'), tab: 'documents' },
 				{ label: $i18n.t('Web Search'), tab: 'web' },
 				{ label: $i18n.t('Code Execution'), tab: 'code-execution' },
+				{ label: $i18n.t('Generative UI'), tab: 'genui' },
 				{ label: $i18n.t('Audio'), tab: 'audio' },
 				{ label: $i18n.t('Images'), tab: 'images' },
 				{ label: $i18n.t('Integrations'), tab: 'integrations' },

@@ -1,0 +1,483 @@
+{
+ "run": "2026-11-30-v1",
+ "meta": {
+  "run_id": "2026-11-30-v1",
+  "models": [
+   "gemini-4-neon",
+   "gemini-4-carbon",
+   "gemini-4-argon",
+   "gemini-4-hydrogen",
+   "gpt-6.2-astra",
+   "gpt-6.2-sol"
+  ],
+  "reps": 2,
+  "paid_reps": 1,
+  "baseline": true,
+  "scenarios": [
+   "01-weather-text",
+   "02-financials-json",
+   "03-workout-cards",
+   "04-nutrition-log",
+   "05-calendar-agenda",
+   "06-invoices-dashboard",
+   "07-market-prices",
+   "08-architecture-diagram",
+   "09a-mortgage-calculator",
+   "09b-investment-calculator",
+   "10a-text-greeting",
+   "10b-text-fact",
+   "10c-text-explain",
+   "10d-text-tool-single"
+  ],
+  "instructions_chars": 7578,
+  "started": "2026-11-30-v1"
+ },
+ "models": {
+  "gemini-4-neon": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.7857142857142857,
+   "validity": 0.9411764705882353,
+   "renderable": 0.9411764705882353,
+   "browser_render": 0.8235294117647058,
+   "decision": 0.8571428571428571,
+   "appropriateness": 0.8571428571428571,
+   "fact_recall": 0.9285714285714286,
+   "grounded": 0.987965833667727,
+   "interaction_static": 0.9019607843137255,
+   "interaction_browser": 1.0,
+   "checks": 0.0,
+   "prompt_tokens": 2395.0,
+   "completion_tokens": 3951.9285714285716,
+   "extra_prompt_tokens": 3162.785714285714,
+   "extra_completion_tokens": 1730.5714285714287,
+   "latency_s": 37.58,
+   "ttft_s": 27.076,
+   "extra_latency_s": 15.636428571428572,
+   "render_ms": 684.5,
+   "heap_mb": 3.0317647058823534,
+   "dom_nodes": 1178.764705882353,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 14,
+   "cost_usd": 0.162438
+  },
+  "gemini-4-carbon": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.9285714285714286,
+   "validity": 0.9666666666666666,
+   "renderable": 1.0,
+   "browser_render": 0.9,
+   "decision": 1.0,
+   "appropriateness": 0.9821428571428571,
+   "fact_recall": 0.9642857142857143,
+   "grounded": 0.9910954926648852,
+   "interaction_static": 0.9375,
+   "interaction_browser": 0.9883040935672515,
+   "checks": 0.75,
+   "prompt_tokens": 2364.3928571428573,
+   "completion_tokens": 2249.8571428571427,
+   "extra_prompt_tokens": 3209.3214285714284,
+   "extra_completion_tokens": 1300.8214285714287,
+   "latency_s": 40.295,
+   "ttft_s": 29.606,
+   "extra_latency_s": 18.81142857142857,
+   "render_ms": 664,
+   "heap_mb": 3.38425,
+   "dom_nodes": 1266.85,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 14,
+   "cost_usd": 0.09075799999999999
+  },
+  "gemini-4-argon": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.9285714285714286,
+   "validity": 0.9,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 1.0,
+   "appropriateness": 1.0,
+   "fact_recall": 1.0,
+   "grounded": 0.9880715450425992,
+   "interaction_static": 1.0,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2330.5,
+   "completion_tokens": 670.5,
+   "extra_prompt_tokens": 3180.785714285714,
+   "extra_completion_tokens": 177.85714285714286,
+   "latency_s": 12.548,
+   "ttft_s": 2.9539999999999997,
+   "extra_latency_s": 2.6245714285714286,
+   "render_ms": 694.5,
+   "heap_mb": 3.33425,
+   "dom_nodes": 1183.9,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 14,
+   "cost_usd": 0.08051799999999999
+  },
+  "gemini-4-hydrogen": {
+   "responses": 28,
+   "errors": 0,
+   "pass_rate": 0.8928571428571429,
+   "validity": 1.0,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 1.0,
+   "appropriateness": 1.0,
+   "fact_recall": 1.0,
+   "grounded": 0.9960139025382928,
+   "interaction_static": 0.9583333333333334,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2398.785714285714,
+   "completion_tokens": 2893.0,
+   "extra_prompt_tokens": 3235.785714285714,
+   "extra_completion_tokens": 608.1428571428571,
+   "latency_s": 18.304000000000002,
+   "ttft_s": 13.500499999999999,
+   "extra_latency_s": 4.186178571428571,
+   "render_ms": 676.5,
+   "heap_mb": 3.44275,
+   "dom_nodes": 1302.0,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 14,
+   "cost_usd": 0.082371
+  },
+  "gpt-6.2-astra": {
+   "responses": 14,
+   "errors": 0,
+   "pass_rate": 0.8571428571428571,
+   "validity": 1.0,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 1.0,
+   "appropriateness": 0.9285714285714286,
+   "fact_recall": 1.0,
+   "grounded": 1.0,
+   "interaction_static": 1.0,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2186.0714285714284,
+   "completion_tokens": 235.0,
+   "extra_prompt_tokens": 3015.5714285714284,
+   "extra_completion_tokens": 61.07142857142857,
+   "latency_s": 5.696,
+   "ttft_s": 1.9289999999999998,
+   "extra_latency_s": 0.5402142857142856,
+   "render_ms": 840.5,
+   "heap_mb": 2.3050000000000006,
+   "dom_nodes": 832.9,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.149472
+  },
+  "gpt-6.2-sol": {
+   "responses": 14,
+   "errors": 0,
+   "pass_rate": 0.8571428571428571,
+   "validity": 1.0,
+   "renderable": 1.0,
+   "browser_render": 1.0,
+   "decision": 0.9285714285714286,
+   "appropriateness": 0.8928571428571429,
+   "fact_recall": 1.0,
+   "grounded": 1.0,
+   "interaction_static": 1.0,
+   "interaction_browser": 1.0,
+   "checks": 1.0,
+   "prompt_tokens": 2186.0714285714284,
+   "completion_tokens": 264.57142857142856,
+   "extra_prompt_tokens": 3015.5714285714284,
+   "extra_completion_tokens": 50.57142857142857,
+   "latency_s": 3.976,
+   "ttft_s": 1.2545000000000002,
+   "extra_latency_s": 0.5099285714285714,
+   "render_ms": 771.5,
+   "heap_mb": 2.4950000000000006,
+   "dom_nodes": 921.6666666666666,
+   "a11y_serious": 0,
+   "mobile_overflow": 0,
+   "mobile_small_targets": 0,
+   "cost_usd": 0.037368
+  }
+ },
+ "matrix": {
+  "01-weather-text": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "1/2",
+   "gemini-4-argon": "0/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "02-financials-json": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "1/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "0/1"
+  },
+  "03-workout-cards": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "04-nutrition-log": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "0/1",
+   "gpt-6.2-sol": "0/1"
+  },
+  "05-calendar-agenda": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "06-invoices-dashboard": {
+   "gemini-4-neon": "0/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "1/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "07-market-prices": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "0/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "08-architecture-diagram": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "09a-mortgage-calculator": {
+   "gemini-4-neon": "0/2",
+   "gemini-4-carbon": "1/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "09b-investment-calculator": {
+   "gemini-4-neon": "0/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10a-text-greeting": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10b-text-fact": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10c-text-explain": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  },
+  "10d-text-tool-single": {
+   "gemini-4-neon": "2/2",
+   "gemini-4-carbon": "2/2",
+   "gemini-4-argon": "2/2",
+   "gemini-4-hydrogen": "2/2",
+   "gpt-6.2-astra": "1/1",
+   "gpt-6.2-sol": "1/1"
+  }
+ },
+ "failures": [
+  {
+   "scenario": "01-weather-text",
+   "model": "gemini-4-carbon",
+   "rep": 0,
+   "reasons": [
+    "browser[desktop]: states=[] leak=False errors=[]"
+   ]
+  },
+  {
+   "scenario": "01-weather-text",
+   "model": "gemini-4-argon",
+   "rep": 0,
+   "reasons": [
+    "invalid: root.children[0].children[1].children[0].value: Invalid $expr: Unexpected character \"'\"; root.children[0].children[1].children[0].value: Required prop \"value\" missing or invalid; root.children[0].chil"
+   ]
+  },
+  {
+   "scenario": "01-weather-text",
+   "model": "gemini-4-argon",
+   "rep": 1,
+   "reasons": [
+    "invalid: root.children[0].children[1].children[0].value: Invalid $expr: Unexpected character \"'\"; root.children[0].children[1].children[0].value: Required prop \"value\" missing or invalid; root.children[0].chil",
+    "ungrounded numbers [48.0, 28.0, 32.0, 32.0, 32.0, 32.0]"
+   ]
+  },
+  {
+   "scenario": "02-financials-json",
+   "model": "gemini-4-carbon",
+   "rep": 1,
+   "reasons": [
+    "tool action names unavailable tool \"get_segment_breakdown\"",
+    "browser[desktop]: states=['ready'] leak=False errors=['pageerror: Failed to fetch dynamically imported module: http://127.0.0.1:5180/node_modules/@sveltejs/kit/src/runtime/client/entry.js']"
+   ]
+  },
+  {
+   "scenario": "02-financials-json",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "components ['card', 'table', 'text']"
+   ]
+  },
+  {
+   "scenario": "02-financials-json",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "reasons": [
+    "components ['card', 'table']"
+   ]
+  },
+  {
+   "scenario": "04-nutrition-log",
+   "model": "gpt-6.2-astra",
+   "rep": 0,
+   "reasons": [
+    "components ['card', 'table', 'text']"
+   ]
+  },
+  {
+   "scenario": "04-nutrition-log",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "reasons": [
+    "no view"
+   ]
+  },
+  {
+   "scenario": "06-invoices-dashboard",
+   "model": "gemini-4-neon",
+   "rep": 0,
+   "reasons": [
+    "tool action names unavailable tool \"draft_reminder\"; tool action names unavailable tool \"draft_reminder\"",
+    "browser[desktop]: states=['error'] leak=False errors=[]",
+    "browser[mobile]: states=['error'] leak=False errors=[]"
+   ]
+  },
+  {
+   "scenario": "06-invoices-dashboard",
+   "model": "gemini-4-neon",
+   "rep": 1,
+   "reasons": [
+    "tool action names unavailable tool \"send_reminder\"; tool action names unavailable tool \"send_reminder\"",
+    "browser[desktop]: states=['error'] leak=False errors=[]",
+    "browser[mobile]: states=['error'] leak=False errors=[]"
+   ]
+  },
+  {
+   "scenario": "06-invoices-dashboard",
+   "model": "gemini-4-hydrogen",
+   "rep": 0,
+   "reasons": [
+    "tool action names unavailable tool \"get_invoice\"; tool action names unavailable tool \"get_invoice\""
+   ]
+  },
+  {
+   "scenario": "07-market-prices",
+   "model": "gemini-4-hydrogen",
+   "rep": 0,
+   "reasons": [
+    "tool action names unavailable tool \"get_company_news\""
+   ]
+  },
+  {
+   "scenario": "07-market-prices",
+   "model": "gemini-4-hydrogen",
+   "rep": 1,
+   "reasons": [
+    "tool action names unavailable tool \"get_quote\""
+   ]
+  },
+  {
+   "scenario": "09a-mortgage-calculator",
+   "model": "gemini-4-neon",
+   "rep": 0,
+   "reasons": [
+    "hit the output limit (8000 tokens, 8000 reasoning)"
+   ]
+  },
+  {
+   "scenario": "09a-mortgage-calculator",
+   "model": "gemini-4-neon",
+   "rep": 1,
+   "reasons": [
+    "hit the output limit (8000 tokens, 8000 reasoning)"
+   ]
+  },
+  {
+   "scenario": "09a-mortgage-calculator",
+   "model": "gemini-4-carbon",
+   "rep": 0,
+   "reasons": [
+    "components ['card', 'stack']",
+    "invalid: ",
+    "missing facts ['2216|2,216|2217|2,217']",
+    "expected a calculation ($expr) driven by an input",
+    "calculation off (closest None, want [2216.58])",
+    "browser[desktop]: states=['ready'] leak=True errors=[]",
+    "browser[mobile]: states=['ready'] leak=True errors=[]"
+   ]
+  },
+  {
+   "scenario": "09b-investment-calculator",
+   "model": "gemini-4-neon",
+   "rep": 0,
+   "reasons": [
+    "hit the output limit (8000 tokens, 8000 reasoning)"
+   ]
+  },
+  {
+   "scenario": "09b-investment-calculator",
+   "model": "gemini-4-neon",
+   "rep": 1,
+   "reasons": [
+    "hit the output limit (8000 tokens, 7054 reasoning)"
+   ]
+  }
+ ]
+}

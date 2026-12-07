@@ -102,6 +102,17 @@
 	/** @type {((code?: string) => void) | null} */
 	export let onOpenArtifacts = null;
 
+	// Generative UI (src/lib/genui): ```genui blocks bind to this message's tool results and
+	// may run actions only in an interactive (non read-only, non preview) message.
+	setContext('genui-message', {
+		get output() {
+			return output;
+		},
+		get interactive() {
+			return allowEmbeds && !compactPreview;
+		}
+	});
+
 	/** @type {HTMLDivElement | undefined} */
 	let contentContainerElement;
 	/** @type {{ closeHandler: () => void } | undefined} */

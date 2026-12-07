@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-hydrogen__02-financials-json__0",
+ "scenario": "02-financials-json",
+ "model": "gemini-4-hydrogen",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 667,
+ "pageLoadMs": 6335,
+ "heapMB": 23.13,
+ "domNodes": 1202,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

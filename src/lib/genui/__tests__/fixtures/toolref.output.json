@@ -1,0 +1,1 @@
+[{"type": "function_call", "call_id": "call_1", "name": "weather_get_forecast", "arguments": "{}"}, {"type": "function_call_output", "call_id": "call_1", "output": [{"type": "input_text", "text": "{\"city\": \"Shiraz\", \"days\": [{\"high\": 24}], \"labels\": [\"Mon\", \"Tue\", \"Wed\"], \"highs\": [24, 22, 25]}"}]}]

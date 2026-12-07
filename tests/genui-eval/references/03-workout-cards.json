@@ -1,0 +1,35 @@
+{
+ "scenario": "03-workout-cards",
+ "model": "gemini-4-hydrogen",
+ "run": "2026-11-30-v2",
+ "rep": 1,
+ "content": "Today's session is **Strength Base (Week 3, Day 2 — Lower body)**, an estimated 50-minute workout covering warm-up, five lower-body and core exercises, and a short cool-down. You can check off each step below as you go.\n\n```genui\n{\"v\":1,\"title\":\"Today's Workout — Sunday\",\"state\":{\"wu\":false,\"e1\":false,\"e2\":false,\"e3\":false,\"e4\":false,\"e5\":false,\"cd\":false},\"actions\":{\"reset\":{\"type\":\"reset\"}},\"root\":{\"type\":\"card\",\"title\":\"Strength Base · Week 3, Day 2\",\"subtitle\":\"Lower body · Estimated 50 min\",\"icon\":\"activity\",\"children\":[{\"type\":\"stack\",\"gap\":\"md\",\"children\":[{\"type\":\"progress\",\"value\":{\"$expr\":\"(wu?1:0)+(e1?1:0)+(e2?1:0)+(e3?1:0)+(e4?1:0)+(e5?1:0)+(cd?1:0)\"},\"max\":7,\"label\":\"Steps completed\",\"showValue\":true,\"tone\":\"accent\"},{\"type\":\"divider\",\"label\":\"Warm-up\"},{\"type\":\"checkbox\",\"label\":\"8 min easy bike + leg swings\",\"bind\":\"wu\"},{\"type\":\"divider\",\"label\":\"Exercises\"},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"1. Goblet squat — 4 × 8 · 20 kg · Rest 90 s\",\"bind\":\"e1\"},{\"type\":\"text\",\"value\":\"Cue: chest up, knees track over toes.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"2. Romanian deadlift — 3 × 10 · 40 kg · Rest 90 s\",\"bind\":\"e2\"},{\"type\":\"text\",\"value\":\"Cue: hinge at hips, soft knees, bar close to legs.\",\"size\":\"sm\",\"tone\":\"muted\"},{\"type\":\"text\",\"value\":\"Note: last session felt heavy; keep 40 kg until form is solid.\",\"size\":\"sm\",\"tone\":\"warning\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"3. Walking lunge — 3 × 12 per leg · Bodyweight · Rest 60 s\",\"bind\":\"e3\"},{\"type\":\"text\",\"value\":\"Cue: long stride, back knee just above floor.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"4. Glute bridge — 3 × 15 · 30 kg · Rest 60 s\",\"bind\":\"e4\"},{\"type\":\"text\",\"value\":\"Cue: squeeze at top for 1 s.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"5. Plank — 3 × 45 s · Rest 45 s\",\"bind\":\"e5\"},{\"type\":\"text\",\"value\":\"Cue: neutral spine.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"divider\",\"label\":\"Cool-down\"},{\"type\":\"checkbox\",\"label\":\"5 min stretching (hamstrings, hip flexors)\",\"bind\":\"cd\"},{\"type\":\"row\",\"justify\":\"end\",\"children\":[{\"type\":\"button\",\"label\":\"Reset checklist\",\"variant\":\"ghost\",\"icon\":\"refresh\",\"on\":{\"click\":\"reset\"}}]}]}]}}\n```",
+ "output": [
+  {
+   "type": "function_call",
+   "call_id": "call_eval",
+   "name": "get_workout_plan",
+   "arguments": "{\"day\": \"today\"}"
+  },
+  {
+   "type": "function_call_output",
+   "call_id": "call_eval",
+   "output": [
+    {
+     "type": "input_text",
+     "text": "Plan: Strength Base, week 3, day 2 (Lower body). Estimated 50 min.\nWarm-up: 8 min easy bike + leg swings.\n1. Goblet squat — 4 sets x 8 reps, 20 kg, rest 90 s. Cue: chest up, knees track over toes.\n2. Romanian deadlift — 3 x 10, 40 kg, rest 90 s. Cue: hinge at hips, soft knees, bar close to legs.\n3. Walking lunge — 3 x 12 per leg, bodyweight, rest 60 s. Cue: long stride, back knee just above floor.\n4. Glute bridge — 3 x 15, 30 kg, rest 60 s. Cue: squeeze at top for 1 s.\n5. Plank — 3 x 45 s, rest 45 s. Cue: neutral spine.\nCool-down: 5 min stretching (hamstrings, hip flexors).\nNote: last session the RDL felt heavy; keep 40 kg until form is solid."
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "role": "assistant",
+   "content": [
+    {
+     "type": "output_text",
+     "text": "Today's session is **Strength Base (Week 3, Day 2 — Lower body)**, an estimated 50-minute workout covering warm-up, five lower-body and core exercises, and a short cool-down. You can check off each step below as you go.\n\n```genui\n{\"v\":1,\"title\":\"Today's Workout — Sunday\",\"state\":{\"wu\":false,\"e1\":false,\"e2\":false,\"e3\":false,\"e4\":false,\"e5\":false,\"cd\":false},\"actions\":{\"reset\":{\"type\":\"reset\"}},\"root\":{\"type\":\"card\",\"title\":\"Strength Base · Week 3, Day 2\",\"subtitle\":\"Lower body · Estimated 50 min\",\"icon\":\"activity\",\"children\":[{\"type\":\"stack\",\"gap\":\"md\",\"children\":[{\"type\":\"progress\",\"value\":{\"$expr\":\"(wu?1:0)+(e1?1:0)+(e2?1:0)+(e3?1:0)+(e4?1:0)+(e5?1:0)+(cd?1:0)\"},\"max\":7,\"label\":\"Steps completed\",\"showValue\":true,\"tone\":\"accent\"},{\"type\":\"divider\",\"label\":\"Warm-up\"},{\"type\":\"checkbox\",\"label\":\"8 min easy bike + leg swings\",\"bind\":\"wu\"},{\"type\":\"divider\",\"label\":\"Exercises\"},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"1. Goblet squat — 4 × 8 · 20 kg · Rest 90 s\",\"bind\":\"e1\"},{\"type\":\"text\",\"value\":\"Cue: chest up, knees track over toes.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"2. Romanian deadlift — 3 × 10 · 40 kg · Rest 90 s\",\"bind\":\"e2\"},{\"type\":\"text\",\"value\":\"Cue: hinge at hips, soft knees, bar close to legs.\",\"size\":\"sm\",\"tone\":\"muted\"},{\"type\":\"text\",\"value\":\"Note: last session felt heavy; keep 40 kg until form is solid.\",\"size\":\"sm\",\"tone\":\"warning\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"3. Walking lunge — 3 × 12 per leg · Bodyweight · Rest 60 s\",\"bind\":\"e3\"},{\"type\":\"text\",\"value\":\"Cue: long stride, back knee just above floor.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"4. Glute bridge — 3 × 15 · 30 kg · Rest 60 s\",\"bind\":\"e4\"},{\"type\":\"text\",\"value\":\"Cue: squeeze at top for 1 s.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"stack\",\"gap\":\"xs\",\"children\":[{\"type\":\"checkbox\",\"label\":\"5. Plank — 3 × 45 s · Rest 45 s\",\"bind\":\"e5\"},{\"type\":\"text\",\"value\":\"Cue: neutral spine.\",\"size\":\"sm\",\"tone\":\"muted\"}]},{\"type\":\"divider\",\"label\":\"Cool-down\"},{\"type\":\"checkbox\",\"label\":\"5 min stretching (hamstrings, hip flexors)\",\"bind\":\"cd\"},{\"type\":\"row\",\"justify\":\"end\",\"children\":[{\"type\":\"button\",\"label\":\"Reset checklist\",\"variant\":\"ghost\",\"icon\":\"refresh\",\"on\":{\"click\":\"reset\"}}]}]}]}}\n```"
+    }
+   ]
+  }
+ ]
+}

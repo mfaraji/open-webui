@@ -1,0 +1,24 @@
+{
+ "key": "gemini-4-argon__10b-text-fact__1",
+ "scenario": "10b-text-fact",
+ "model": "gemini-4-argon",
+ "project": "desktop",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 3029,
+ "heapMB": 20.07,
+ "domNodes": 383,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

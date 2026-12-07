@@ -3729,6 +3729,8 @@ async def background_tasks_handler(ctx):
                     content,
                     flags=re.S | re.I,
                 ).strip()
+                # Generative UI: drop ```genui view specs so titles/tags/follow-ups see prose only.
+                content = re.sub(r'(?m)^ {0,3}(`{3,}|~{3,})[ \t]*genui\b[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)', '', content, flags=re.I).strip()
 
             messages.append(
                 {

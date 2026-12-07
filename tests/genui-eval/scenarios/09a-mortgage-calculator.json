@@ -1,0 +1,52 @@
+{
+ "id": "09a-mortgage-calculator",
+ "title": "Interactive mortgage calculator",
+ "category": "calculator",
+ "source": "none",
+ "messages": [
+  {
+   "role": "user",
+   "content": "I'm looking at a $450,000 home with 20% down at 6.25% for 30 years. What would my monthly payment be? I'd like to play with the rate and the term."
+  }
+ ],
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "slider",
+   "input",
+   "segmented",
+   "select"
+  ],
+  "facts": [
+   "2216|2,216|2217|2,217"
+  ],
+  "derived": [
+   360000,
+   90000,
+   20,
+   30,
+   15,
+   6.25,
+   2216.58,
+   2216.6,
+   2217,
+   2216,
+   797969,
+   797969.49,
+   437969,
+   437969.49,
+   797970,
+   437970
+  ],
+  "interactions": {
+   "expr": true
+  },
+  "checks": [
+   {
+    "type": "expr_value",
+    "near": 2216.58,
+    "rel": 0.01
+   }
+  ]
+ }
+}

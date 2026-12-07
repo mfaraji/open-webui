@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-argon__02-financials-json__1",
+ "scenario": "02-financials-json",
+ "model": "gemini-4-argon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 553,
+ "pageLoadMs": 5575,
+ "heapMB": 23.5,
+ "domNodes": 1136,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 5,
+  "ok": 5,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 1
+ },
+ "errors": []
+}

@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-sol__07-market-prices__0",
+ "scenario": "07-market-prices",
+ "model": "gpt-6.2-sol",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 651,
+ "pageLoadMs": 5617,
+ "heapMB": 22.81,
+ "domNodes": 715,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

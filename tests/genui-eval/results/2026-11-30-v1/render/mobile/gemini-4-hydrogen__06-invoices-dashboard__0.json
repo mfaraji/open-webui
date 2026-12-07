@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-hydrogen__06-invoices-dashboard__0",
+ "scenario": "06-invoices-dashboard",
+ "model": "gemini-4-hydrogen",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 807,
+ "pageLoadMs": 4883,
+ "heapMB": 22.47,
+ "domNodes": 1685,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 8,
+  "ok": 8,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 3
+ },
+ "errors": []
+}

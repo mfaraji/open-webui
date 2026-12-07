@@ -1,0 +1,34 @@
+{
+ "key": "gemini-4-carbon__05-calendar-agenda__0",
+ "scenario": "05-calendar-agenda",
+ "model": "gemini-4-carbon",
+ "project": "desktop",
+ "expectedBlocks": 2,
+ "states": [
+  "ready",
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 618,
+ "pageLoadMs": 5882,
+ "heapMB": 21.69,
+ "domNodes": 1098,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 4,
+  "ok": 4,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 2
+ },
+ "errors": []
+}

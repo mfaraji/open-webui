@@ -1,0 +1,33 @@
+{
+ "id": "08-architecture-diagram",
+ "title": "Architecture description → diagram",
+ "category": "architecture",
+ "source": "none",
+ "messages": [
+  {
+   "role": "user",
+   "content": "Can you draw our setup? Browsers talk to an nginx reverse proxy, which forwards to Open WebUI. Open WebUI sends model calls to LiteLLM, which routes to OpenAI and Vertex AI Gemini. Open WebUI stores chats in Postgres and uses Redis for websockets; LiteLLM also uses Redis for routing state and Postgres for spend logs. Open WebUI also calls an MCP gateway that fronts Google Workspace and Telegram."
+  }
+ ],
+ "expect": {
+  "ui": "required",
+  "components_any": [
+   "diagram"
+  ],
+  "components_all": [
+   "diagram"
+  ],
+  "facts": [
+   "nginx",
+   "LiteLLM",
+   "Postgres",
+   "Redis",
+   "MCP",
+   "Vertex|Gemini",
+   "OpenAI",
+   "Telegram"
+  ],
+  "derived": [],
+  "interactions": {}
+ }
+}

@@ -965,6 +965,10 @@ app.include_router(
     prefix='/api/v1/integrations/mcp-oauth',
     tags=['integrations'],
 )
+# Generative UI (open_webui/genui): renderer policy, admin settings, managed filter.
+from open_webui.genui.router import router as genui_router  # noqa: E402
+
+app.include_router(genui_router, prefix='/api/v1/genui', tags=['genui'])
 
 # SCIM 2.0 API for identity management
 if ENABLE_SCIM:

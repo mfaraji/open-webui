@@ -1,0 +1,33 @@
+{
+ "key": "gemini-4-argon__09a-mortgage-calculator__1",
+ "scenario": "09a-mortgage-calculator",
+ "model": "gemini-4-argon",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 775,
+ "pageLoadMs": 5892,
+ "heapMB": 23.28,
+ "domNodes": 1437,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 11,
+  "ok": 11,
+  "failed": [],
+  "changedOutputs": 3,
+  "sliders": 3,
+  "messages": 1
+ },
+ "errors": []
+}

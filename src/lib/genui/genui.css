@@ -1,0 +1,175 @@
+/*
+ * Generative UI styles. Colours come from the Dana theme variables (src/dana/theme/tokens.css) with neutral
+ * fallbacks, so the renderer also works on an unthemed upstream build. Everything is scoped to
+ * .genui-root; components never accept colours or CSS from the model, only these tone names.
+ */
+.genui-root {
+	--g-text: var(--dana-text, #1f2937);
+	--g-muted: var(--dana-muted, #5b6470);
+	--g-surface: var(--dana-surface, #ffffff);
+	--g-elevated: var(--dana-elevated, #f3f4f6);
+	--g-border: var(--dana-border, #e2e5e9);
+	--g-accent: var(--dana-primary, #0d0d0d);
+	--g-on-accent: var(--dana-on-primary, #ffffff);
+	--g-focus: var(--dana-focus, #0d0d0d);
+	--g-warning: var(--dana-warning, #8c5500);
+	--g-danger: var(--dana-danger, #b42318);
+	--g-success: #1d7340;
+	--g-info: #1f5c9e;
+	--g-violet: #6d4bc4;
+	--g-radius: var(--ds-radius-md, 0.75rem);
+	--g-radius-sm: var(--ds-radius-sm, 0.5rem);
+	--g-tone: var(--g-text);
+	container-type: inline-size;
+	color: var(--g-text);
+	margin-block: 0.5rem;
+	/* Keep generated UI visually inside the message, never over app chrome. */
+	position: relative;
+	isolation: isolate;
+	overflow-wrap: anywhere;
+}
+
+/* Tables scroll horizontally instead; "anywhere" would shrink columns until words split. */
+.genui-root table {
+	overflow-wrap: break-word;
+	word-break: normal;
+}
+
+.dark .genui-root {
+	--g-text: var(--dana-text, #e8eaed);
+	--g-muted: var(--dana-muted, #a4abb3);
+	--g-surface: var(--dana-surface, #1d2125);
+	--g-elevated: var(--dana-elevated, #262b30);
+	--g-border: var(--dana-border, #363c42);
+	--g-accent: var(--dana-primary, #ececec);
+	--g-on-accent: var(--dana-on-primary, #0d0d0d);
+	--g-focus: var(--dana-focus, #8a8a8a);
+	--g-warning: var(--dana-warning, #e7a52e);
+	--g-danger: var(--dana-danger, #f97066);
+	--g-success: #5ccb8b;
+	--g-info: #7ab4f0;
+	--g-violet: #b29cf5;
+}
+
+.genui-tone-neutral { --g-tone: var(--g-text); }
+.genui-tone-muted { --g-tone: var(--g-muted); }
+.genui-tone-accent { --g-tone: var(--g-accent); }
+.genui-tone-info { --g-tone: var(--g-info); }
+.genui-tone-success { --g-tone: var(--g-success); }
+.genui-tone-warning { --g-tone: var(--g-warning); }
+.genui-tone-danger { --g-tone: var(--g-danger); }
+
+.genui-surface {
+	background: var(--g-surface);
+	border: 1px solid var(--g-border);
+	border-radius: var(--g-radius);
+}
+
+.genui-muted { color: var(--g-muted); }
+.genui-toned { color: var(--g-tone); }
+
+.genui-focus:focus-visible,
+.genui-root :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+	outline: 2px solid var(--g-focus);
+	outline-offset: 2px;
+}
+
+.genui-gap-none { gap: 0; }
+.genui-gap-xs { gap: 0.25rem; }
+.genui-gap-sm { gap: 0.5rem; }
+.genui-gap-md { gap: 0.75rem; }
+.genui-gap-lg { gap: 1.25rem; }
+
+/* Responsive grid: columns follow the block width (container queries), not the viewport,
+   so a narrow chat beside an open side panel still gets a sensible layout. */
+.genui-grid {
+	display: grid;
+	grid-template-columns: repeat(var(--g-cols-base, 1), minmax(0, 1fr));
+}
+@container (min-width: 24rem) {
+	.genui-grid { grid-template-columns: repeat(var(--g-cols-sm, 1), minmax(0, 1fr)); }
+}
+@container (min-width: 32rem) {
+	.genui-grid { grid-template-columns: repeat(var(--g-cols-md, 1), minmax(0, 1fr)); }
+}
+@container (min-width: 42rem) {
+	.genui-grid { grid-template-columns: repeat(var(--g-cols-lg, 1), minmax(0, 1fr)); }
+}
+.genui-span { grid-column: span min(var(--g-span, 1), var(--g-cols-base, 1)) / span min(var(--g-span, 1), var(--g-cols-base, 1)); }
+@container (min-width: 24rem) {
+	.genui-span { grid-column: span min(var(--g-span, 1), var(--g-cols-sm, 1)) / span min(var(--g-span, 1), var(--g-cols-sm, 1)); }
+}
+@container (min-width: 32rem) {
+	.genui-span { grid-column: span min(var(--g-span, 1), var(--g-cols-md, 1)) / span min(var(--g-span, 1), var(--g-cols-md, 1)); }
+}
+@container (min-width: 42rem) {
+	.genui-span { grid-column: span min(var(--g-span, 1), var(--g-cols-lg, 1)) / span min(var(--g-span, 1), var(--g-cols-lg, 1)); }
+}
+
+@container (max-width: 29.99rem) {
+	.genui-hide-narrow { display: none !important; }
+}
+@container (min-width: 30rem) {
+	.genui-hide-wide { display: none !important; }
+}
+
+.genui-skeleton {
+	background: linear-gradient(
+		90deg,
+		var(--g-elevated) 0%,
+		color-mix(in srgb, var(--g-elevated) 55%, var(--g-surface)) 50%,
+		var(--g-elevated) 100%
+	);
+	background-size: 200% 100%;
+	animation: genui-shimmer 1.4s ease-in-out infinite;
+	border-radius: var(--g-radius-sm);
+}
+@keyframes genui-shimmer {
+	from { background-position: 100% 0; }
+	to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.genui-skeleton { animation: none; }
+	.genui-root * { scroll-behavior: auto !important; transition: none !important; }
+}
+
+.genui-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	min-height: 2.25rem;
+	padding: 0.375rem 0.875rem;
+	border-radius: 999px;
+	font-size: 0.875rem;
+	font-weight: 500;
+	border: 1px solid var(--g-border);
+	background: var(--g-surface);
+	color: var(--g-text);
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+.genui-button:hover:not(:disabled) { background: var(--g-elevated); }
+.genui-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.genui-button-primary { background: var(--g-accent); border-color: var(--g-accent); color: var(--g-on-accent); }
+.genui-button-primary:hover:not(:disabled) { background: var(--dana-primary-hover, var(--g-accent)); }
+.genui-button-ghost { background: transparent; border-color: transparent; }
+.genui-button-danger { color: var(--g-danger); border-color: color-mix(in srgb, var(--g-danger) 40%, var(--g-border)); }
+
+.genui-field {
+	width: 100%;
+	min-height: 2.25rem;
+	padding: 0.375rem 0.625rem;
+	border-radius: var(--g-radius-sm);
+	border: 1px solid var(--g-border);
+	background: var(--g-surface);
+	color: var(--g-text);
+	font-size: 0.875rem;
+}
+.genui-label {
+	display: block;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--g-muted);
+	margin-block-end: 0.25rem;
+}

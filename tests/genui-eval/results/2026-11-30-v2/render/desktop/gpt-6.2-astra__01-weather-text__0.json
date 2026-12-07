@@ -1,0 +1,33 @@
+{
+ "key": "gpt-6.2-astra__01-weather-text__0",
+ "scenario": "01-weather-text",
+ "model": "gpt-6.2-astra",
+ "project": "desktop",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 1661,
+ "pageLoadMs": 9869,
+ "heapMB": 22.91,
+ "domNodes": 856,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 2,
+  "ok": 2,
+  "failed": [],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}

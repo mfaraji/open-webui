@@ -1,0 +1,24 @@
+{
+ "key": "gemini-4-hydrogen__10d-text-tool-single__0",
+ "scenario": "10d-text-tool-single",
+ "model": "gemini-4-hydrogen",
+ "project": "desktop",
+ "expectedBlocks": 0,
+ "states": [],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": null,
+ "pageLoadMs": 5256,
+ "heapMB": 20.08,
+ "domNodes": 383,
+ "axe": null,
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": null,
+ "errors": []
+}

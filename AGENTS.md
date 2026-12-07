@@ -36,3 +36,8 @@ This repository is the Ashpazi fork of Open WebUI. Keep changes narrow and compa
 - The default assistant above replies is "Dana" / "دانا" (the `Dana` translation key). A model with a configured name (a custom assistant, or a base model renamed in Workspace > Models) keeps that name. See `src/lib/utils/modelNames.ts`.
 - The model picker shows configured names, then `MODEL_DISPLAY_ALIASES` for raw IDs (currently `gemini-4-argon` → Gemini), then the raw ID. The exact ID stays in tooltips, accessible names, the per-reply details and picker search. Add aliases there, not in components.
 - Attribution comes from `message.model` on each reply, so switching models never rewrites earlier replies.
+
+## Generative UI
+
+- Generative UI lives in `src/lib/genui` (renderer; only `adapter/` and `admin/` may import app code) and `backend/open_webui/genui` (filter hooks, settings, router); the shared contract is `backend/open_webui/genui/catalog_v1.json`.
+- See `docs/generative-ui/` for the protocol, security model and ADRs; keep core touch points minimal and listed in `UPSTREAM.md`.

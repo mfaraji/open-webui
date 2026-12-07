@@ -1,0 +1,35 @@
+{
+ "key": "gemini-4-argon__01-weather-text__1",
+ "scenario": "01-weather-text",
+ "model": "gemini-4-argon",
+ "project": "mobile",
+ "expectedBlocks": 1,
+ "states": [
+  "ready"
+ ],
+ "placeholders": 0,
+ "leak": false,
+ "renderMs": 431,
+ "pageLoadMs": 3720,
+ "heapMB": 23.15,
+ "domNodes": 1554,
+ "axe": [],
+ "layout": {
+  "overflowingViews": 0,
+  "pageOverflow": false,
+  "smallTargets": 0,
+  "smallTargetSamples": [],
+  "smallText": 0
+ },
+ "interactions": {
+  "attempted": 1,
+  "ok": 0,
+  "failed": [
+   "segment 0: Error: view broke"
+  ],
+  "changedOutputs": 0,
+  "sliders": 0,
+  "messages": 0
+ },
+ "errors": []
+}
