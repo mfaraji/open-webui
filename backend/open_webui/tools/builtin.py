@@ -4869,9 +4869,83 @@ def _event_to_dict(event, tz) -> dict:
         'all_day': event.all_day,
         'location': event.location or '',
         'reminder_minutes': alert_minutes if alert_minutes is not None else 10,
+        'repeat': event.rrule or None,
         'color': event.color,
         'is_cancelled': event.is_cancelled,
     }
+
+
+# Dana: reminders are saved only after the user confirms a server-computed summary (date, time zone, repeat).
+# The first call returns the summary and a token bound to the exact arguments; saving needs that token back.
+
+
+def _reminder_token(user_id: str, fields: dict) -> str:
+    import hashlib
+    import hmac as _hmac
+
+    from open_webui.env import WEBUI_SECRET_KEY
+
+    message = JSONCodec.dumps({'user': user_id, **fields}, sort_keys=True).encode()
+    return _hmac.new(str(WEBUI_SECRET_KEY).encode(), message, hashlib.sha256).hexdigest()[:16]
+
+
+async def _reminder_preview(user_id: str, tz, fields: dict) -> dict:
+    """What the assistant must confirm with the user before saving: local time, time zone, repeat, next dates."""
+    from open_webui.utils.calendar import expand_recurring_event
+
+    start_ns = fields['start_at']
+    upcoming = [start_ns]
+    if fields.get('rrule'):
+        instances = expand_recurring_event(
+            {'id': 'preview', 'start_at': start_ns, 'end_at': None, 'rrule': fields['rrule']},
+            start_ns,
+            start_ns + 400 * 24 * 3600 * 1_000_000_000,
+            tz=getattr(tz, 'key', None),
+            max_instances=3,
+        )
+        upcoming = [instance['start_at'] for instance in instances] or upcoming
+    alert = fields.get('alert_minutes')
+    return {
+        'status': 'needs_confirmation',
+        'saved': False,
+        'summary': {
+            'title': fields.get('title'),
+            'start': _ns_to_dt(start_ns, tz),
+            'time_zone': getattr(tz, 'key', str(tz)),
+            'repeat': fields.get('rrule') or 'does not repeat',
+            'next_occurrences': [_ns_to_dt(ns, tz) for ns in upcoming],
+            'notify': 'no notification'
+            if alert is not None and alert < 0
+            else f'{alert if alert is not None else 10} minutes before'
+            if alert
+            else 'at the time',
+        },
+        'confirmation_token': _reminder_token(user_id, fields),
+        'instruction': (
+            "NOT SAVED YET. In the user's language, tell them the date and time, the time zone, the repeat schedule "
+            '(in plain words, plus the next dates) and when they will be notified, then ask them to confirm. '
+            'Only after they clearly agree, call this tool again with exactly the same arguments plus '
+            'confirmation_token. If they change anything, call again without the token to get a new summary. '
+            'If the time zone looks wrong, tell them to set it in Settings > Account.'
+        ),
+    }
+
+
+async def _check_repeat(rrule: Optional[str]) -> Optional[str]:
+    """Normalize a repeat rule from the model; raises ValueError with a message the model can act on."""
+    if not rrule or not str(rrule).strip() or str(rrule).strip().lower() in ('none', 'never', 'no'):
+        return None
+    rrule = str(rrule).strip()
+    if rrule.upper().startswith('RRULE:'):
+        rrule = rrule[6:]
+    from open_webui.models.calendar import validate_calendar_rrule
+
+    try:
+        await validate_calendar_rrule(rrule)
+    except Exception as e:
+        detail = getattr(e, 'detail', None) or str(e)
+        raise ValueError(f'Invalid repeat rule "{rrule}": {detail}. Use an RRULE like "FREQ=DAILY" or "FREQ=WEEKLY;BYDAY=MO,WE" (at most once a day).')
+    return rrule
 
 
 async def search_calendar_events(
@@ -4972,6 +5046,8 @@ async def create_calendar_event(
     all_day: bool = False,
     location: Optional[str] = None,
     reminder_minutes: Optional[int] = None,
+    repeat: Optional[str] = None,
+    confirmation_token: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
@@ -4980,6 +5056,12 @@ async def create_calendar_event(
     schedule an event, set a reminder, create an alarm, or says things like
     "remind me", "don't let me forget", "notify me at", or "add to my calendar".
     For simple reminders, omit end/location/all_day and set reminder_minutes to 0.
+    Reminders are sent to the user's phone (if they turned phone notifications on in Settings).
+
+    Saving takes two calls. Call first WITHOUT confirmation_token: nothing is saved; you get a summary
+    (date and time, time zone, repeat, next dates, when they are notified) and a token. Tell the user that
+    summary in their language and ask them to confirm. Only after they agree, call again with the same
+    arguments plus confirmation_token. Never pass a token the user has not confirmed.
 
     :param title: Event or reminder title (e.g. "Team standup", "Take medicine", "Call mom")
     :param start: Start datetime in the user's local time (e.g. "2026-04-20 09:00")
@@ -4989,7 +5071,9 @@ async def create_calendar_event(
     :param all_day: Whether this is an all-day event (default: false)
     :param location: Event location (optional)
     :param reminder_minutes: Minutes before the event to send a notification (optional, default: 10). Use 0 for "at time of event", -1 for no notification.
-    :return: JSON with the created event details including id
+    :param repeat: Repeat schedule as an iCalendar RRULE, at most daily (optional; omit for one-time). Examples: "FREQ=DAILY", "FREQ=WEEKLY;BYDAY=SA,MO", "FREQ=MONTHLY;BYMONTHDAY=1", "FREQ=DAILY;COUNT=10", "FREQ=WEEKLY;UNTIL=20270101T000000"
+    :param confirmation_token: The token from the summary call, only after the user confirmed it (optional)
+    :return: JSON: a summary to confirm (nothing saved), or the created event details including id
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -5063,6 +5147,31 @@ async def create_calendar_event(
         else:
             meta['alert_minutes'] = 10
 
+        try:
+            rrule = await _check_repeat(repeat)
+        except ValueError as e:
+            return JSONCodec.dumps({'error': str(e)})
+        fields = {
+            'calendar_id': calendar_id,
+            'title': title,
+            'description': description,
+            'start_at': start_ns,
+            'end_at': end_ns,
+            'all_day': all_day,
+            'location': location,
+            'rrule': rrule,
+            'alert_minutes': meta['alert_minutes'],
+        }
+        if not confirmation_token:
+            return JSONCodec.dumps(await _reminder_preview(user_id, tz, fields), ensure_ascii=False)
+        if str(confirmation_token).strip() != _reminder_token(user_id, fields):
+            preview = await _reminder_preview(user_id, tz, fields)
+            preview['instruction'] = (
+                'The token does not match these arguments (something changed since the summary). NOT SAVED. '
+                + preview['instruction']
+            )
+            return JSONCodec.dumps(preview, ensure_ascii=False)
+
         form = CalendarEventForm(
             calendar_id=calendar_id,
             title=title,
@@ -5071,6 +5180,7 @@ async def create_calendar_event(
             end_at=end_ns,
             all_day=all_day,
             location=location,
+            rrule=rrule,
             meta=meta,
         )
 
@@ -5100,12 +5210,18 @@ async def update_calendar_event(
     location: Optional[str] = None,
     is_cancelled: Optional[bool] = None,
     reminder_minutes: Optional[int] = None,
+    repeat: Optional[str] = None,
+    confirmation_token: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
     """
-    Update an existing calendar event. Only provided fields are changed;
-    omitted fields stay the same.
+    Update an existing calendar event or reminder. Only provided fields are changed;
+    omitted fields stay the same. To cancel a reminder, set is_cancelled to true.
+
+    Changing start, repeat or reminder_minutes takes two calls, like creating: call first WITHOUT
+    confirmation_token to get a summary (nothing is saved), confirm it with the user in their language,
+    then call again with the same arguments plus confirmation_token.
 
     :param event_id: The ID of the event to update
     :param title: New event title (optional)
@@ -5116,7 +5232,9 @@ async def update_calendar_event(
     :param location: New event location (optional)
     :param is_cancelled: Set to true to cancel the event (optional)
     :param reminder_minutes: Minutes before the event to send a reminder notification (optional). Use 0 for "at time of event", -1 for no reminder. Accepts any positive integer for custom timing (e.g. 120 for 2 hours before).
-    :return: JSON with the updated event details
+    :param repeat: New repeat schedule as an iCalendar RRULE (e.g. "FREQ=DAILY"), or "none" to stop repeating (optional)
+    :param confirmation_token: The token from the summary call, only after the user confirmed it (optional)
+    :return: JSON: a summary to confirm (nothing saved), or the updated event details
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -5183,6 +5301,34 @@ async def update_calendar_event(
             if reminder_minutes is not None:
                 meta = {'alert_minutes': reminder_minutes}
 
+        rrule = None
+        if repeat is not None:
+            try:
+                rrule = (await _check_repeat(repeat)) or ''
+            except ValueError as e:
+                return JSONCodec.dumps({'error': str(e)})
+
+        if start_ns is not None or repeat is not None or meta is not None:
+            current_alert = (event.meta or {}).get('alert_minutes')
+            fields = {
+                'event_id': event.id,
+                'title': title or event.title,
+                'start_at': start_ns if start_ns is not None else event.start_at,
+                'end_at': end_ns,
+                'rrule': (rrule or None) if repeat is not None else (event.rrule or None),
+                'alert_minutes': meta['alert_minutes'] if meta is not None else current_alert,
+            }
+            if not confirmation_token or str(confirmation_token).strip() != _reminder_token(user_id, fields):
+                preview = await _reminder_preview(user_id, tz, fields)
+                if confirmation_token:
+                    preview['instruction'] = (
+                        'The token does not match these arguments (something changed since the summary). NOT SAVED. '
+                        + preview['instruction']
+                    )
+                return JSONCodec.dumps(preview, ensure_ascii=False)
+            if meta is not None:
+                meta = {**(event.meta or {}), **meta}
+
         update_fields = {
             'title': title,
             'description': description,
@@ -5192,6 +5338,7 @@ async def update_calendar_event(
             'location': location,
             'is_cancelled': is_cancelled,
             'meta': meta,
+            'rrule': rrule,
         }
         form = CalendarEventUpdateForm(**{k: v for k, v in update_fields.items() if v is not None})
 

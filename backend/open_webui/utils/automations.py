@@ -142,6 +142,10 @@ async def scheduler_worker_loop(app) -> None:
                     await _check_calendar_alerts(app)
                 except Exception:
                     log.exception('Scheduler: calendar alert error')
+                # Dana: phone (Web Push) reminders, once per occurrence, in the background. See utils/reminders.py.
+                from open_webui.utils.reminders import start_reminder_pushes
+
+                start_reminder_pushes()
 
         except Exception:
             log.exception('Scheduler worker error')

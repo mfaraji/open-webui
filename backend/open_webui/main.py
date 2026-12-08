@@ -163,6 +163,7 @@ from open_webui.routers import (
     automations,
     calendar,
     channels,
+    push,  # Dana: phone notifications
     chats,
     comments,
     configs,
@@ -950,6 +951,7 @@ app.include_router(utils.router, prefix='/api/v1/utils', tags=['utils'])
 app.include_router(machines.router, prefix='/api/v1/machines', tags=['machines'])
 app.include_router(automations.router, prefix='/api/v1/automations', tags=['automations'])
 app.include_router(calendar.router, prefix='/api/v1/calendars', tags=['calendars'])
+app.include_router(push.router, prefix='/api/v1/push', tags=['push'])  # Dana: phone notifications
 app.include_router(
     workspace_google_drive.router,
     prefix='/api/v1/integrations/google-drive',
