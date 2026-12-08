@@ -55,7 +55,9 @@ from open_webui.utils.machines import (
     can_use_machine,
     get_folder_machine,
     get_folder_machine_mismatch,
+    close_machine_browser_tab,
     initialize_machine_directory,
+    open_machine_browser_tab,
     resolve_machine_connection,
 )
 from starlette.datastructures import Headers
@@ -361,7 +363,12 @@ async def _execute_channel_automation(
             machine['server_id'],
             machine.get('cwd'),
         )
-    await app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
+    tab_meta = {'chat_id': form_data['chat_id']}
+    tab = await open_machine_browser_tab(request, user, tab_meta, form_data.get('machine_id'))
+    try:
+        await app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
+    finally:
+        await close_machine_browser_tab(request, user, tab_meta, form_data.get('machine_id'), tab)
 
     from open_webui.socket.main import sio
 
@@ -557,7 +564,12 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
                 machine['server_id'],
                 machine.get('cwd'),
             )
-        await app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
+        tab_meta = {'chat_id': chat.id}
+        tab = await open_machine_browser_tab(request, user, tab_meta, form_data.get('machine_id'))
+        try:
+            await app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
+        finally:
+            await close_machine_browser_tab(request, user, tab_meta, form_data.get('machine_id'), tab)
 
         reply = await Chats.get_message_by_id_and_message_id(chat.id, assistant_msg_id)
         if reply and reply.get('error'):
