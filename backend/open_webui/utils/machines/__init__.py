@@ -712,6 +712,54 @@ async def initialize_machine_directory(request, user, metadata, machine_id, path
     metadata['initial_machine_cwd'] = result['cwd']
 
 
+async def open_machine_browser_tab(request, user, metadata, machine_id):
+    """Open a Chrome Browser tab in a headless run's chat, as the chat's + menu and Chrome toggle do.
+
+    Open Terminal only lets browser tools act on a Chrome-mode tab opened for that chat, and no one is present in
+    an automation run to open one. Returns the tab's id when this opened it, for close_machine_browser_tab after
+    the run (Chrome mode starts Chromium at once). A machine without a browser, a chat that already has a tab, or
+    a failure leaves the run as it was and returns None.
+    """
+    if not machine_id or not (metadata or {}).get('chat_id'):
+        return None
+    from open_webui.utils.tether import get_machine_connections
+
+    # A machine only the browser reaches is not callable from the server.
+    if not any(connection.get('id') == machine_id for connection in await get_machine_connections(user)):
+        return None
+    metadata = {**metadata, 'machine_id': machine_id}
+    session_id = None
+    try:
+        open_tabs = await get_machine_json(request, user, metadata, '/browser/tabs')
+        if not isinstance(open_tabs, dict) or open_tabs.get('tabs'):
+            return None  # no browser on this machine, or the chat already has a tab
+        session = await get_machine_json(request, user, metadata, '/browser/sessions', method='POST', body={})
+        session_id = (session or {}).get('id')
+        if not session_id or not session.get('chrome_available'):
+            await close_machine_browser_tab(request, user, metadata, machine_id, session_id)
+            return None
+        await get_machine_json(
+            request, user, metadata, f'/browser/sessions/{session_id}', method='PATCH', body={'mode': 'chrome'}
+        )
+        return session_id
+    except Exception:
+        log.warning('Could not open a browser tab on machine %s for chat %s', machine_id, metadata['chat_id'], exc_info=True)
+        await close_machine_browser_tab(request, user, metadata, machine_id, session_id)
+        return None
+
+
+async def close_machine_browser_tab(request, user, metadata, machine_id, session_id):
+    """Close a tab open_machine_browser_tab opened. Failures are logged; Open Terminal also closes idle tabs."""
+    if not session_id:
+        return
+    try:
+        await get_machine_json(
+            request, user, {**metadata, 'machine_id': machine_id}, f'/browser/sessions/{session_id}', method='DELETE'
+        )
+    except Exception:
+        log.warning('Could not close browser tab %s on machine %s', session_id, machine_id, exc_info=True)
+
+
 async def filter_user_terminal_tools(request, user, tools: dict, metadata: dict, extra_params: dict):
     """Let Open Terminal, which owns the shells, confirm availability for this user and chat."""
     machine_id = metadata.get('machine_id')

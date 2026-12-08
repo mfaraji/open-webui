@@ -55,6 +55,8 @@
 	import { initDanaI18n } from '$dana/lib/i18n/boot'; // dana-hook
 	import PWAInstallPrompt from '$dana/components/PWAInstallPrompt.svelte'; // dana-hook
 	import ConnectionPill from '$dana/components/ConnectionPill.svelte'; // dana-hook
+	import { isPushWorkerRegistration } from '$dana/lib/push'; // dana-hook
+	import PushSync from '$dana/components/PushSync.svelte'; // dana-hook
 
 	import '../tailwind.css';
 	import '../app.css';
@@ -90,7 +92,9 @@
 		if ('serviceWorker' in navigator) {
 			try {
 				const registrations = await navigator.serviceWorker.getRegistrations();
-				await Promise.all(registrations.map((r) => r.unregister()));
+				await Promise.all(
+					registrations.filter((r) => !isPushWorkerRegistration(r)).map((r) => r.unregister()) // dana-hook: keep the push worker (and its subscriptions)
+				);
 				return true;
 			} catch (error) {
 				console.error('Error unregistering service workers:', error);
@@ -1320,6 +1324,7 @@
 {/if}
 
 <PWAInstallPrompt /> <!-- dana-hook -->
+<PushSync /> <!-- dana-hook: re-sync the phone-notification subscription after sign-in -->
 <ConnectionPill warned={disconnectWarningShown} onRetry={reconnectNow} /> <!-- dana-hook -->
 
 {#if $config?.features.enable_community_sharing}
