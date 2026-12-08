@@ -11,6 +11,7 @@
 	} from '$lib/utils/audio';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
+	import DanaPushSettings from '$dana/components/chat/Settings/DanaPushSettings.svelte'; // dana-hook
 
 	import { config, settings, user } from '$lib/stores';
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -405,6 +406,8 @@
 				{/if}
 			{/if}
 		</div>
+
+		<DanaPushSettings /> <!-- dana-hook: phone (Web Push) notifications for calendar reminders -->
 	</div>
 </div>
 
