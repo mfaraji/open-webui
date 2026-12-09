@@ -61,6 +61,41 @@ html:lang(fa) .input-prose :where(p, li) {
 	line-height: 1.8;
 }
 
+/* English reading type, matched to ChatGPT's mobile messages: the device's own UI font for Latin text
+   (Persian glyphs still come from VazirFa), 17px on a 24px line on phones and 16px on desktop, in the
+   primary ink rather than the prose gray. Persian keeps its own rules above. */
+html:lang(en) .markdown-prose {
+	font-family: 'VazirFa', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+		Arial, sans-serif;
+	font-size: 16px !important;
+	color: var(--dana-text);
+	--tw-prose-body: var(--dana-text);
+	--tw-prose-headings: var(--dana-text);
+	--tw-prose-bold: var(--dana-text);
+	--tw-prose-counters: var(--dana-text);
+	--tw-prose-bullets: var(--dana-text);
+	--tw-prose-invert-body: var(--dana-text);
+	--tw-prose-invert-headings: var(--dana-text);
+	--tw-prose-invert-bold: var(--dana-text);
+	--tw-prose-invert-counters: var(--dana-text);
+	--tw-prose-invert-bullets: var(--dana-text);
+}
+
+html:lang(en) .markdown-prose :where(p, li, blockquote, td, th) {
+	line-height: 1.625;
+	color: var(--dana-text);
+}
+
+@media (max-width: 767px) {
+	html:lang(en) .markdown-prose {
+		font-size: 17px !important;
+	}
+
+	html:lang(en) .markdown-prose :where(p, li, blockquote, td, th) {
+		line-height: 24px;
+	}
+}
+
 .dana-welcome-heading {
 	font-size: clamp(1.75rem, 1.2rem + 1.2vw, 2rem);
 	font-weight: 650;
