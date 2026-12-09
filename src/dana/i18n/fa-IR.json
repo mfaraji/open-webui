@@ -283,5 +283,15 @@
   "{{name}} is working…": "{{name}} در حال کار است…",
   "{{name}} could not finish this": "{{name}} نتوانست این را به پایان برساند",
   "Open {{name}}’s chat": "باز کردن گفتگوی {{name}}",
-  "Add one above, or ask {{name}} to read a document and propose tasks for you.": "یکی را بالا اضافه کنید یا از {{name}} بخواهید سندی را بخواند و برایتان وظیفه پیشنهاد کند."
+  "Add one above, or ask {{name}} to read a document and propose tasks for you.": "یکی را بالا اضافه کنید یا از {{name}} بخواهید سندی را بخواند و برایتان وظیفه پیشنهاد کند.",
+  "Workflows": "کارهای خودکار",
+  "Work {{name}} does on its own, on a schedule or when you start it. To add one, tell {{name}} what to do and when.": "کارهایی که {{name}} خودش انجام می‌دهد، طبق برنامه یا هر وقت شما شروعشان کنید. برای افزودن، به {{name}} بگویید چه کاری و چه زمانی.",
+  "Ask {{name}}": "از {{name}} بخواهید",
+  "No workflows yet": "هنوز کار خودکاری ندارید",
+  "For example: “Every Saturday at 9, send me my week’s tasks and meetings.”": "مثلاً: «هر شنبه ساعت ۹ کارها و جلسه‌های هفته‌ام را برایم بفرست.»",
+  "{{name}} started “{{workflow}}”.": "{{name}} «{{workflow}}» را شروع کرد.",
+  "Last run failed": "اجرای آخر ناموفق بود",
+  "None scheduled": "زمانی برنامه‌ریزی نشده",
+  "Only when you start it": "فقط وقتی خودتان شروعش کنید",
+  "Resume": "ادامه"
 }

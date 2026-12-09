@@ -1,4 +1,5 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
+import type { AutomationResponse } from '$lib/apis/automations';
 
 const BASE_URL = `${WEBUI_API_BASE_URL}/dana`;
 
@@ -296,5 +297,16 @@ export const setAgentAdminConfig = async (
 			method: 'PUT',
 			headers: headers(token, true),
 			body: JSON.stringify(body)
+		})
+	);
+
+/** The agent's workflows: automations with the agent scope (the Automations page lists only Chat's). */
+export const listAgentWorkflows = async (
+	token: string,
+	page = 1
+): Promise<{ items: AutomationResponse[]; total: number }> =>
+	parse(
+		await fetch(`${WEBUI_API_BASE_URL}/automations/list?scope=agent&view=mine&page=${page}`, {
+			headers: headers(token)
 		})
 	);

@@ -537,7 +537,10 @@ class DanaAgentsTable:
 
 
 def dana_chat_ids_select(user_id: str):
-    """The user's Dana chats, the primary one and the ones made by Send/Continue with Dana, as a subquery."""
+    """The user's Dana chats as a subquery: the primary one, the ones made by Send/Continue with Dana and
+    the ones the agent's workflows ran in."""
+    from open_webui.models.automations import Automation, AutomationRun
+    from open_webui.utils.dana_scope import AGENT, SCOPE_KEY
     from sqlalchemy import union
 
     return union(
@@ -546,6 +549,14 @@ def dana_chat_ids_select(user_id: str):
         ),
         select(DanaDelegation.dana_chat_id).where(
             DanaDelegation.user_id == user_id, DanaDelegation.dana_chat_id.is_not(None)
+        ),
+        # Chats that the agent's workflows ran in.
+        select(AutomationRun.chat_id)
+        .join(Automation, Automation.id == AutomationRun.automation_id)
+        .where(
+            Automation.user_id == user_id,
+            AutomationRun.chat_id.is_not(None),
+            Automation.meta[SCOPE_KEY].as_string() == AGENT,
         ),
     )
 
