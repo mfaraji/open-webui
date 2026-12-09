@@ -201,6 +201,7 @@ class AutomationTable:
         next_run_at: int,
         db: Optional[AsyncSession] = None,
     ) -> AutomationModel:
+        form = __import__('open_webui.utils.dana_scope', fromlist=['_']).on_create(form)  # dana-hook: Chat automation or agent workflow
         async with get_async_db_context(db) as db:
             now = int(time.time_ns())
             data = form.data.model_dump()
@@ -258,6 +259,7 @@ class AutomationTable:
         view: Literal['all', 'mine', 'shared'] = 'mine',
         group_ids: Optional[list[str]] = None,
         db: Optional[AsyncSession] = None,
+        scope: Optional[str] = None,  # dana-hook
     ) -> 'AutomationListResponse':
         async with get_async_db_context(db) as db:
             if view == 'mine':
@@ -277,6 +279,7 @@ class AutomationTable:
 
             if folder_id:
                 stmt = stmt.filter(Automation.folder_id == folder_id)
+            stmt = __import__('open_webui.utils.dana_scope', fromlist=['_']).filter_scope(stmt, scope)  # dana-hook
 
             if query:
                 # Search the name column and the prompt inside the JSON data.
@@ -328,7 +331,7 @@ class AutomationTable:
             data['target'] = keep_target_refs(data.get('target'), (row.data or {}).get('target'))
             data['webhook'] = keep_webhook_token(data.get('webhook'), (row.data or {}).get('webhook'))
             row.data = data
-            row.meta = form.meta
+            __import__('open_webui.utils.dana_scope', fromlist=['_']).on_update(row, form.meta)  # dana-hook: keeps the scope (was: row.meta = form.meta)
             if form.is_active is not None:
                 row.is_active = form.is_active
             row.next_run_at = next_run_at

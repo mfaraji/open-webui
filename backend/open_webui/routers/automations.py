@@ -230,6 +230,7 @@ async def get_automation_items(
     folder_id: Optional[str] = None,
     page: Optional[int] = 1,
     view: Literal['all', 'mine', 'shared'] = 'all',
+    scope: Literal['chat', 'agent', 'all'] = 'chat',  # dana-hook: each tab lists its own
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -249,6 +250,7 @@ async def get_automation_items(
         view=view,
         group_ids=group_ids,
         db=db,
+        scope=scope,  # dana-hook
     )
 
     # Batch-fetch latest runs in a single query instead of N+1

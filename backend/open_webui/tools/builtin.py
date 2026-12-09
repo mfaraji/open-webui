@@ -4534,6 +4534,7 @@ async def update_automation(
     folder_id: Optional[str] = '',
     __request__: Request = None,
     __user__: dict = None,
+    __metadata__: dict = None,  # dana-hook
 ) -> str:
     """
     Update an existing automation. Only the provided fields are changed; omitted fields stay the same.
@@ -4575,6 +4576,8 @@ async def update_automation(
             return JSONCodec.dumps({'error': 'Automation not found'})
         if automation.user_id != user_id:
             return JSONCodec.dumps({'error': 'Access denied'})
+        if refusal := __import__('open_webui.utils.dana_scope', fromlist=['_']).tool_refusal(automation, __metadata__):  # dana-hook
+            return JSONCodec.dumps({'error': refusal})
 
         # Merge provided fields with existing values
         new_name = name if name is not None else automation.name
@@ -4648,6 +4651,7 @@ async def list_automations(
     count: int = 10,
     __request__: Request = None,
     __user__: dict = None,
+    __metadata__: dict = None,  # dana-hook
 ) -> str:
     """
     List the user's scheduled automations.
@@ -4682,6 +4686,7 @@ async def list_automations(
             folder_id=folder_id,
             skip=0,
             limit=count,
+            scope=__import__('open_webui.utils.dana_scope', fromlist=['_']).tool_scope(__metadata__),  # dana-hook
         )
 
         automations = []
@@ -4719,6 +4724,7 @@ async def toggle_automation(
     automation_id: str,
     __request__: Request = None,
     __user__: dict = None,
+    __metadata__: dict = None,  # dana-hook
 ) -> str:
     """
     Pause or resume a scheduled automation. If active, it will be paused. If paused, it will be resumed.
@@ -4748,6 +4754,8 @@ async def toggle_automation(
         # Anyone it's shared with for editing may pause it; it keeps the owner's schedule timezone.
         if not await has_automation_access(user, automation, 'write'):
             return JSONCodec.dumps({'error': 'Access denied'})
+        if refusal := __import__('open_webui.utils.dana_scope', fromlist=['_']).tool_refusal(automation, __metadata__):  # dana-hook
+            return JSONCodec.dumps({'error': refusal})
         owner = user if automation.user_id == user_id else await Users.get_user_by_id(automation.user_id)
 
         toggled = await Automations.toggle(
@@ -4773,6 +4781,7 @@ async def delete_automation(
     automation_id: str,
     __request__: Request = None,
     __user__: dict = None,
+    __metadata__: dict = None,  # dana-hook
 ) -> str:
     """
     Delete a scheduled automation and all its run history.
@@ -4796,6 +4805,8 @@ async def delete_automation(
             return JSONCodec.dumps({'error': 'Automation not found'})
         if automation.user_id != user_id:
             return JSONCodec.dumps({'error': 'Access denied'})
+        if refusal := __import__('open_webui.utils.dana_scope', fromlist=['_']).tool_refusal(automation, __metadata__):  # dana-hook
+            return JSONCodec.dumps({'error': refusal})
 
         name = automation.name
         await AutomationRuns.delete_by_automation(automation_id)

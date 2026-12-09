@@ -81,9 +81,22 @@
 	</a>
 
 	<a
+		href="/agent/workflows"
+		draggable="false"
+		class={rowClass(path === '/agent/workflows')}
+		aria-current={path === '/agent/workflows' ? 'page' : undefined}
+		on:click={closeDrawer}
+	>
+		<span class="flex size-4 shrink-0 items-center justify-center"
+			><Icon name="calendar" size={16} strokeWidth={1.5} /></span
+		>
+		<span class="truncate text-[0.8125rem] leading-5">{$i18n.t('Workflows')}</span>
+	</a>
+
+	<a
 		href="/agent"
 		draggable="false"
-		class={rowClass(path === '/agent' || path.startsWith('/agent/'))}
+		class={rowClass(path === '/agent')}
 		aria-current={path === '/agent' ? 'page' : undefined}
 		on:click={closeDrawer}
 	>
