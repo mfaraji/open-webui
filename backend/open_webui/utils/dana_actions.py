@@ -443,6 +443,11 @@ async def notify_inbox(proposal: DanaProposalModel, event_type: str, event_key: 
     if not is_saved_chat_id(proposal.chat_id):
         return
     try:
+        from open_webui.utils.dana_delegation import source_chat_for
+
+        # A proposal Dana made for a "Send to Dana" request is answered where the user asked.
+        chat_id = await source_chat_for(proposal.user_id, proposal.chat_id) or proposal.chat_id
+
         from open_webui.internal.db import get_async_db_context
         from open_webui.models.notifications import emit_changes, insert_notifications
 
@@ -451,7 +456,7 @@ async def notify_inbox(proposal: DanaProposalModel, event_type: str, event_key: 
                 recipients={proposal.user_id: event_type},
                 event_key=event_key,
                 resource_type='chat',
-                resource_id=proposal.chat_id,
+                resource_id=chat_id,
                 object_type='dana_proposal',
                 object_id=proposal.id,
                 data=data,
@@ -488,7 +493,17 @@ async def mark_approval_read(proposal: DanaProposalModel):
         log.exception('Could not clear the approval inbox item for %s', proposal.id)
 
 
+async def _follow_delegation(proposal: DanaProposalModel):
+    try:
+        from open_webui.utils.dana_delegation import on_proposal_change
+
+        await on_proposal_change(proposal)
+    except Exception:
+        log.exception('Could not update the request that led to proposal %s', proposal.id)
+
+
 async def after_create(proposal: DanaProposalModel):
+    await _follow_delegation(proposal)
     await notify_inbox(
         proposal,
         'dana.approval_needed',
@@ -499,6 +514,7 @@ async def after_create(proposal: DanaProposalModel):
 
 async def after_change(proposal: DanaProposalModel, *, applied: bool):
     await emit(proposal.user_id, 'dana:proposal:changed', {'id': proposal.id, 'chat_id': proposal.chat_id})
+    await _follow_delegation(proposal)
     if any(item['kind'] == 'task' and item['status'] == 'done' for item in proposal.items):
         await emit(proposal.user_id, 'dana:tasks:changed')
     await mark_approval_read(proposal)

@@ -59,6 +59,30 @@ class DanaProposal(Base):
     updated_at = Column(BigInteger, nullable=False)
 
 
+class DanaDelegation(Base):
+    """A piece of a chat handed to Dana: Dana works on it in its own linked chat, and the card in the
+    source chat follows it. The context is a snapshot taken when it was sent, so a retry sees the same."""
+
+    __tablename__ = 'dana_delegation'
+
+    id = Column(Text, primary_key=True)
+    user_id = Column(Text, nullable=False, index=True)
+    source_chat_id = Column(Text, nullable=False, index=True)
+    source_message_id = Column(Text, nullable=False)  # the reply the card hangs under
+    scope = Column(Text, nullable=False)  # reply | conversation
+    mode = Column(Text, nullable=False)  # send | continue
+    instruction = Column(Text, nullable=False)
+    context = Column(JSON, nullable=False)  # {source_title, transcript, message_count, files}
+    dana_chat_id = Column(Text, nullable=True, index=True)
+    # queued | running | needs_approval | done | failed
+    status = Column(Text, nullable=False, default='queued')
+    proposal_id = Column(Text, nullable=True)
+    summary = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+
 class DanaTaskModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -87,6 +111,26 @@ class DanaProposalModel(BaseModel):
     time_zone: Optional[str] = None
     items: list[dict[str, Any]]
     status: str
+    created_at: int
+    updated_at: int
+
+
+class DanaDelegationModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    source_chat_id: str
+    source_message_id: str
+    scope: str
+    mode: str
+    instruction: str
+    context: dict[str, Any]
+    dana_chat_id: Optional[str] = None
+    status: str
+    proposal_id: Optional[str] = None
+    summary: Optional[str] = None
+    error: Optional[str] = None
     created_at: int
     updated_at: int
 
@@ -246,6 +290,18 @@ class DanaProposalsTable:
             ).all()
             return [DanaProposalModel.model_validate(row) for row in rows]
 
+    async def get_by_chat(self, user_id: str, chat_id: str, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            rows = (
+                await db.scalars(
+                    select(DanaProposal)
+                    .where(DanaProposal.user_id == user_id, DanaProposal.chat_id == chat_id)
+                    .order_by(DanaProposal.created_at.desc())
+                    .limit(20)
+                )
+            ).all()
+            return [DanaProposalModel.model_validate(row) for row in rows]
+
     async def claim(self, id: str, user_id: str, from_statuses: tuple, db: Optional[AsyncSession] = None) -> bool:
         """Mark a proposal 'applying' so two devices approving at once cannot both write.
 
@@ -284,5 +340,112 @@ class DanaProposalsTable:
             return DanaProposalModel.model_validate(row)
 
 
+DELEGATION_STATUSES = ('queued', 'running', 'needs_approval', 'done', 'failed')
+DELEGATION_FIELDS = ('dana_chat_id', 'status', 'proposal_id', 'summary', 'error')
+
+
+class DanaDelegationsTable:
+    async def create(
+        self,
+        user_id: str,
+        *,
+        source_chat_id: str,
+        source_message_id: str,
+        scope: str,
+        mode: str,
+        instruction: str,
+        context: dict,
+        id: Optional[str] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> DanaDelegationModel:
+        now = _now()
+        row = DanaDelegation(
+            id=id or str(uuid4()),
+            user_id=user_id,
+            source_chat_id=source_chat_id,
+            source_message_id=source_message_id,
+            scope=scope,
+            mode=mode,
+            instruction=instruction,
+            context=context,
+            status='queued',
+            created_at=now,
+            updated_at=now,
+        )
+        async with get_async_db_context(db) as db:
+            db.add(row)
+            await db.commit()
+            return DanaDelegationModel.model_validate(row)
+
+    async def get_by_id(self, id: str, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaDelegation).where(DanaDelegation.id == id))
+            return DanaDelegationModel.model_validate(row) if row else None
+
+    async def get_by_id_and_user(self, id: str, user_id: str, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(
+                select(DanaDelegation).where(DanaDelegation.id == id, DanaDelegation.user_id == user_id)
+            )
+            return DanaDelegationModel.model_validate(row) if row else None
+
+    async def get_by_source_chat(
+        self, user_id: str, chat_id: str, db: Optional[AsyncSession] = None
+    ) -> list[DanaDelegationModel]:
+        async with get_async_db_context(db) as db:
+            rows = (
+                await db.scalars(
+                    select(DanaDelegation)
+                    .where(DanaDelegation.user_id == user_id, DanaDelegation.source_chat_id == chat_id)
+                    .order_by(DanaDelegation.created_at)
+                    .limit(200)
+                )
+            ).all()
+            return [DanaDelegationModel.model_validate(row) for row in rows]
+
+    async def get_by_dana_chat(self, user_id: str, chat_id: str, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(
+                select(DanaDelegation)
+                .where(DanaDelegation.user_id == user_id, DanaDelegation.dana_chat_id == chat_id)
+                .order_by(DanaDelegation.created_at.desc())
+                .limit(1)
+            )
+            return DanaDelegationModel.model_validate(row) if row else None
+
+    async def update(self, id: str, changes: dict, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaDelegation).where(DanaDelegation.id == id))
+            if not row:
+                return None
+            for key, value in changes.items():
+                if key not in DELEGATION_FIELDS:
+                    raise ValueError(f'Cannot change {key}')
+                if key == 'status' and value not in DELEGATION_STATUSES:
+                    raise ValueError(f'Unknown status {value}')
+                setattr(row, key, value)
+            row.updated_at = _now()
+            await db.commit()
+            return DanaDelegationModel.model_validate(row)
+
+    async def fail_stale(self, older_than_ns: int, db: Optional[AsyncSession] = None) -> int:
+        """Mark runs that never finished (e.g. the server restarted mid-run) as failed."""
+        from sqlalchemy import update
+
+        now = _now()
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                update(DanaDelegation)
+                .where(
+                    DanaDelegation.status.in_(('queued', 'running')),
+                    DanaDelegation.updated_at < now - older_than_ns,
+                )
+                .values(status='failed', error='interrupted', updated_at=now)
+            )
+            await db.commit()
+            return result.rowcount
+
+
 DanaTasks = DanaTasksTable()
 DanaProposals = DanaProposalsTable()
+DanaDelegations = DanaDelegationsTable()

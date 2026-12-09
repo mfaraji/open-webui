@@ -6,10 +6,18 @@ gets the same 404 as a missing one.
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from open_webui.models.dana import TASK_STATUSES, DanaProposalModel, DanaProposals, DanaTaskModel, DanaTasks
+from fastapi import APIRouter, Depends, HTTPException, Request
+from open_webui.models.dana import (
+    TASK_STATUSES,
+    DanaDelegationModel,
+    DanaDelegations,
+    DanaProposalModel,
+    DanaProposals,
+    DanaTaskModel,
+    DanaTasks,
+)
 from open_webui.models.users import UserModel
-from open_webui.utils import dana_actions
+from open_webui.utils import dana_actions, dana_delegation
 from open_webui.utils.auth import get_verified_user
 from pydantic import BaseModel, Field
 
@@ -101,3 +109,91 @@ async def reject_proposal(id: str, user: UserModel = Depends(get_verified_user))
         raise HTTPException(404, 'Proposal not found')
     except dana_actions.ProposalError as e:
         raise HTTPException(409, str(e))
+
+
+# Send to Dana / Continue with Dana
+
+
+class DelegationForm(BaseModel):
+    source_chat_id: str = Field(..., min_length=1, max_length=200)
+    source_message_id: str = Field(..., min_length=1, max_length=200)
+    scope: str = Field(..., pattern='^(reply|conversation)$')
+    mode: str = Field(default='send', pattern='^(send|continue)$')
+    instruction: str = Field(..., min_length=1, max_length=dana_delegation.MAX_INSTRUCTION)
+
+
+class DelegationView(BaseModel):
+    """A delegation without its transcript, which only the linked chat needs."""
+
+    id: str
+    source_chat_id: str
+    source_message_id: str
+    scope: str
+    mode: str
+    instruction: str
+    source_title: str = ''
+    message_count: int = 0
+    files: list[dict] = []
+    dana_chat_id: Optional[str] = None
+    status: str
+    proposal_id: Optional[str] = None
+    summary: Optional[str] = None
+    error: Optional[str] = None
+    created_at: int
+    updated_at: int
+
+
+def _view(d: DanaDelegationModel) -> DelegationView:
+    context = d.context or {}
+    return DelegationView(
+        **d.model_dump(exclude={'context', 'user_id'}),
+        source_title=context.get('source_title') or '',
+        message_count=context.get('message_count') or 0,
+        files=[{'id': f.get('id'), 'name': f.get('name')} for f in context.get('files') or []],
+    )
+
+
+def _delegation_error(e: Exception):
+    if isinstance(e, LookupError):
+        raise HTTPException(404, 'Not found')
+    if isinstance(e, dana_delegation.DelegationError):
+        raise HTTPException(400, str(e))
+    raise e
+
+
+@router.post('/delegations', response_model=DelegationView)
+async def create_delegation(request: Request, form: DelegationForm, user: UserModel = Depends(get_verified_user)):
+    try:
+        delegation = await dana_delegation.start(request.app, request, user, **form.model_dump())
+    except (LookupError, dana_delegation.DelegationError) as e:
+        _delegation_error(e)
+    return _view(delegation)
+
+
+@router.get('/delegations', response_model=list[DelegationView])
+async def list_delegations(chat_id: str, user: UserModel = Depends(get_verified_user)):
+    """The cards for a chat; for a linked Dana chat, the one request it came from."""
+    # A run cut off by a restart never reports back; showing the chat is when that gets noticed.
+    await dana_delegation.sweep_stale()
+    delegations = await DanaDelegations.get_by_source_chat(user.id, chat_id)
+    if not delegations:
+        linked = await DanaDelegations.get_by_dana_chat(user.id, chat_id)
+        delegations = [linked] if linked else []
+    return [_view(d) for d in delegations]
+
+
+@router.get('/delegations/{id}', response_model=DelegationView)
+async def get_delegation(id: str, user: UserModel = Depends(get_verified_user)):
+    delegation = await DanaDelegations.get_by_id_and_user(id, user.id)
+    if not delegation:
+        raise HTTPException(404, 'Not found')
+    return _view(delegation)
+
+
+@router.post('/delegations/{id}/retry', response_model=DelegationView)
+async def retry_delegation(request: Request, id: str, user: UserModel = Depends(get_verified_user)):
+    try:
+        delegation = await dana_delegation.retry(request.app, request, user, id)
+    except (LookupError, dana_delegation.DelegationError) as e:
+        _delegation_error(e)
+    return _view(delegation)
