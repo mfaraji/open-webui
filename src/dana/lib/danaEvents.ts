@@ -7,6 +7,7 @@ export type DanaEvent =
 	| { type: 'dana:agent:changed'; data: Record<string, never> }
 	| { type: 'dana:memory:changed'; data: Record<string, never> }
 	| { type: 'dana:workflows:changed'; data: Record<string, never> }
+	| { type: 'dana:channels:changed'; data: { chat_id?: string } }
 	| { type: 'dana:chat:memory'; data: { chat_id?: string; off?: boolean } };
 
 type RawEvent = { data?: { type?: string; data?: Record<string, unknown> } };
@@ -29,6 +30,7 @@ export const listenDanaEvents = (
 			type === 'dana:agent:changed' ||
 			type === 'dana:memory:changed' ||
 			type === 'dana:workflows:changed' ||
+			type === 'dana:channels:changed' ||
 			type === 'dana:chat:memory'
 		) {
 			handler({ type, data: event?.data?.data ?? {} } as DanaEvent);

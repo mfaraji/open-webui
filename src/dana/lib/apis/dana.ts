@@ -32,7 +32,9 @@ export type ProposalItemKind =
 	| 'event_update'
 	| 'event_delete'
 	/** A workflow run asking to change something through an external integration. */
-	| 'integration_call';
+	| 'integration_call'
+	/** Deleting one of the agent's channels (its ongoing work moves to the main conversation). */
+	| 'channel_delete';
 export type ProposalItemStatus = 'proposed' | 'done' | 'failed' | 'skipped';
 
 export type EventSnapshot = {
@@ -60,6 +62,8 @@ export type ProposalShow = {
 	tool?: string;
 	details?: string;
 	workflow?: string;
+	/** channel_delete: names of the ongoing work that will move to the main conversation. */
+	workflows?: string[];
 };
 
 export type ProposalItem = {
@@ -177,6 +181,8 @@ export type Delegation = {
 	message_count: number;
 	files: { id: string; name: string }[];
 	dana_chat_id: string | null;
+	/** The channel its outcome is reported in, if one was picked. */
+	channel_id?: string | null;
 	status: DelegationStatus;
 	proposal_id: string | null;
 	summary: string | null;
@@ -192,6 +198,7 @@ export type DelegationRequest = {
 	scope: DelegationScope;
 	mode: DelegationMode;
 	instruction: string;
+	channel_id?: string | null;
 };
 
 export const createDelegation = async (
@@ -249,17 +256,6 @@ export type AgentUpdate = Partial<
 	Pick<DanaAgent, 'name' | 'base_model_id' | 'personality' | 'instructions'>
 >;
 
-export type AgentChat = {
-	id: string;
-	title: string;
-	/** Seconds since the epoch. */
-	updated_at: number;
-	delegation_id: string | null;
-	status: DelegationStatus | null;
-	source_chat_id: string | null;
-	source_title: string | null;
-};
-
 export type AgentCandidate = { id: string; name: string; compatible: boolean };
 
 export type AgentAdminConfig = {
@@ -290,10 +286,6 @@ export const getPrimaryChat = async (token: string): Promise<{ chat_id: string }
 /** Creates the primary conversation, or repairs it when its chat was deleted. */
 export const ensurePrimaryChat = async (token: string): Promise<{ chat_id: string }> =>
 	parse(await fetch(`${BASE_URL}/agent/primary`, { method: 'POST', headers: headers(token) }));
-
-/** Dana's linked chats (from Send/Continue with Dana), newest first, 30 per page. */
-export const listAgentChats = async (token: string, page = 1): Promise<AgentChat[]> =>
-	parse(await fetch(`${BASE_URL}/agent/chats?page=${page}`, { headers: headers(token) }));
 
 export const getAgentAdminConfig = async (token: string): Promise<AgentAdminConfig> =>
 	parse(await fetch(`${BASE_URL}/admin/agent-config`, { headers: headers(token) }));
@@ -353,6 +345,8 @@ export type AgentWorkflow = {
 	failing: boolean;
 	/** A run is going right now (it never runs twice at once). */
 	running?: boolean;
+	/** The channel its results report in; null: the main conversation. */
+	channel?: { id: string; name: string; chat_id: string } | null;
 	/** Where results go: conversation, conversation_silent, origin or notification. */
 	deliver?: 'conversation' | 'conversation_silent' | 'origin' | 'notification';
 	schedule: WorkflowSchedule | null;
@@ -475,5 +469,57 @@ export const setChatMemory = async (
 			method: 'PUT',
 			headers: headers(token, true),
 			body: JSON.stringify({ off })
+		})
+	);
+
+/** One of the agent's channels: a named conversation with the same agent. Times are seconds. */
+export type DanaChannel = {
+	id: string;
+	name: string;
+	chat_id: string;
+	archived: boolean;
+	/** Workflows (not ended) that report in this channel. */
+	ongoing_work: number;
+	created_at: number;
+	updated_at: number;
+};
+
+export type ChannelDeleted = {
+	deleted: string;
+	workflows: { id: string; name: string }[];
+	tasks: number;
+};
+
+export const listChannels = async (token: string): Promise<DanaChannel[]> =>
+	parse(await fetch(`${BASE_URL}/channels`, { headers: headers(token) }));
+
+export const createChannel = async (token: string, name: string): Promise<DanaChannel> =>
+	parse(
+		await fetch(`${BASE_URL}/channels`, {
+			method: 'POST',
+			headers: headers(token, true),
+			body: JSON.stringify({ name })
+		})
+	);
+
+export const updateChannel = async (
+	token: string,
+	id: string,
+	body: { name?: string; archived?: boolean }
+): Promise<DanaChannel> =>
+	parse(
+		await fetch(`${BASE_URL}/channels/${encodeURIComponent(id)}`, {
+			method: 'PATCH',
+			headers: headers(token, true),
+			body: JSON.stringify(body)
+		})
+	);
+
+/** Deletes the channel and its conversation; its ongoing work moves to the main conversation. */
+export const deleteChannel = async (token: string, id: string): Promise<ChannelDeleted> =>
+	parse(
+		await fetch(`${BASE_URL}/channels/${encodeURIComponent(id)}`, {
+			method: 'DELETE',
+			headers: headers(token)
 		})
 	);

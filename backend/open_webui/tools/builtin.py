@@ -5440,9 +5440,12 @@ async def delete_calendar_event(
 
 
 class DanaProposedItem(BaseModel):
-    kind: Literal['task', 'event_create', 'event_update', 'event_delete'] = Field(
-        ..., description='task: a to-do. event_create/event_update/event_delete: a calendar change.'
+    kind: Literal['task', 'event_create', 'event_update', 'event_delete', 'channel_delete'] = Field(
+        ...,
+        description='task: a to-do. event_create/event_update/event_delete: a calendar change. channel_delete: '
+        'delete one of your channels with the person (its conversation is deleted; its ongoing work moves to the main conversation).',
     )
+    channel: Optional[str] = Field(None, description='The channel name (channel_delete).')
     title: Optional[str] = Field(None, description='Task or event title (required for task and event_create).')
     notes: Optional[str] = Field(None, description='Task notes, e.g. who asked and where it came from.')
     due: Optional[str] = Field(None, description='Task due date or datetime in local time, e.g. "2026-12-14".')

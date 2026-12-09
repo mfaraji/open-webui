@@ -1882,6 +1882,7 @@ async def delete_chat_by_id(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=ERROR_MESSAGES.NOT_FOUND,
         )
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_chat_removal(chat)  # dana-hook: the agent's main conversation and channels are kept
 
     # Cancel any in-flight LLM tasks (streaming, title/tags generation) before
     # deleting the chat to prevent orphaned requests.
@@ -2234,6 +2235,7 @@ async def archive_chat_by_id(
 ):
     chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
     if chat:
+        await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_chat_removal(chat)  # dana-hook
         chat = await Chats.toggle_chat_archive_by_id(id, db=db)
 
         response = await chat_response(chat, db=db)

@@ -1,6 +1,6 @@
 /**
- * The person's own Dana agent: its name, model and instructions (loaded from the server), whether
- * the sidebar's agent group is open, and whether the open chat is one of Dana's. The helpers
+ * The person's own Dana agent: its name, model and instructions (loaded from the server), and
+ * whether the open chat is one of Dana's. The helpers
  * below are pure.
  */
 import { derived, writable } from 'svelte/store';
@@ -8,9 +8,6 @@ import type { Socket } from 'socket.io-client';
 import { getDanaAgent, type DanaAgent } from '$dana/lib/apis/dana';
 import { listenDanaEvents } from '$dana/lib/danaEvents';
 import { splitDanaContext } from '$dana/lib/chat/danaContext';
-
-/** localStorage key for the sidebar's collapsible agent group (`'true'` / `'false'`). */
-export const AGENT_GROUP_KEY = 'dana-agent-group';
 
 /** `null` until the first successful load: the agent UI stays hidden. */
 export const danaAgent = writable<DanaAgent | null>(null);
@@ -71,39 +68,6 @@ export const isDanaChat = (
 	}
 	return false;
 };
-
-const storage = () => {
-	try {
-		return typeof localStorage === 'undefined' ? null : localStorage;
-	} catch {
-		return null;
-	}
-};
-
-/** Whether the agent group in the sidebar is open: the saved choice, open by default. */
-export const readAgentGroupOpen = (): boolean => {
-	try {
-		return storage()?.getItem(AGENT_GROUP_KEY) !== 'false';
-	} catch {
-		return true;
-	}
-};
-
-/** The agent group's open state; persisted. */
-export const agentGroupOpen = (() => {
-	const store = writable<boolean>(readAgentGroupOpen());
-	return {
-		subscribe: store.subscribe,
-		set: (open: boolean) => {
-			try {
-				storage()?.setItem(AGENT_GROUP_KEY, open ? 'true' : 'false');
-			} catch {
-				// Private mode: the choice only lasts for this visit.
-			}
-			store.set(open);
-		}
-	};
-})();
 
 let loadNumber = 0;
 

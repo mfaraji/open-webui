@@ -458,3 +458,118 @@ def test_10_stopping_it_in_conversation(people, primary, state):
     assert 'stop_workflow' in tool_calls(message), tool_calls(message)
     workflow = next(w for w in sara.workflows() if w['id'] == state['workflow'])
     assert workflow['status'] == 'ended' and workflow['next_run_at'] is None
+
+
+# Channels: optional conversations with the same agent, for ongoing topics.
+
+
+def _messages(person: Client, chat_id: str) -> list[dict]:
+    _, chat = person.get(f'/api/v1/chats/{chat_id}', expect=200)
+    return list(chat['chat']['history']['messages'].values())
+
+
+def test_11_asking_for_a_fitness_channel_creates_it(people, primary, state):
+    sara, _ = people
+    message = sara.ask(primary[0], 'Please create a channel called Fitness for my workouts.')
+    assert 'create_channel' in tool_calls(message), tool_calls(message)
+    channels = sara.get('/api/v1/dana/channels', expect=200)[1]
+    assert [c['name'] for c in channels] == ['Fitness'], channels
+    fitness = channels[0]
+    # Its conversation exists right away, on the agent, empty, and named after the channel.
+    _, chat = sara.get(f'/api/v1/chats/{fitness["chat_id"]}', expect=200)
+    assert chat['title'] == 'Fitness' and chat['chat']['models'] == ['dana']
+    assert chat['chat']['history']['messages'] == {}
+    # It is not in Chat's list.
+    _, listed = sara.get('/api/v1/chats/?exclude_dana=true', expect=200)
+    assert fitness['chat_id'] not in {c['id'] for c in listed}
+    # The main conversation cannot be deleted or archived, and neither can a channel through the chat routes.
+    for chat_id in (primary[0], fitness['chat_id']):
+        assert sara.delete(f'/api/v1/chats/{chat_id}')[0] == 400
+        assert sara.post(f'/api/v1/chats/{chat_id}/archive')[0] == 400
+    state['fitness'] = fitness
+
+
+def test_12_channels_keep_their_own_history_and_share_memory(people, primary, state):
+    sara, _ = people
+    fitness = state['fitness']
+    sara.ask(fitness['chat_id'], 'Please remember this about me: my favourite exercise is rowing.')
+    message = sara.ask(primary[0], 'What is my favourite exercise? Answer in one word.')
+    assert 'rowing' in text_of(message).lower(), text_of(message)
+    # The conversation itself stayed in the channel.
+    main_text = ' '.join(m.get('content') or '' for m in _messages(sara, primary[0]) if m['role'] == 'user')
+    assert 'favourite exercise is rowing' not in main_text
+    channel_text = ' '.join(m.get('content') or '' for m in _messages(sara, fitness['chat_id']) if m['role'] == 'user')
+    assert 'favourite exercise is rowing' in channel_text and 'motivational quote' not in channel_text
+
+
+def test_13_a_recurring_task_asked_in_fitness_reports_there(people, primary, state):
+    sara, _ = people
+    fitness = state['fitness']
+    message = sara.ask(
+        fitness['chat_id'], 'Every Saturday at 9:00 send me one short stretching tip. You do not need any tools for it.'
+    )
+    assert 'create_workflow' in tool_calls(message), tool_calls(message)
+    made = [w for w in sara.workflows() if (w.get('channel') or {}).get('id') == fitness['id']]
+    assert len(made) == 1, sara.workflows()
+    workflow = made[0]
+    assert workflow['schedule']['type'] == 'weekly' and workflow['status'] == 'active'
+    state['fitness_workflow'] = workflow['id']
+    _, started = sara.post(f'/api/v1/dana/workflows/{workflow["id"]}/run', headers={'Idempotency-Key': str(uuid.uuid4())}, expect=200)
+    assert started['run_started'], started
+
+    def delivered():
+        runs = sara.get(f'/api/v1/dana/workflows/{workflow["id"]}/runs', expect=200)[1]
+        return runs if runs and (runs[0].get('delivery') or {}).get('card_status') not in (None, 'pending') else None
+
+    run = wait_for(delivered, RUN_TIMEOUT, every=5)[0]
+    assert run['status'] == 'success' and run['delivery']['card_status'] == 'posted', run
+    is_card = lambda m: ((m.get('meta') or {}).get('dana') or {}).get('workflow_result', {}).get('run_id') == run['id']
+    assert sum(1 for m in _messages(sara, fitness['chat_id']) if is_card(m)) == 1
+    assert not any(is_card(m) for m in _messages(sara, primary[0]))
+
+
+def test_14_renaming_keeps_history_and_work(people, state):
+    sara, _ = people
+    fitness = state['fitness']
+    before = {m['id'] for m in _messages(sara, fitness['chat_id'])}
+    _, renamed = sara.call('PATCH', f'/api/v1/dana/channels/{fitness["id"]}', {'name': 'Training'}, expect=200)
+    assert renamed['name'] == 'Training' and renamed['chat_id'] == fitness['chat_id'] and renamed['ongoing_work'] == 1
+    assert {m['id'] for m in _messages(sara, fitness['chat_id'])} == before
+    workflow = next(w for w in sara.workflows() if w['id'] == state['fitness_workflow'])
+    assert workflow['channel']['name'] == 'Training'
+
+
+def test_15_another_account_cannot_reach_the_channel(people, primary, state):
+    sara, omid = people
+    fitness = state['fitness']
+    assert omid.get('/api/v1/dana/channels', expect=200)[1] == []
+    assert omid.get(f'/api/v1/chats/{fitness["chat_id"]}')[0] in (401, 403, 404)
+    for method, body in (('PATCH', {'name': 'Mine'}), ('DELETE', None)):
+        assert omid.call(method, f'/api/v1/dana/channels/{fitness["id"]}', body)[0] == 404
+    status, _ = omid.post('/api/chat/completions', {
+        'model': 'dana', 'messages': [{'role': 'user', 'content': 'hi'}], 'stream': True,
+        'chat_id': fitness['chat_id'], 'id': str(uuid.uuid4()), 'session_id': f'live-{uuid.uuid4()}',
+    })
+    assert status in (401, 403, 404), status
+    assert omid.delete(f'/api/v1/chats/{fitness["chat_id"]}')[0] in (401, 403, 404)
+    assert sara.get('/api/v1/dana/channels', expect=200)[1][0]['name'] == 'Training'
+
+
+def test_16_deleting_a_channel_needs_approval_and_keeps_its_work(people, primary, state):
+    sara, _ = people
+    fitness = state['fitness']
+    message = sara.ask(primary[0], 'Please delete my Training channel.')
+    assert 'propose_actions' in tool_calls(message), tool_calls(message)
+    # Nothing is deleted until the card is approved.
+    assert [c['name'] for c in sara.get('/api/v1/dana/channels', expect=200)[1]] == ['Training']
+    proposals = sara.get('/api/v1/dana/proposals?status=pending', expect=200)[1]
+    proposal = next(p for p in proposals if p['items'][0]['kind'] == 'channel_delete')
+    _, applied = sara.post(f'/api/v1/dana/proposals/{proposal["id"]}/apply', {}, expect=200)
+    assert applied['status'] == 'applied', applied
+    assert sara.get('/api/v1/dana/channels', expect=200)[1] == []
+    assert sara.get(f'/api/v1/chats/{fitness["chat_id"]}')[0] in (401, 404)
+    workflow = next(w for w in sara.workflows() if w['id'] == state['fitness_workflow'])
+    assert workflow['channel'] is None and workflow['status'] == 'active'
+    notes = [m for m in _messages(sara, primary[0]) if ((m.get('meta') or {}).get('dana') or {}).get('channel_deleted')]
+    assert len(notes) == 1
+    sara.post(f'/api/v1/dana/workflows/{state["fitness_workflow"]}/stop', expect=200)

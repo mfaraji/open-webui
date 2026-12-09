@@ -7,6 +7,7 @@ const appConfig = JSON.parse(readFileSync(join(__dirname, 'app-config.json'), 'u
 
 export const PRIMARY = 'primary-chat-1';
 export const REGULAR = 'regular-chat-1';
+export const FITNESS = 'channel-chat-fitness';
 const NOW = Math.floor(Date.now() / 1000);
 
 export type Workflow = Record<string, any>;
@@ -39,7 +40,21 @@ export type Options = {
 	agentAvailable?: boolean;
 	agentName?: string;
 	workflows?: Workflow[];
+	channels?: Channel[];
 };
+
+export type Channel = Record<string, any>;
+
+export const channel = (patch: Channel = {}): Channel => ({
+	id: 'ch-fitness',
+	name: 'Fitness',
+	chat_id: FITNESS,
+	archived: false,
+	ongoing_work: 1,
+	created_at: NOW - 86400,
+	updated_at: NOW - 3600,
+	...patch
+});
 
 export type Mock = {
 	/** Every request the app made to the mocked workflow routes: `METHOD path`. */
@@ -47,6 +62,7 @@ export type Mock = {
 	/** Requests no mock handled. */
 	unmatched: string[];
 	workflows: Workflow[];
+	channels: Channel[];
 };
 
 const chatBody = (id: string, title: string, messages: any[], models: string[] = ['dana']) => {
@@ -88,7 +104,8 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 	const mock: Mock = {
 		calls: [],
 		unmatched: [],
-		workflows: options.workflows ?? [workflow()]
+		workflows: options.workflows ?? [workflow()],
+		channels: options.channels ?? [channel()]
 	};
 
 	await page.addInitScript(
@@ -191,18 +208,44 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 		mock.calls.push(`${route.request().method()} /dana/agent/primary`);
 		return json(route, { chat_id: PRIMARY });
 	});
-	await page.route('**/api/v1/dana/agent/chats**', (route) =>
-		json(route, [
-			{
-				id: 'agent-chat-1',
-				title: 'Trip planning',
-				updated_at: NOW - 7200,
-				delegation_id: 'd1',
-				status: 'done',
-				source_chat_id: REGULAR,
-				source_title: 'Travel'
-			}
-		])
+	// Channels: stateful, so a new, renamed or deleted channel shows up in the next list.
+	await page.route((url) => url.pathname.startsWith('/api/v1/dana/channels'), (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname.replace('/api/v1/dana', '');
+		mock.calls.push(`${request.method()} ${path}`);
+		const body = request.postData() ? JSON.parse(request.postData()!) : {};
+		const id = path.split('/')[2];
+		if (request.method() === 'GET') return json(route, mock.channels);
+		if (request.method() === 'POST') {
+			const made = channel({ id: `ch-${mock.channels.length + 1}`, name: body.name.trim(), chat_id: `channel-chat-${mock.channels.length + 1}`, ongoing_work: 0 });
+			mock.channels.push(made);
+			return json(route, made);
+		}
+		const target = mock.channels.find((c) => c.id === id);
+		if (!target) return json(route, { detail: 'Not found' }, 404);
+		if (request.method() === 'PATCH') {
+			if (body.name !== undefined) target.name = body.name.trim();
+			if (body.archived !== undefined) target.archived = body.archived;
+			return json(route, target);
+		}
+		mock.channels = mock.channels.filter((c) => c.id !== id);
+		return json(route, { deleted: target.name, workflows: [{ id: 'wf-workout', name: 'Workout plan' }], tasks: 0 });
+	});
+
+	// Any channel's conversation: an empty agent chat named after it (the Fitness one has a result).
+	await page.route(
+		(url) => /^\/api\/v1\/chats\/channel-chat-[^/]+$/.test(url.pathname),
+		(route) => {
+			const id = new URL(route.request().url()).pathname.split('/').pop()!;
+			const found = mock.channels.find((c) => c.chat_id === id);
+			if (!found) return json(route, { detail: 'Not found' }, 404);
+			const body = chatBody(id, found.name, [
+				{ id: `${id}-u`, role: 'user', content: 'Plan my week of workouts', models: ['dana'] },
+				{ id: `${id}-a`, role: 'assistant', model: 'dana', content: 'Done: three sessions, Sat, Mon and Wed.' }
+			]);
+			body.chat.meta = { dana: { channel: true } };
+			return json(route, body);
+		}
 	);
 
 	await page.route(`**/api/v1/chats/${PRIMARY}`, (route) =>

@@ -190,3 +190,31 @@ export const workflowResultOf = (message: unknown): WorkflowResult | null => {
 		error: raw.error ? String(raw.error) : null
 	};
 };
+
+export type HandoffNote = {
+	delegation_id: string;
+	/** The conversation the work was done in (linked, not listed in the sidebar). */
+	dana_chat_id: string | null;
+	source_chat_id: string | null;
+	source_title: string;
+	instruction: string;
+	status: string;
+};
+
+/**
+ * The `meta.dana.delegation_note` of an assistant message: work sent from a chat for this channel.
+ * Null for any other message.
+ */
+export const handoffNoteOf = (message: unknown): HandoffNote | null => {
+	const raw = (message as { meta?: { dana?: { delegation_note?: unknown } } } | null | undefined)?.meta
+		?.dana?.delegation_note as Partial<HandoffNote> | undefined;
+	if (!raw || typeof raw !== 'object' || !raw.delegation_id) return null;
+	return {
+		delegation_id: String(raw.delegation_id),
+		dana_chat_id: raw.dana_chat_id ? String(raw.dana_chat_id) : null,
+		source_chat_id: raw.source_chat_id ? String(raw.source_chat_id) : null,
+		source_title: String(raw.source_title ?? ''),
+		instruction: String(raw.instruction ?? ''),
+		status: String(raw.status ?? '')
+	};
+};

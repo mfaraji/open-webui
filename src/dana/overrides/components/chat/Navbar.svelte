@@ -42,8 +42,8 @@
 	import DanaHandoffHost from '$dana/components/chat/DanaHandoffHost.svelte';
 	import DanaSourceBanner from '$dana/components/chat/DanaSourceBanner.svelte';
 	import ChatMemoryChip from '$dana/components/chat/ChatMemoryChip.svelte';
-	import AssistantMenu from '$dana/components/agent/AssistantMenu.svelte';
 	import { lastRegularChat } from '$dana/lib/stores/phoneNav';
+	import { channelOfChat, danaChannels } from '$dana/lib/stores/channels';
 
 	const i18n: any = getContext('i18n');
 
@@ -91,6 +91,9 @@
 	)
 		lastRegularChat.set(`/c/${chat.id}`);
 	onDestroy(() => openChatIsDana.set(false));
+	// In a channel the bar names the channel; in the main conversation, the agent.
+	$: openChannel = channelOfChat($danaChannels, chat?.id);
+	$: agentTitle = openChannel ? `# ${openChannel.name}` : displayAgentName($danaAgent, $i18n.t);
 
 	let closedBannerIds = [];
 
@@ -165,7 +168,7 @@
 		{/if}
 	{/if}
 
-	{#if $mobile && !$temporaryChat && history?.currentId}
+	{#if $mobile && !$temporaryChat && history?.currentId && !$openChatIsDana}
 		<button
 			class="dana-topbar-button"
 			on:click={() => {
@@ -184,7 +187,7 @@
 	{/if}
 
 	{#if !tabbed}{@render chatStatus?.()}{/if}
-	{#if $mobile && $openChatIsDana}<AssistantMenu />{/if}
+
 	<ChatMemoryChip chatId={chat?.id} />
 	{@render chatMenu?.()}
 {/snippet}
@@ -241,7 +244,7 @@
 						<div class="dana-topbar-title" aria-hidden="true">
 							<bdi dir="auto" class="truncate"
 								>{$openChatIsDana
-									? displayAgentName($danaAgent, $i18n.t)
+									? agentTitle
 									: chat?.id
 										? title || chat?.chat?.title || $i18n.t('New Chat')
 										: $i18n.t('Dana')}</bdi
@@ -250,7 +253,7 @@
 					{:else if !tabbed && !$experienceCapabilities.modelSelection}
 						<!-- The agent's conversation: no model to pick, just whose conversation it is. -->
 						<div class="dana-topbar-title" id="dana-agent-title">
-							<bdi dir="auto" class="truncate">{displayAgentName($danaAgent, $i18n.t)}</bdi>
+							<bdi dir="auto" class="truncate">{agentTitle}</bdi>
 						</div>
 					{:else if !tabbed}
 						<button

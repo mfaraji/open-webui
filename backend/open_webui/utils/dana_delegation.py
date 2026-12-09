@@ -226,6 +226,7 @@ async def start(
     scope: str,
     mode: str,
     instruction: str,
+    channel_id: Optional[str] = None,
 ) -> DanaDelegationModel:
     instruction = (instruction or '').strip()
     if not instruction:
@@ -245,6 +246,13 @@ async def start(
     names = {mid: m.get('name') for mid, m in (getattr(app.state, 'MODELS', None) or {}).items()}
     context = build_context({**(chat.chat or {}), 'title': chat.title}, scope, source_message_id, names)
     context['files'] = await _readable_files(context['files'], user)
+    if channel_id:
+        from open_webui.models.dana import DanaChannels
+
+        channel = await DanaChannels.get(user.id, channel_id)
+        if channel is None:
+            raise LookupError('Channel not found')
+        context['channel_id'] = channel.id
 
     delegation = await DanaDelegations.create(
         user.id,
@@ -319,7 +327,50 @@ async def emit_change(delegation: Optional[DanaDelegationModel]):
 async def _set(delegation_id: str, **changes) -> Optional[DanaDelegationModel]:
     delegation = await DanaDelegations.update(delegation_id, changes)
     await emit_change(delegation)
+    if delegation and changes.get('status') in ('done', 'needs_approval', 'failed'):
+        await _note_in_channel(delegation)
     return delegation
+
+
+async def _note_in_channel(delegation: DanaDelegationModel) -> None:
+    """Work sent to Dana for a channel: once it has an outcome, a short note in that channel links to the
+    conversation the work was done in (which stays out of the sidebar). One note per request."""
+    from uuid import NAMESPACE_URL, uuid5
+
+    from open_webui.models.dana import DanaChannels
+    from open_webui.models.users import Users
+    from open_webui.utils import dana_channels
+
+    channel_id = (delegation.context or {}).get('channel_id')
+    if not channel_id or not delegation.dana_chat_id:
+        return
+    try:
+        channel = await DanaChannels.get(delegation.user_id, channel_id)
+        user = await Users.get_user_by_id(delegation.user_id)
+        if channel is None or user is None:
+            return
+        from open_webui.utils.dana_actions import _app
+
+        source = (delegation.context or {}).get('source_title') or ''
+        await dana_channels.post_note(
+            _app(),
+            user,
+            channel.chat_id,
+            str(uuid5(NAMESPACE_URL, f'dana-delegation-note:{delegation.id}')),
+            delegation.summary or delegation.error or delegation.instruction,
+            {
+                'delegation_note': {
+                    'delegation_id': delegation.id,
+                    'dana_chat_id': delegation.dana_chat_id,
+                    'source_chat_id': delegation.source_chat_id,
+                    'source_title': source,
+                    'instruction': delegation.instruction,
+                    'status': delegation.status,
+                }
+            },
+        )
+    except Exception:
+        log.exception('Could not post the hand-off note in its channel')
 
 
 def _summary(text: str) -> str:

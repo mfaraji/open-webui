@@ -1,6 +1,6 @@
 # Live end-to-end tests of the personal agent
 
-`backend/tests/e2e_live/test_dana_agent_live.py` drives a real server with a real model: it creates a workflow by asking the agent, changes it, runs it, waits for the scheduler to deliver the result card, checks that two runs never overlap, asks the agent to explain the history, checks another account cannot see or touch any of it, switches the agent's underlying model, and stops the workflow. Nothing is mocked.
+`backend/tests/e2e_live/test_dana_agent_live.py` drives a real server with a real model: it creates a workflow by asking the agent, changes it, runs it, waits for the scheduler to deliver the result card, checks that two runs never overlap, asks the agent to explain the history, checks another account cannot see or touch any of it, switches the agent's underlying model, and stops the workflow. Then channels: it asks the agent for a Fitness channel, checks that each channel keeps its own history while memory is shared, that a recurring task asked in the channel delivers there, that renaming keeps history and work, that another account cannot reach it, and that deleting it by conversation waits for approval and moves its work to the main conversation. Nothing is mocked.
 
 It signs up the first account as admin and changes default permissions, so **never point it at production**. Run it against a throwaway instance built from the same image, with an empty SQLite database:
 

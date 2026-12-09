@@ -65,10 +65,11 @@ def _text(content) -> str:
 
 
 def agent_tasks(tasks: Optional[dict]) -> Optional[dict]:
-    """Hook in chat_completion after the actor is bound: the agent's replies get no follow-up suggestions
-    and no tags. Chat keeps whatever it asked for."""
+    """Hook in chat_completion after the actor is bound: the agent's replies get no follow-up suggestions,
+    no tags and no generated title (its conversations are named: the main one after the agent, a channel by
+    the person, a hand-off after its request). Chat keeps whatever it asked for."""
     from open_webui.utils import dana_context
 
     if dana_context.actor() != dana_context.AGENT or not isinstance(tasks, dict):
         return tasks
-    return {key: value for key, value in tasks.items() if key not in ('follow_up_generation', 'tags_generation')}
+    return {key: value for key, value in tasks.items() if key not in ('follow_up_generation', 'tags_generation', 'title_generation')}

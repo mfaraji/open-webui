@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 
 MAX_ITEMS = 30
 NS = 1_000_000_000
-KINDS = ('task', 'event_create', 'event_update', 'event_delete')
+KINDS = ('task', 'event_create', 'event_update', 'event_delete', 'channel_delete')
 # Made only by the server (a workflow run asking to change something through an external integration), never
 # by propose_actions: the model cannot hand the person an arbitrary integration call to approve.
 INTEGRATION_CALL = 'integration_call'
@@ -151,6 +151,22 @@ async def build_item(raw: dict, user_id: str, tz: ZoneInfo, calendar_id: Optiona
     if kind not in KINDS:
         raise ProposalError(f'kind must be one of {", ".join(KINDS)}')
     title = str(raw.get('title') or '').strip()[:300]
+
+    if kind == 'channel_delete':
+        from open_webui.utils import dana_channels
+
+        try:
+            channel = await dana_channels.resolve(user_id, raw.get('channel') or title)
+        except LookupError as e:
+            raise ProposalError(str(e))
+        if channel is None:
+            raise ProposalError('the main conversation cannot be deleted')
+        workflows = [w['name'] for w in await _channel_work(user_id, channel.id)]
+        return {
+            'kind': kind,
+            'apply': {'channel_id': channel.id},
+            'show': {'title': channel.name, 'workflows': workflows},
+        }
 
     if kind == 'task':
         if not title:
@@ -399,9 +415,39 @@ async def _apply_integration_call(user_id: str, values: dict) -> dict:
     return {'output': result}
 
 
+async def _channel_work(user_id: str, channel_id: str) -> list[dict]:
+    from open_webui.utils.dana_workflows import list_rows, status_of, workflow_meta
+
+    return [
+        {'id': w.id, 'name': w.name}
+        for w in await list_rows(user_id, 'all')
+        if workflow_meta(w).get('channel_id') == channel_id and status_of(w) != 'ended'
+    ]
+
+
+async def _apply_channel_delete(user_id: str, values: dict) -> dict:
+    from open_webui.models.users import Users
+    from open_webui.utils import dana_channels
+
+    app = _app()
+    user = await Users.get_user_by_id(user_id)
+    try:
+        return await dana_channels.delete(app, user, values['channel_id'])
+    except LookupError:
+        raise ProposalError('This channel no longer exists')
+
+
+def _app():
+    from open_webui.main import app
+
+    return app
+
+
 async def _apply_item(user_id: str, proposal: DanaProposalModel, item: dict) -> dict:
     if item['kind'] == INTEGRATION_CALL:
         return await _apply_integration_call(user_id, item['apply'])
+    if item['kind'] == 'channel_delete':
+        return await _apply_channel_delete(user_id, item['apply'])
 
     from open_webui.models.calendar import (
         CalendarEventForm,

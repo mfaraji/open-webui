@@ -112,6 +112,16 @@
 			<dt>{$i18n.t('Schedule')}:</dt>
 			<dd dir="auto">{schedule}</dd>
 		</div>
+		<div class="flex flex-wrap gap-x-1" data-reports-in={workflow.channel?.name ?? 'main'}>
+			<dt>{$i18n.t('Reports in')}:</dt>
+			<dd>
+				{#if workflow.channel}<a
+						href={`/c/${workflow.channel.chat_id}`}
+						class="text-content underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus)"
+						><bdi dir="auto"># {workflow.channel.name}</bdi></a
+					>{:else}{$i18n.t('Main conversation')}{/if}
+			</dd>
+		</div>
 		{#if workflow.deliver}
 			<div class="flex flex-wrap gap-x-1">
 				<dt>{$i18n.t('Results')}:</dt>

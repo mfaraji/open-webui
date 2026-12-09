@@ -2,7 +2,7 @@
 	// "Send to Dana": hands a reply, or the whole conversation, to Dana. The server makes a linked
 	// Dana chat and runs Dana there; the source chat keeps its model. "Continue with Dana" does the
 	// same and then opens the linked chat. Mounted once (DanaHandoffHost) and opened through
-	// `sendToDanaRequest`.
+	// `sendToDanaRequest`. Optionally, the outcome is also reported in one of the agent's channels.
 	import { getContext, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -17,6 +17,7 @@
 	import { scopeLabel } from '$dana/lib/chat/danaContext';
 	import { scopeFiles, scopeMessages, type HistoryLike } from '$dana/lib/chat/handoff';
 	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
+	import { activeChannels, danaChannels, loadChannels } from '$dana/lib/stores/channels';
 	import { sendToDanaRequest, upsertDelegation } from '$dana/lib/stores/delegations';
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
 	import { localizeDigits } from '$dana/lib/utils/digits';
@@ -31,6 +32,10 @@
 	let error = '';
 	let busy: DelegationMode | null = null;
 	let field: HTMLTextAreaElement;
+	/** The channel to report in; '' keeps the work in its own linked chat only. */
+	let channelId = '';
+
+	$: channels = activeChannels($danaChannels);
 
 	$: request = $sendToDanaRequest;
 	let shown: typeof request = null;
@@ -44,7 +49,9 @@
 		instruction = '';
 		error = '';
 		busy = null;
+		channelId = '';
 		show = true;
+		void loadChannels();
 		void tick().then(() => {
 			if (!$mobile) field?.focus({ preventScroll: true });
 		});
@@ -82,7 +89,8 @@
 				source_message_id: target.messageId,
 				scope: target.scope,
 				mode,
-				instruction: text
+				instruction: text,
+				channel_id: channelId || null
 			});
 			sendToDanaRequest.set(null);
 			if (mode === 'continue' && delegation.dana_chat_id) {
@@ -162,6 +170,24 @@
 				>
 			{/each}
 		</div>
+
+		{#if channels.length}
+			<label class="flex flex-col gap-1.5">
+				<span class="text-sm font-medium">{tr('Report in a channel')}</span>
+				<select
+					id="send-to-dana-channel"
+					bind:value={channelId}
+					dir="auto"
+					class="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-(--dana-focus)"
+					disabled={!!busy}
+				>
+					<option value="">{tr('No channel')}</option>
+					{#each channels as channel (channel.id)}
+						<option value={channel.id}># {channel.name}</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
 
 		{#if error}
 			<p id="send-to-dana-error" class="text-xs text-danger break-words" role="alert" dir="auto">

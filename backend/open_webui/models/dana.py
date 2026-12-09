@@ -537,8 +537,8 @@ class DanaAgentsTable:
 
 
 def dana_chat_ids_select(user_id: str):
-    """The user's Dana chats as a subquery: the primary one, the ones made by Send/Continue with Dana and
-    the ones the agent's workflows ran in."""
+    """The user's Dana chats as a subquery: the primary one, its channels, the ones made by Send/Continue
+    with Dana and the ones the agent's workflows ran in."""
     from open_webui.models.automations import Automation, AutomationRun
     from open_webui.utils.dana_scope import AGENT, SCOPE_KEY
     from sqlalchemy import union
@@ -550,6 +550,7 @@ def dana_chat_ids_select(user_id: str):
         select(DanaDelegation.dana_chat_id).where(
             DanaDelegation.user_id == user_id, DanaDelegation.dana_chat_id.is_not(None)
         ),
+        select(DanaChannel.chat_id).where(DanaChannel.user_id == user_id),
         # Chats that the agent's workflows ran in.
         select(AutomationRun.chat_id)
         .join(Automation, Automation.id == AutomationRun.automation_id)
@@ -911,3 +912,84 @@ class DanaWorkflowExecutionsTable:
 
 
 DanaWorkflowExecutions = DanaWorkflowExecutionsTable()
+
+
+class DanaChannel(Base):
+    """A channel of a person's agent: one more conversation with the same agent, kept for an ongoing topic.
+
+    The conversation is an ordinary chat row (its history, files and messages live there, like the main
+    conversation's); this row only names it, ties it to its owner and records whether it is archived. The
+    agent, its memory, model and connected accounts are the same in every channel."""
+
+    __tablename__ = 'dana_channel'
+
+    id = Column(Text, primary_key=True)
+    user_id = Column(Text, nullable=False, index=True)
+    chat_id = Column(Text, nullable=False, unique=True)
+    name = Column(Text, nullable=False)
+    archived_at = Column(BigInteger, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+
+class DanaChannelModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    chat_id: str
+    name: str
+    archived_at: Optional[int] = None
+    created_at: int
+    updated_at: int
+
+
+class DanaChannelsTable:
+    async def create(self, user_id: str, chat_id: str, name: str, db: Optional[AsyncSession] = None) -> DanaChannelModel:
+        now = _now()
+        async with get_async_db_context(db) as db:
+            row = DanaChannel(id=str(uuid4()), user_id=user_id, chat_id=chat_id, name=name, created_at=now, updated_at=now)
+            db.add(row)
+            await db.commit()
+            return DanaChannelModel.model_validate(row)
+
+    async def list(self, user_id: str, db: Optional[AsyncSession] = None) -> list[DanaChannelModel]:
+        async with get_async_db_context(db) as db:
+            rows = (
+                await db.execute(select(DanaChannel).where(DanaChannel.user_id == user_id).order_by(DanaChannel.created_at))
+            ).scalars()
+            return [DanaChannelModel.model_validate(row) for row in rows]
+
+    async def get(self, user_id: str, id: str, db: Optional[AsyncSession] = None) -> Optional[DanaChannelModel]:
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaChannel).where(DanaChannel.id == id, DanaChannel.user_id == user_id))
+            return DanaChannelModel.model_validate(row) if row else None
+
+    async def get_by_chat(self, user_id: str, chat_id: str, db: Optional[AsyncSession] = None) -> Optional[DanaChannelModel]:
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(
+                select(DanaChannel).where(DanaChannel.chat_id == chat_id, DanaChannel.user_id == user_id)
+            )
+            return DanaChannelModel.model_validate(row) if row else None
+
+    async def update(self, user_id: str, id: str, changes: dict, db: Optional[AsyncSession] = None) -> Optional[DanaChannelModel]:
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaChannel).where(DanaChannel.id == id, DanaChannel.user_id == user_id))
+            if not row:
+                return None
+            for key, value in changes.items():
+                if key not in ('name', 'archived_at'):
+                    raise ValueError(f'Cannot change {key}')
+                setattr(row, key, value)
+            row.updated_at = _now()
+            await db.commit()
+            return DanaChannelModel.model_validate(row)
+
+    async def delete(self, user_id: str, id: str, db: Optional[AsyncSession] = None) -> bool:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(delete(DanaChannel).where(DanaChannel.id == id, DanaChannel.user_id == user_id))
+            await db.commit()
+            return bool(result.rowcount)
+
+
+DanaChannels = DanaChannelsTable()

@@ -122,6 +122,8 @@ class DelegationForm(BaseModel):
     scope: str = Field(..., pattern='^(reply|conversation)$')
     mode: str = Field(default='send', pattern='^(send|continue)$')
     instruction: str = Field(..., min_length=1, max_length=dana_delegation.MAX_INSTRUCTION)
+    # One of the person's channels to report the outcome in; none: the work stays in its own linked chat.
+    channel_id: Optional[str] = Field(default=None, max_length=200)
 
 
 class DelegationView(BaseModel):
@@ -137,6 +139,7 @@ class DelegationView(BaseModel):
     message_count: int = 0
     files: list[dict] = []
     dana_chat_id: Optional[str] = None
+    channel_id: Optional[str] = None
     status: str
     proposal_id: Optional[str] = None
     summary: Optional[str] = None
@@ -152,6 +155,7 @@ def _view(d: DanaDelegationModel) -> DelegationView:
         source_title=context.get('source_title') or '',
         message_count=context.get('message_count') or 0,
         files=[{'id': f.get('id'), 'name': f.get('name')} for f in context.get('files') or []],
+        channel_id=context.get('channel_id'),
     )
 
 
@@ -505,3 +509,64 @@ async def act_on_workflow(
         return await _workflow_call(dana_workflows.run_now, request.app, user.id, id, key)
     fn = {'pause': dana_workflows.pause, 'resume': dana_workflows.resume, 'stop': dana_workflows.stop}[action]
     return await _workflow_call(fn, user.id, id)
+
+
+# Channels: optional conversations with the same agent, for ongoing topics. The main conversation is not
+# one of them and cannot be renamed, archived or deleted. Another user's id gets the same 404 as a missing one.
+
+
+class ChannelForm(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+
+
+class ChannelUpdateForm(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    archived: Optional[bool] = None
+
+
+async def _channel_call(fn, *args):
+    from open_webui.utils import dana_channels
+
+    try:
+        return await fn(*args)
+    except LookupError:
+        raise HTTPException(404, 'Not found')
+    except (dana_channels.ChannelError, dana_delegation.DelegationError) as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get('/channels')
+async def list_channels(user: UserModel = Depends(get_verified_user)):
+    from open_webui.utils import dana_channels
+
+    return await dana_channels.views(user.id)
+
+
+@router.post('/channels')
+async def create_channel(request: Request, form: ChannelForm, user: UserModel = Depends(get_verified_user)):
+    from open_webui.utils import dana_channels
+
+    row = await _channel_call(dana_channels.create, request.app, request, user, form.name)
+    return await dana_channels.channel_view(user.id, row)
+
+
+@router.patch('/channels/{id}')
+async def update_channel(id: str, form: ChannelUpdateForm, user: UserModel = Depends(get_verified_user)):
+    from open_webui.utils import dana_channels
+
+    row = await dana_channels.get(user.id, id)
+    if row is None:
+        raise HTTPException(404, 'Not found')
+    if form.name is not None:
+        row = await _channel_call(dana_channels.rename, user, id, form.name)
+    if form.archived is not None:
+        row = await _channel_call(dana_channels.set_archived, user, id, form.archived)
+    return await dana_channels.channel_view(user.id, row)
+
+
+@router.delete('/channels/{id}')
+async def delete_channel(request: Request, id: str, user: UserModel = Depends(get_verified_user)):
+    """Deletes the channel and its conversation; its ongoing work moves to the main conversation."""
+    from open_webui.utils import dana_channels
+
+    return await _channel_call(dana_channels.delete, request.app, user, id)

@@ -81,6 +81,7 @@ export const canRetry = (proposal: DanaProposal | null | undefined) =>
 export const itemHref = (item: ProposalItem): string => {
 	if (item.kind === 'task') return '/tasks';
 	if (item.kind === 'integration_call') return '/agent/work';
+	if (item.kind === 'channel_delete') return '/agent/work';
 	const eventId = item.result?.event_id;
 	return eventId && item.kind !== 'event_delete'
 		? `/calendar?event=${encodeURIComponent(eventId)}`
@@ -419,6 +420,8 @@ export const kindLabel = (kind: ProposalItemKind, t: Translate): string => {
 			return t('Delete event');
 		case 'integration_call':
 			return t('Integration action');
+		case 'channel_delete':
+			return t('Delete channel');
 		default:
 			return kind;
 	}
@@ -508,6 +511,12 @@ export const buildDetails = (
 		add(t('Workflow'), show.workflow ? { text: show.workflow } : null);
 		// The exact call that will be made: shown as written, left to right.
 		add(t('Sends'), show.details ? { text: show.details, raw: true } : null);
+	} else if (item.kind === 'channel_delete') {
+		// Its conversation goes; its ongoing work is kept and moves to the main conversation.
+		add(
+			t('Moves to the main conversation'),
+			show.workflows?.length ? { text: show.workflows.join((lang ?? '').startsWith('fa') ? '، ' : ', ') } : null
+		);
 	}
 	return lines;
 };

@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The sidebar's pinned agent entry: avatar and name open the primary conversation in one click;
-	// the chevron folds the agent's group (Ongoing work, Memory, Tasks, Settings, other chats).
+	// Chat's sidebar entry for the agent: avatar and name open its main conversation in one click,
+	// where the sidebar turns into the agent's (main conversation, channels and pages).
 	import { getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -10,16 +10,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { openPrimaryConversation } from '$dana/lib/openPrimary';
-	import {
-		agentGroupOpen,
-		danaAgent,
-		displayAgentName,
-		isAgentRoute,
-		openChatIsDana
-	} from '$dana/lib/stores/agent';
-
-	/** Id of the group this entry folds. */
-	export let controls = 'dana-agent-group';
+	import { danaAgent, displayAgentName, isAgentRoute, openChatIsDana } from '$dana/lib/stores/agent';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -73,18 +64,4 @@
 		</span>
 		<bdi dir="auto" class="truncate text-sm leading-5">{name}</bdi>
 	</a>
-	<button
-		type="button"
-		class="me-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-gray-100 hover:text-content pointer-coarse:size-11 dark:hover:bg-gray-900 focus-ring"
-		aria-expanded={$agentGroupOpen}
-		aria-controls={controls}
-		aria-label={$agentGroupOpen
-			? $i18n.t('Hide {{name}}’s pages', { name })
-			: $i18n.t('Show {{name}}’s pages', { name })}
-		on:click={() => agentGroupOpen.set(!$agentGroupOpen)}
-	>
-		<span class="flex transition-transform {$agentGroupOpen ? 'rotate-180' : ''}"
-			><Icon name="chevron-down" size={16} strokeWidth={2} /></span
-		>
-	</button>
 </div>

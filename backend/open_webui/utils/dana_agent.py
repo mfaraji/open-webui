@@ -148,6 +148,11 @@ async def personalize(request, user, model_info, metadata: Optional[dict] = None
         base = await effective_base(request.app, user, agent)
         params = model_info.params.model_dump()
         params['system'] = render_system(params.get('system'), agent)
+        from open_webui.utils.dana_channels import prompt_block
+
+        where = await prompt_block(user.id, chat_id)
+        if where:
+            params['system'] = f"{params['system']}\n\n{where}" if params['system'] else where
         update = {'params': model_info.params.__class__(**params)}
         if base and model_info.base_model_id:
             update['base_model_id'] = base
