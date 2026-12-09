@@ -11,6 +11,10 @@
 	let className = '';
 	export { className as class };
 
+	// Two hemispheres with a centre line and folds.
+	const brain =
+		'<path d="M12 5.8A3 3 0 0 0 6.8 4.6A3.2 3.2 0 0 0 4.8 8.3A3.2 3.2 0 0 0 4.8 13.7A3.2 3.2 0 0 0 7.4 18.6A3 3 0 0 0 12 18.6"/><path d="M12 5.8A3 3 0 0 1 17.2 4.6A3.2 3.2 0 0 1 19.2 8.3A3.2 3.2 0 0 1 19.2 13.7A3.2 3.2 0 0 1 16.6 18.6A3 3 0 0 1 12 18.6"/><path d="M12 5.8v12.8M8.6 10.2c1.2 0 2.2.5 3.4 1.2M15.4 10.2c-1.2 0-2.2.5-3.4 1.2"/>';
+
 	const icons = {
 		menu: '<path d="M4 8h16M4 16h10"/>',
 		compose:
@@ -64,7 +68,9 @@
 			'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
 		tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
 		alert: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/>',
-		handoff: '<path d="m15 4 5 5-5 5"/><path d="M20 9H10a6 6 0 0 0-6 6v5"/>'
+		handoff: '<path d="m15 4 5 5-5 5"/><path d="M20 9H10a6 6 0 0 0-6 6v5"/>',
+		memory: brain,
+		'memory-off': `${brain}<path d="M4 4l16 16"/>`
 	};
 </script>
 

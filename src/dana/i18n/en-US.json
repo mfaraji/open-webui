@@ -252,5 +252,21 @@
   "Last run failed": "",
   "None scheduled": "",
   "Only when you start it": "",
-  "Resume": ""
+  "Resume": "",
+  "Shared memories are also used in Chat. Agent-only memories stay with {{name}}.": "",
+  "memory.visibility.shared": "Shared",
+  "memory.visibility.agent_only": "Agent-only",
+  "memory.type.user": "About you",
+  "memory.type.context": "Context",
+  "Shared with Chat. Press to keep it with {{name}} only.": "",
+  "Only {{name}} uses this memory. Press to share it with Chat.": "",
+  "What should be remembered?": "",
+  "Who can use this memory": "",
+  "Filter memories": "",
+  "Nothing remembered yet": "",
+  "Ask {{name}} to remember something": "",
+  "Turn off memory for this chat": "",
+  "Turn memory back on": "",
+  "Memory is off for this chat": "",
+  "Memory off": ""
 }

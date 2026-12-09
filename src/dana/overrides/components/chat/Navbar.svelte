@@ -40,6 +40,7 @@
 	import { getChatContext } from '$lib/components/chat/context';
 	import DanaHandoffHost from '$dana/components/chat/DanaHandoffHost.svelte';
 	import DanaSourceBanner from '$dana/components/chat/DanaSourceBanner.svelte';
+	import ChatMemoryChip from '$dana/components/chat/ChatMemoryChip.svelte';
 
 	const i18n: any = getContext('i18n');
 
@@ -171,6 +172,7 @@
 	{/if}
 
 	{#if !tabbed}{@render chatStatus?.()}{/if}
+	<ChatMemoryChip chatId={chat?.id} />
 	{@render chatMenu?.()}
 {/snippet}
 

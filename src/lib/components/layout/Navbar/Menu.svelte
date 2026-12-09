@@ -37,6 +37,7 @@
 	import Download from '$lib/components/icons/Download.svelte';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
 	import SendToDanaMenuItem from '$dana/components/chat/SendToDanaMenuItem.svelte'; // dana-hook
+	import ChatMemoryMenuItem from '$dana/components/chat/ChatMemoryMenuItem.svelte'; // dana-hook
 
 	const i18n = getContext('i18n');
 	setContext('exporting', true);
@@ -184,6 +185,7 @@
 			<!-- Settings commented out block above -->
 
 			<SendToDanaMenuItem {chat} {readOnly} temporary={isTemporary} /> <!-- dana-hook: Send to Dana -->
+			<ChatMemoryMenuItem {chat} {readOnly} temporary={isTemporary} /> <!-- dana-hook: chat memory switch -->
 
 			{#if scrollToTop}
 				<button

@@ -7,6 +7,7 @@ import uuid
 from typing import Literal
 
 from open_webui.internal.db import Base, get_async_db_context
+from open_webui.utils import dana_memory  # dana-hook
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Column, Index, String, Text, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,6 +58,7 @@ class MemoriesTable:
         db: AsyncSession | None = None,
     ) -> MemoryModel | None:
         """Persist a new memory entry and return the created model."""
+        meta = dana_memory.on_insert(meta)  # dana-hook
         async with get_async_db_context(db) as db:
             now = int(time.time())
             record = Memory(
@@ -83,12 +85,15 @@ class MemoriesTable:
         update_path: bool = False,
         meta: dict | None = None,
         db: AsyncSession | None = None,
+        visibility: str | None = None,  # dana-hook
     ) -> MemoryModel | None:
         async with get_async_db_context(db) as db:
             try:
                 memory = await db.get(Memory, id)
                 if not memory or memory.user_id != user_id:
                     return None
+                dana_memory.check_change(memory, visibility)  # dana-hook
+                meta = dana_memory.with_visibility(meta, visibility)  # dana-hook
 
                 if content is not None:
                     memory.content = content
@@ -114,12 +119,15 @@ class MemoriesTable:
             except Exception:
                 return None
 
-    async def get_memories_by_user_id(self, user_id: str, db: AsyncSession | None = None) -> list[MemoryModel]:
+    async def get_memories_by_user_id(
+        self, user_id: str, db: AsyncSession | None = None, all_scopes: bool = False  # dana-hook
+    ) -> list[MemoryModel]:
         async with get_async_db_context(db) as db:
             try:
                 result = await db.execute(select(Memory).filter_by(user_id=user_id))
                 memories = result.scalars().all()
-                return [MemoryModel.model_validate(memory) for memory in memories]
+                rows = [MemoryModel.model_validate(memory) for memory in memories]
+                return rows if all_scopes else dana_memory.filter_rows(rows)  # dana-hook
             except Exception:
                 return None
 
@@ -158,6 +166,8 @@ class MemoriesTable:
                 memory = await db.get(Memory, id)
                 if not memory or memory.user_id != user_id:
                     return False
+                if not dana_memory.visible(memory):  # dana-hook
+                    return False
 
                 await db.delete(memory)
                 await db.commit()
@@ -182,11 +192,12 @@ class MemoriesTable:
                     content = operation.get('content', '').strip()
                     memory_type = self.normalize_memory_type(operation.get('type'))
                     path = operation.get('path')
+                    operation['meta'] = dana_memory.on_insert(operation.get('meta'), operation.get('visibility'))  # dana-hook
                     result = await db.execute(
                         select(Memory).filter_by(user_id=user_id, content=content, type=memory_type, path=path)
                     )
                     existing = result.scalars().first()
-                    if existing:
+                    if existing and dana_memory.visible(existing):  # dana-hook
                         results.append(
                             {
                                 'action': action,
@@ -219,6 +230,12 @@ class MemoriesTable:
                     memory = await db.get(Memory, memory_id)
                     if not memory or memory.user_id != user_id:
                         raise ValueError(f'Memory not found: {memory_id}')
+                    try:  # dana-hook
+                        dana_memory.check_change(memory, operation.get('visibility'))  # dana-hook
+                    except LookupError:  # dana-hook
+                        raise ValueError(f'Memory not found: {memory_id}')  # dana-hook
+                    if operation.get('visibility'):  # dana-hook
+                        memory.meta = dana_memory.with_visibility(memory.meta, operation['visibility'])  # dana-hook
 
                     memory.content = content
                     if operation.get('type') is not None:
@@ -238,6 +255,8 @@ class MemoriesTable:
                     memory = await db.get(Memory, memory_id)
                     if not memory or memory.user_id != user_id:
                         raise ValueError(f'Memory not found: {memory_id}')
+                    if not dana_memory.visible(memory):  # dana-hook
+                        raise ValueError(f'Memory not found: {memory_id}')  # dana-hook
 
                     memory.path = operation.get('path')
                     if operation.get('meta') is not None:
@@ -253,6 +272,8 @@ class MemoriesTable:
                     memory = await db.get(Memory, memory_id)
                     if not memory or memory.user_id != user_id:
                         raise ValueError(f'Memory not found: {memory_id}')
+                    if not dana_memory.visible(memory):  # dana-hook
+                        raise ValueError(f'Memory not found: {memory_id}')  # dana-hook
 
                     await db.delete(memory)
                     results.append({'action': action, 'status': 'deleted', 'id': memory_id})

@@ -4,7 +4,7 @@ Mounted at /api/v1/dana. Every route reads and writes only the signed-in user's 
 gets the same 404 as a missing one.
 """
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from open_webui.models.dana import (
@@ -19,7 +19,7 @@ from open_webui.models.dana import (
     DanaTasks,
 )
 from open_webui.models.users import UserModel
-from open_webui.utils import dana_actions, dana_agent, dana_delegation
+from open_webui.utils import dana_actions, dana_agent, dana_delegation, dana_memory
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from pydantic import BaseModel, Field
 
@@ -342,3 +342,98 @@ async def set_agent_config(request: Request, form: AgentConfigForm, user: UserMo
         raise HTTPException(400, f'These models cannot run the agent: {", ".join(bad)}')
     await Config.upsert({dana_agent.ALLOWED_MODELS_KEY: ids})
     return await _agent_config(request, user)
+
+
+# Memory visibility: the person's own memories with who may see them, and the per-chat memory switch.
+
+
+class MemoryCreateForm(BaseModel):
+    content: str = Field(..., min_length=1, max_length=8000)
+    type: Literal['user', 'context'] = 'user'
+    path: Optional[str] = Field(default=None, max_length=300)
+    visibility: Literal['shared', 'agent_only'] = 'shared'
+
+
+class MemoryVisibilityForm(BaseModel):
+    visibility: Literal['shared', 'agent_only']
+
+
+class ChatMemoryForm(BaseModel):
+    off: bool
+
+
+def _memory_view(memory) -> dict:
+    return {
+        'id': memory.id,
+        'type': memory.type,
+        'path': memory.path,
+        'content': memory.content,
+        'visibility': dana_memory.visibility_of(memory),
+        'created_by': (memory.meta or {}).get('created_by'),
+        'created_at': memory.created_at,
+        'updated_at': memory.updated_at,
+    }
+
+
+@router.get('/memories')
+async def list_memories(
+    visibility: Literal['all', 'shared', 'agent_only'] = 'all',
+    user: UserModel = Depends(get_verified_user),
+):
+    from open_webui.models.memories import Memories
+    from open_webui.routers.memories import check_memories_permission
+
+    await check_memories_permission(user)
+    with dana_memory.using(dana_memory.OWNER):
+        rows = await Memories.get_memories_by_user_id(user.id) or []
+    views = [_memory_view(row) for row in rows]
+    if visibility != 'all':
+        views = [view for view in views if view['visibility'] == visibility]
+    return sorted(views, key=lambda view: -(view['updated_at'] or 0))
+
+
+@router.post('/memories')
+async def create_memory(request: Request, form: MemoryCreateForm, user: UserModel = Depends(get_verified_user)):
+    from open_webui.routers.memories import AddMemoryForm, add_memory
+
+    with dana_memory.using(dana_memory.OWNER):
+        memory = await add_memory(
+            request,
+            AddMemoryForm(content=form.content, type=form.type, path=form.path, visibility=form.visibility),
+            user,
+        )
+    await dana_actions.emit(user.id, 'dana:memory:changed')
+    return _memory_view(memory)
+
+
+@router.put('/memories/{id}/visibility')
+async def set_memory_visibility(id: str, form: MemoryVisibilityForm, user: UserModel = Depends(get_verified_user)):
+    from open_webui.models.memories import Memories
+    from open_webui.routers.memories import check_memories_permission
+
+    await check_memories_permission(user)
+    with dana_memory.using(dana_memory.OWNER):
+        memory = await Memories.update_memory_by_id_and_user_id(id, user.id, None, visibility=form.visibility)
+    if memory is None:
+        raise HTTPException(404, 'Not found')
+    await dana_actions.emit(user.id, 'dana:memory:changed')
+    return _memory_view(memory)
+
+
+@router.get('/chats/{id}/memory')
+async def get_chat_memory(id: str, user: UserModel = Depends(get_verified_user)):
+    from open_webui.models.chats import Chats
+
+    row = await Chats.get_chat_metadata_by_id(id)
+    if not row or row.user_id != user.id:
+        raise HTTPException(404, 'Not found')
+    return {'chat_id': id, 'off': bool((row.meta or {}).get(dana_memory.MEMORY_OFF_KEY))}
+
+
+@router.put('/chats/{id}/memory')
+async def set_chat_memory(id: str, form: ChatMemoryForm, user: UserModel = Depends(get_verified_user)):
+    off = await dana_memory.set_memory_off(id, user.id, form.off)
+    if off is None:
+        raise HTTPException(404, 'Not found')
+    await dana_actions.emit(user.id, 'dana:chat:memory', {'chat_id': id, 'off': off})
+    return {'chat_id': id, 'off': off}

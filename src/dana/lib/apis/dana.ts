@@ -310,3 +310,77 @@ export const listAgentWorkflows = async (
 			headers: headers(token)
 		})
 	);
+
+export type MemoryVisibility = 'shared' | 'agent_only';
+
+/** A memory with who may see it. Times are seconds since the epoch. */
+export type DanaMemory = {
+	id: string;
+	type: 'user' | 'context';
+	path: string | null;
+	content: string;
+	visibility: MemoryVisibility;
+	created_by: string | null;
+	created_at: number;
+	updated_at: number;
+};
+
+export type MemoryForm = {
+	content: string;
+	type?: 'user' | 'context';
+	path?: string | null;
+	visibility?: MemoryVisibility;
+};
+
+/** The person's own memories, newest first, whichever scope. */
+export const listMemories = async (
+	token: string,
+	visibility: 'all' | MemoryVisibility = 'all'
+): Promise<DanaMemory[]> =>
+	parse(await fetch(`${BASE_URL}/memories?visibility=${visibility}`, { headers: headers(token) }));
+
+export const createMemory = async (token: string, form: MemoryForm): Promise<DanaMemory> =>
+	parse(
+		await fetch(`${BASE_URL}/memories`, {
+			method: 'POST',
+			headers: headers(token, true),
+			body: JSON.stringify(form)
+		})
+	);
+
+export const setMemoryVisibility = async (
+	token: string,
+	id: string,
+	visibility: MemoryVisibility
+): Promise<DanaMemory> =>
+	parse(
+		await fetch(`${BASE_URL}/memories/${encodeURIComponent(id)}/visibility`, {
+			method: 'PUT',
+			headers: headers(token, true),
+			body: JSON.stringify({ visibility })
+		})
+	);
+
+/** Whether memory is switched off for one chat (nothing is read from or saved to memory there). */
+export const getChatMemory = async (
+	token: string,
+	chatId: string
+): Promise<{ chat_id: string; off: boolean }> =>
+	parse(
+		await fetch(`${BASE_URL}/chats/${encodeURIComponent(chatId)}/memory`, {
+			headers: headers(token)
+		})
+	);
+
+export const setChatMemory = async (
+	token: string,
+	chatId: string,
+	off: boolean
+): Promise<{ chat_id: string; off: boolean }> =>
+	parse(
+		await fetch(`${BASE_URL}/chats/${encodeURIComponent(chatId)}/memory`, {
+			method: 'PUT',
+			headers: headers(token, true),
+			body: JSON.stringify({ off })
+		})
+	);

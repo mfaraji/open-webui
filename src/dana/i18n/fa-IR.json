@@ -293,5 +293,21 @@
   "Last run failed": "اجرای آخر ناموفق بود",
   "None scheduled": "زمانی برنامه‌ریزی نشده",
   "Only when you start it": "فقط وقتی خودتان شروعش کنید",
-  "Resume": "ادامه"
+  "Resume": "ادامه",
+  "Shared memories are also used in Chat. Agent-only memories stay with {{name}}.": "حافظه‌های مشترک در گفتگو هم به کار می‌روند. حافظه‌های «فقط برای {{name}}» پیش {{name}} می‌مانند.",
+  "memory.visibility.shared": "مشترک",
+  "memory.visibility.agent_only": "فقط برای {{name}}",
+  "memory.type.user": "درباره شما",
+  "memory.type.context": "زمینه",
+  "Shared with Chat. Press to keep it with {{name}} only.": "با گفتگو مشترک است. برای اینکه فقط پیش {{name}} بماند فشار دهید.",
+  "Only {{name}} uses this memory. Press to share it with Chat.": "فقط {{name}} از این حافظه استفاده می‌کند. برای مشترک کردن با گفتگو فشار دهید.",
+  "What should be remembered?": "چه چیزی به خاطر سپرده شود؟",
+  "Who can use this memory": "چه کسی می‌تواند از این حافظه استفاده کند",
+  "Filter memories": "فیلتر حافظه‌ها",
+  "Nothing remembered yet": "چیزی هنوز به خاطر سپرده نشده",
+  "Ask {{name}} to remember something": "از {{name}} بخواهید چیزی را به خاطر بسپارد",
+  "Turn off memory for this chat": "خاموش کردن حافظه برای این گفتگو",
+  "Turn memory back on": "روشن کردن دوباره حافظه",
+  "Memory is off for this chat": "حافظه برای این گفتگو خاموش است",
+  "Memory off": "حافظه خاموش"
 }

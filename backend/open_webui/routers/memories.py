@@ -68,12 +68,14 @@ class AddMemoryForm(BaseModel):
     content: str
     type: Literal['user', 'context'] = 'context'
     path: str | None = None
+    visibility: Literal['shared', 'agent_only'] | None = None  # dana-hook
 
 
 class MemoryUpdateModel(BaseModel):
     content: str | None = None
     type: Literal['user', 'context'] | None = None
     path: str | None = None
+    visibility: Literal['shared', 'agent_only'] | None = None  # dana-hook
 
 
 class MemoryOperationModel(BaseModel):
@@ -82,6 +84,7 @@ class MemoryOperationModel(BaseModel):
     content: str | None = None
     type: Literal['user', 'context'] | None = None
     path: str | None = None
+    visibility: Literal['shared', 'agent_only'] | None = None  # dana-hook
 
 
 class UpdateMemoriesForm(BaseModel):
@@ -131,7 +134,7 @@ async def reindex_memory_vectors_for_user(
     except Exception as e:
         log.debug(e)
 
-    memories = memories if memories is not None else await Memories.get_memories_by_user_id(user_id)
+    memories = memories if memories is not None else await Memories.get_memories_by_user_id(user_id, all_scopes=True)  # dana-hook
     memories = memories or []
     if not memories:
         return 0
@@ -191,7 +194,7 @@ async def add_memory(
         content,
         memory_type=form_data.type,
         path=path,
-        meta={'created_by': 'manual'},
+        meta=__import__('open_webui.utils.dana_memory', fromlist=['_']).with_visibility({'created_by': 'manual'}, form_data.visibility),  # dana-hook
     )
 
     vector = await request.app.state.EMBEDDING_FUNCTION(
@@ -340,8 +343,9 @@ async def query_memory(
     results = await ASYNC_VECTOR_DB_CLIENT.search(
         collection_name=f'user-memory-{user.id}',
         vectors=[vector],
-        limit=form_data.k,
+        limit=(form_data.k or 1) * 3,  # dana-hook
     )
+    results = __import__('open_webui.utils.dana_memory', fromlist=['_']).keep_hits(results, memories, form_data.k)  # dana-hook
 
     # Apply the RAG relevance threshold; top-K results can include unrelated memories.
     relevance_threshold = await Config.get('rag.relevance_threshold', 0.0)
@@ -535,7 +539,7 @@ async def update_memory_by_id(
 
     content = clean_memory_content(form_data.content) if form_data.content is not None else None
     path = clean_memory_path(form_data.path)
-    if content is None and form_data.type is None and form_data.path is None:
+    if content is None and form_data.type is None and form_data.path is None and form_data.visibility is None:  # dana-hook
         raise HTTPException(status_code=400, detail='No memory update provided')
     memory = await Memories.update_memory_by_id_and_user_id(
         memory_id,
@@ -545,6 +549,7 @@ async def update_memory_by_id(
         path=path,
         update_path=form_data.path is not None,
         meta={'created_by': 'manual'},
+        visibility=form_data.visibility,  # dana-hook
     )
     if memory is None:
         raise HTTPException(status_code=404, detail=ERROR_MESSAGES.NOT_FOUND)

@@ -94,6 +94,19 @@
 	</a>
 
 	<a
+		href="/agent/memory"
+		draggable="false"
+		class={rowClass(path === '/agent/memory')}
+		aria-current={path === '/agent/memory' ? 'page' : undefined}
+		on:click={closeDrawer}
+	>
+		<span class="flex size-4 shrink-0 items-center justify-center"
+			><Icon name="memory" size={16} strokeWidth={1.5} /></span
+		>
+		<span class="truncate text-[0.8125rem] leading-5">{$i18n.t('Memory')}</span>
+	</a>
+
+	<a
 		href="/agent"
 		draggable="false"
 		class={rowClass(path === '/agent')}
