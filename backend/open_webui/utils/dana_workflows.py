@@ -8,8 +8,12 @@ the 'dana' engine. This module is the one place that makes and changes them, for
   RRULE here, in the person's time zone, so nobody writes RRULEs;
 - a workflow that already does the same thing is reported instead of being made twice;
 - "stop" ends a workflow but keeps it, with its history, under Ended;
-- after every run, `after_run` posts a short result card into the agent's main conversation and sends a
-  phone notification, and records how that went apart from whether the run itself worked.
+- each run is claimed atomically, so a workflow never runs twice at once (scheduled, manual, retried);
+- a run may use only the tools and integrations its workflow lists and the person may still use, and an
+  integration call that would change something waits for the person's approval;
+- after every run, `after_run` writes its delivery as pending, then posts a short result card and sends a
+  phone notification as the workflow's destination asks, once, even across restarts (`recover`), and
+  records how that went apart from whether the run itself worked.
 """
 
 from __future__ import annotations
@@ -21,7 +25,8 @@ import re
 import time
 from datetime import datetime, timedelta
 from typing import Any, Optional
-from uuid import uuid4
+from contextvars import ContextVar
+from uuid import NAMESPACE_URL, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
 from open_webui.utils.dana_scope import AGENT, DANA_MODEL_ID, SCOPE_KEY, scope_of
@@ -273,7 +278,10 @@ async def run_views(automation_id: str, limit: int = 10) -> list[dict]:
 async def views(rows, tz: Optional[str] = None) -> list[dict]:
     from open_webui.models.automations import AutomationRuns
 
+    from open_webui.models.dana import DanaWorkflowExecutions
+
     latest = await AutomationRuns.get_latest_batch([row.id for row in rows])
+    running = {row.id: await DanaWorkflowExecutions.get_running(row.id) for row in rows}
     run_by_id = {run.id: view for run, view in zip(latest.values(), await _run_views(list(latest.values())))}
     out = []
     for row in rows:
@@ -293,6 +301,9 @@ async def views(rows, tz: Optional[str] = None) -> list[dict]:
                 'next_run_at': _seconds(row.next_run_at) if row.is_active else None,
                 'next_run_local': _local_iso(row.next_run_at, tz) if row.is_active else None,
                 'tools': meta.get('tools') or [],
+                'deliver': destination_of(row),
+                'deliver_text': DESTINATION_TEXT[destination_of(row)],
+                'running': bool(running.get(row.id)),
                 'last_run': last_view,
                 'created_at': _seconds(row.created_at),
                 'updated_at': _seconds(row.updated_at),
@@ -401,6 +412,8 @@ async def create(
     schedule = clean_schedule(schedule)
     rrule = schedule_to_rrule(schedule, user.timezone)
     await validate_rrule(rrule, tz=user.timezone)
+    tools = await check_tools(user, tools)
+    deliver = clean_destination(deliver)
     if not confirm_new:
         duplicate = await find_duplicate(user_id, name, objective, rrule)
         if duplicate is not None:
@@ -413,8 +426,8 @@ async def create(
             'objective': objective,
             'instructions': (instructions or '').strip(),
             'schedule': schedule,
-            'tools': [str(tool)[:60] for tool in (tools or [])][:20],
-            'deliver': 'conversation' if deliver != 'notification' else 'notification',
+            'tools': tools,
+            'deliver': deliver,
             'created_in_chat': chat_id,
         },
     }
@@ -477,6 +490,7 @@ async def update(
     instructions: Optional[str] = None,
     schedule: Optional[dict] = None,
     tools: Optional[list] = None,
+    deliver: Optional[str] = None,
 ) -> dict:
     from open_webui.utils.recurrence import validate_rrule
 
@@ -490,7 +504,9 @@ async def update(
     if instructions is not None:
         wf['instructions'] = instructions.strip()
     if tools is not None:
-        wf['tools'] = [str(tool)[:60] for tool in tools][:20]
+        wf['tools'] = await check_tools(user, tools)
+    if deliver is not None:
+        wf['deliver'] = clean_destination(deliver)
     rrule = None
     if schedule is not None:
         wf['schedule'] = clean_schedule(schedule)
@@ -554,20 +570,554 @@ async def stop(user_id: str, id: str) -> dict:
     return await describe(automation, user.timezone)
 
 
-async def run_now(app, user_id: str, id: str) -> dict:
+async def run_now(app, user_id: str, id: str, key: Optional[str] = None) -> dict:
+    """Start one run now, unless the workflow is already running. `key` makes the request idempotent: the
+    same key (a second tap, a retried request or tool call) names the same execution and never starts
+    another one."""
     from open_webui.models.automations import Automations
-    from open_webui.utils.automations import execute_automation
+    from open_webui.models.dana import DanaWorkflowExecutions
 
     automation = await _require(user_id, id)
     user = await _user(user_id)
     if status_of(automation) == 'ended':
         raise WorkflowError('This workflow was stopped; resume it first')
-    automation = await Automations.update_last_run_at(automation.id)
-    asyncio.create_task(execute_automation(app, automation))
-    return {**(await describe(automation, user.timezone)), 'run_started': True}
+    full_key = f'manual:{automation.id}:{key}' if key else f'manual:{automation.id}:{uuid4()}'
+    claimed, existing = await DanaWorkflowExecutions.claim(automation.id, user_id, 'manual', full_key)
+    described = await describe(automation, user.timezone)
+    if claimed is None:
+        if existing is not None and existing.key == full_key:
+            return {**described, 'run_started': False, 'duplicate_request': True, 'execution': execution_view(existing)}
+        return {
+            **described,
+            'run_started': False,
+            'already_running': True,
+            'execution': execution_view(existing) if existing else None,
+        }
+    automation = await Automations.update_last_run_at(automation.id) or automation
+    _spawn(run_claimed(app, automation, claimed.id))
+    return {**described, 'run_started': True, 'execution': execution_view(claimed)}
+
+
+# History and diagnosis, for the agent to explain what happened
+
+
+def _tool_activity(message: Optional[dict]) -> list[dict]:
+    """The tool calls of a run's reply: name, outcome and, for a failed one, the start of its error."""
+    out: dict[str, dict] = {}
+    for item in (message or {}).get('output') or []:
+        if not isinstance(item, dict):
+            continue
+        call_id = item.get('call_id') or item.get('id')
+        if item.get('type') == 'function_call':
+            out[call_id] = {'tool': item.get('name'), 'status': item.get('status') or 'completed'}
+        elif item.get('type') == 'function_call_output' and call_id in out:
+            text = item.get('output')
+            if isinstance(text, list):
+                text = ' '.join(str(part.get('text', '')) for part in text if isinstance(part, dict))
+            text = str(text or '')
+            if 'awaiting_approval' in text:
+                out[call_id]['status'] = 'awaiting_approval'
+            elif out[call_id]['status'] == 'failed' or re.search(r'"error"|^Error', text):
+                out[call_id]['status'] = 'failed'
+                out[call_id]['error'] = text[:300]
+    return list(out.values())
+
+
+def _diagnose(automation, runs: list[dict], executions: list, refused: list[str]) -> list[str]:
+    notes = []
+    errors = [run for run in runs if run['status'] == 'error']
+    if runs and len(errors) == len(runs) and len(runs) > 1:
+        notes.append(f'All of the last {len(runs)} runs failed; the latest error: {errors[0]["error"]}')
+    elif errors:
+        notes.append(f'{len(errors)} of the last {len(runs)} runs failed; the latest error: {errors[0]["error"]}')
+    if any(INTERRUPTED_ERROR in (run.get('error') or '') for run in runs):
+        notes.append('A run was cut off by a server restart; it was not retried automatically.')
+    if any(e.status == 'skipped' for e in executions):
+        notes.append('Some scheduled runs were skipped because the previous run was still going.')
+    for run in runs:
+        failed = [t for t in run.get('tools') or [] if t['status'] == 'failed']
+        if failed:
+            notes.append(f'Run {run["id"][:8]}: the tool {failed[0]["tool"]} failed: {failed[0].get("error", "")[:200]}')
+            break
+    if any(t['status'] == 'awaiting_approval' for run in runs for t in run.get('tools') or []):
+        notes.append('A run is waiting for the person to approve a change on an approval card.')
+    if refused:
+        notes.append('It lists tools this account may no longer use, so runs go without them: ' + ', '.join(refused))
+    delivery_failed = [r for r in runs if (r.get('delivery') or {}).get('card_status') == 'failed']
+    if delivery_failed:
+        notes.append('A result card could not be posted (the run itself may have worked).')
+    if any((r.get('delivery') or {}).get('push_status') == 'no_device' for r in runs):
+        notes.append('Phone notifications are not turned on for any device, so results only show in the app.')
+    if status_of(automation) != 'active':
+        notes.append(f'The workflow is {status_of(automation)}, so it does not run on its schedule.')
+    return notes or ['Nothing looks wrong.']
+
+
+async def history(user_id: str, id: str, limit: int = 5) -> dict:
+    """The workflow, its recent runs in detail (trigger, outcome, error, tools used, approvals waiting,
+    how the result was delivered), skipped and interrupted runs, and a short diagnosis."""
+    from open_webui.models.automations import AutomationRuns
+    from open_webui.models.chats import Chats
+    from open_webui.models.dana import DanaProposals, DanaWorkflowExecutions
+
+    automation = await _require(user_id, id)
+    user = await _user(user_id)
+    limit = max(1, min(int(limit or 5), 20))
+    runs = await AutomationRuns.get_by_automation(automation.id, limit=limit)
+    run_list = await _run_views(runs)
+    by_run = await DanaWorkflowExecutions.get_by_run_ids([run.id for run in runs])
+    for view_, run in zip(run_list, runs):
+        execution = by_run.get(run.id)
+        view_['trigger'] = execution.trigger if execution else None
+        view_['started_local'] = (
+            datetime.fromtimestamp(execution.started_at, _tz(user.timezone)).isoformat(timespec='minutes')
+            if execution
+            else _local_iso(run.created_at, user.timezone)
+        )
+        view_['duration_seconds'] = (
+            execution.finished_at - execution.started_at if execution and execution.finished_at else None
+        )
+        view_['tools'] = []
+        view_['approvals_waiting'] = 0
+        if run.chat_id and not run.chat_id.startswith('channel:'):
+            row = await Chats.get_chat_metadata_by_id(run.chat_id)
+            if row and row.user_id == user_id and row.current_message_id:
+                message = await Chats.get_message_by_id_and_message_id(run.chat_id, row.current_message_id)
+                view_['tools'] = _tool_activity(message)
+            proposals = await DanaProposals.get_by_chat(user_id, run.chat_id)
+            view_['approvals_waiting'] = sum(1 for p in proposals if p.status == 'pending')
+    executions = await DanaWorkflowExecutions.list_for(automation.id, limit=limit * 2)
+    _, _, refused = await allowed_tools(user, workflow_meta(automation).get('tools') or [])
+    return {
+        'workflow': await describe(automation, user.timezone),
+        'running_now': execution_view(next((e for e in executions if e.status == 'running'), None)),
+        'runs': run_list,
+        'skipped_or_interrupted': [
+            execution_view(e) for e in executions if e.status in ('skipped', 'interrupted')
+        ],
+        'diagnosis': _diagnose(automation, run_list, executions, refused),
+    }
+
+
+# Running: one execution at a time, claimed atomically
+
+HEARTBEAT_SECONDS = 30
+STALE_SECONDS = 5 * 60  # no heartbeat for this long: the process running it is gone
+INTERRUPTED_ERROR = 'Interrupted: the server restarted while this ran'
+
+_execution: ContextVar[Optional[str]] = ContextVar('dana_workflow_execution', default=None)
+_background: set = set()
+
+
+def _spawn(coro) -> None:
+    """Run in the background, keeping a reference so the task is not collected half-way."""
+    task = asyncio.get_running_loop().create_task(coro)
+    _background.add(task)
+    task.add_done_callback(_background.discard)
+
+
+def execution_view(execution) -> Optional[dict]:
+    if execution is None:
+        return None
+    return {
+        'id': execution.id,
+        'trigger': execution.trigger,
+        'status': execution.status,
+        'started_at': execution.started_at,
+        'finished_at': execution.finished_at,
+        'run_id': execution.run_id,
+        'chat_id': execution.chat_id,
+        'detail': execution.detail,
+    }
+
+
+async def _heartbeat(execution_id: str) -> None:
+    from open_webui.models.dana import DanaWorkflowExecutions
+
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        try:
+            if not await DanaWorkflowExecutions.beat(execution_id):
+                return
+        except Exception:
+            log.debug('Workflow heartbeat failed', exc_info=True)
+
+
+async def run_claimed(app, automation, execution_id: str, variables: Optional[dict] = None) -> None:
+    """Run a claimed execution through the ordinary automation runner, beating its heartbeat, and close it."""
+    from open_webui.models.dana import DanaWorkflowExecutions
+    from open_webui.utils.automations import execute_automation
+
+    token = _execution.set(execution_id)
+    beat = asyncio.get_running_loop().create_task(_heartbeat(execution_id))
+    try:
+        await execute_automation(app, automation, variables)
+    finally:
+        beat.cancel()
+        _execution.reset(token)
+        # after_run closes it with the run's outcome; this only catches a run that ended without one.
+        await DanaWorkflowExecutions.finish(execution_id, 'error', detail='The run ended without a recorded result')
+
+
+async def claim_scheduled(app, automation, variables: Optional[dict] = None) -> bool:
+    """Hook at the top of `execute_automation`. True when this call was handled here (an agent workflow that
+    the scheduler fired: run under a claim, or skipped because it is already running); False to go on."""
+    if not is_agent_workflow(automation) or _execution.get() is not None:
+        return False
+    from open_webui.models.dana import DanaWorkflowExecutions
+
+    key = f'schedule:{automation.id}:{automation.last_run_at or automation.next_run_at or uuid4()}'
+    claimed, existing = await DanaWorkflowExecutions.claim(automation.id, automation.user_id, 'schedule', key)
+    if claimed is None:
+        if existing is not None and existing.status == 'running' and existing.key != key:
+            log.info('Workflow %s is still running (%s); its scheduled run is skipped', automation.id, existing.id)
+            await DanaWorkflowExecutions.record_skip(
+                automation.id,
+                automation.user_id,
+                'schedule',
+                f'{key}:skipped',
+                f'Skipped: the {existing.trigger} run started at {existing.started_at} was still going',
+            )
+        return True
+    await run_claimed(app, automation, claimed.id, variables)
+    return True
+
+
+async def attach_chat(automation_id: str, chat_id: str) -> None:
+    """Hook in the runner once the run's chat exists: tie the claimed execution to it, which is what lets
+    dana_context verify the model call in that chat as this run."""
+    execution_id = _execution.get()
+    if not execution_id:
+        return
+    from open_webui.models.dana import DanaWorkflowExecutions
+
+    execution = await DanaWorkflowExecutions.get_by_id(execution_id)
+    if execution and execution.automation_id == automation_id and execution.status == 'running':
+        await DanaWorkflowExecutions.update(execution_id, chat_id=chat_id)
+
+
+# What a run may use: its tools, checked against the person's permissions at creation and at every run
+
+# Always there in a run: time, reading the person's tasks and workflows, and proposing changes (which only
+# ever become approval cards). Everything else must be listed on the workflow.
+RUN_BASE_TOOLS = {
+    'get_current_timestamp',
+    'calculate_timestamp',
+    'propose_actions',
+    'list_my_tasks',
+    'find_workflows',
+    'get_workflow_history',
+}
+CAPABILITIES: dict[str, dict] = {
+    'web_search': {
+        'builtins': {'search_web', 'fetch_url'},
+        'permission': 'features.web_search',
+        'config': 'web.search.enable',
+        'feature': 'web_search',
+        'label': 'web search',
+    },
+    'calendar': {
+        'builtins': {'search_calendar_events', 'find_free_slots'},
+        'permission': 'features.calendar',
+        'config': 'calendar.enable',
+        'label': 'calendar (changes need approval)',
+    },
+    'tasks': {
+        'builtins': {'list_my_tasks', 'update_my_task'},
+        'permission': None,
+        'config': None,
+        'label': 'task list',
+    },
+    'memory': {
+        'builtins': {'search_memories', 'list_memory_paths', 'read_memory_path', 'list_memories'},
+        'permission': 'features.memories',
+        'config': 'memories.enable',
+        'label': 'memory (read only)',
+    },
+    'notes': {
+        'builtins': {'search_notes', 'view_note'},
+        'permission': 'features.notes',
+        'config': 'notes.enable',
+        'label': 'notes (read only)',
+    },
+}
+ALIASES = {'search': 'web_search', 'web': 'web_search', 'internet': 'web_search', 'todo': 'tasks', 'memories': 'memory'}
+INTEGRATION_PREFIX = 'integration:'
+
+
+async def _integrations() -> list[dict]:
+    from open_webui.models.config import Config
+
+    out = []
+    for connection in await Config.get('tool_server.connections', []) or []:
+        info = connection.get('info') or {}
+        if connection.get('type') == 'mcp' and info.get('id'):
+            out.append(connection)
+    return out
+
+
+async def _may(user, permission: Optional[str], config_key: Optional[str]) -> bool:
+    from open_webui.models.config import Config
+    from open_webui.utils.access_control import has_permission
+
+    if config_key and not await Config.get(config_key):
+        return False
+    if not permission or user.role == 'admin':
+        return True
+    return await has_permission(user.id, permission, await Config.get('user.permissions'))
+
+
+async def _integration_allowed(user, connection: dict) -> bool:
+    from open_webui.utils.access_control import has_connection_access
+
+    if not (connection.get('config') or {}).get('enable'):
+        return False
+    try:
+        return bool(await has_connection_access(user, connection))
+    except Exception:
+        return False
+
+
+def _integration_name(connection: dict) -> str:
+    info = connection.get('info') or {}
+    return info.get('name') or info.get('id')
+
+
+async def check_tools(user, tools: Optional[list]) -> list[str]:
+    """The workflow's tools as stored names ("web_search", "integration:telegram-mcp"), refusing any the
+    person may not use or that does not exist, with a message that lists what is available."""
+    wanted = [str(tool).strip() for tool in (tools or []) if str(tool).strip()][:20]
+    if not wanted:
+        return []
+    integrations = await _integrations()
+    out, problems = [], []
+    for raw in wanted:
+        key = raw.casefold()
+        key = ALIASES.get(key, key)
+        if key in CAPABILITIES:
+            spec = CAPABILITIES[key]
+            if await _may(user, spec['permission'], spec['config']):
+                out.append(key)
+            else:
+                problems.append(f'{raw}: not allowed for this account')
+            continue
+        bare = key.removeprefix(INTEGRATION_PREFIX).removeprefix('server:mcp:')
+        match = next(
+            (
+                c
+                for c in integrations
+                if bare in ((c.get('info') or {}).get('id', '').casefold(), _integration_name(c).casefold())
+            ),
+            None,
+        )
+        if match is None:
+            problems.append(f'{raw}: no such tool or integration')
+        elif not await _integration_allowed(user, match):
+            problems.append(f'{raw}: this account cannot use that integration')
+        else:
+            out.append(INTEGRATION_PREFIX + match['info']['id'])
+    if problems:
+        available = [k for k in sorted(CAPABILITIES) if await _may(user, CAPABILITIES[k]['permission'], CAPABILITIES[k]['config'])] + [
+            INTEGRATION_PREFIX + c['info']['id'] for c in integrations if await _integration_allowed(user, c)
+        ]
+        raise WorkflowError('; '.join(problems) + '. Available: ' + ', '.join(available))
+    return list(dict.fromkeys(out))
+
+
+async def allowed_tools(user, stored: list) -> tuple[set[str], dict[str, dict], list[str]]:
+    """At run time, the workflow's tools the person may still use: (builtin names, integrations by server id,
+    refused names). Something revoked since the workflow was made is refused, not used."""
+    builtins = set(RUN_BASE_TOOLS)
+    integrations: dict[str, dict] = {}
+    refused: list[str] = []
+    connections = {c['info']['id']: c for c in await _integrations()}
+    for name in stored or []:
+        if name in CAPABILITIES:
+            spec = CAPABILITIES[name]
+            if await _may(user, spec['permission'], spec['config']):
+                builtins |= spec['builtins']
+            else:
+                refused.append(name)
+        elif name.startswith(INTEGRATION_PREFIX):
+            server_id = name[len(INTEGRATION_PREFIX) :]
+            connection = connections.get(server_id)
+            if connection is not None and await _integration_allowed(user, connection):
+                integrations[server_id] = connection
+            else:
+                refused.append(name)
+        else:
+            refused.append(name)
+    return builtins, integrations, refused
+
+
+async def prepare_run(run_, metadata: dict, form_data: Optional[dict]) -> None:
+    """Called by dana_context.bind for a verified run, before the pipeline picks tools: turn on exactly the
+    features and integrations the workflow lists (and may still use), and note them for `guard_run_tools`."""
+    from open_webui.models.automations import Automations
+
+    automation = await Automations.get_by_id(run_.automation_id)
+    user = await _user(run_.user_id)
+    builtins, integrations, refused = await allowed_tools(user, workflow_meta(automation).get('tools') or [])
+    tool_ids = [f'server:mcp:{server_id}' for server_id in integrations]
+    for holder in (metadata, form_data):
+        if not isinstance(holder, dict):
+            continue
+        features = dict(holder.get('features') or {})
+        for spec in CAPABILITIES.values():
+            if spec.get('feature'):
+                features[spec['feature']] = bool(spec['builtins'] & builtins)
+        for other in ('image_generation', 'code_interpreter', 'video_generation'):
+            features[other] = False
+        holder['features'] = features
+        holder['tool_ids'] = list(tool_ids)
+    metadata['dana_run'] = {
+        'automation_id': run_.automation_id,
+        'name': automation.name,
+        'builtins': sorted(builtins),
+        'integrations': sorted(integrations),
+        'refused': refused,
+    }
+    if refused:
+        log.warning('Workflow %s run without tools it may no longer use: %s', run_.automation_id, refused)
+
+
+def _mcp_server_of(name: str, server_ids) -> Optional[str]:
+    for server_id in sorted(server_ids, key=len, reverse=True):
+        if name.startswith(re.sub(r'[^a-zA-Z0-9_-]', '_', f'{server_id}_')):
+            return server_id
+    return None
+
+
+def _mcp_tool_name(client, name: str, server_id: str) -> Optional[str]:
+    for raw in (getattr(client, 'tool_definitions', None) or {}):
+        if re.sub(r'[^a-zA-Z0-9_-]', '_', f'{server_id}_{raw}') == name:
+            return raw
+    return None
+
+
+def _read_only(client, raw: str) -> bool:
+    definition = (getattr(client, 'tool_definitions', None) or {}).get(raw) or {}
+    return (definition.get('annotations') or {}).get('readOnlyHint') is True
+
+
+def _awaiting_approval(user, automation_id: str, name: str, server_id: str, connection: dict, raw: str, metadata: dict):
+    async def call(**arguments):
+        from open_webui.utils import dana_actions
+
+        proposal = await dana_actions.create_integration_proposal(
+            user.id,
+            user.timezone,
+            server_id=server_id,
+            server_name=_integration_name(connection),
+            tool=raw,
+            arguments=arguments,
+            workflow_name=name,
+            chat_id=metadata.get('chat_id'),
+            message_id=metadata.get('message_id'),
+        )
+        await dana_actions.after_create(proposal)
+        return {
+            'status': 'awaiting_approval',
+            'proposal_id': proposal.id,
+            'message': 'Not done: this would change something outside Dana, so it now waits for the person '
+            'to approve it on a card. Say so in your result.',
+        }
+
+    return call
+
+
+async def guard_run_tools(request, user, tools_dict: dict, metadata: dict) -> None:
+    """Hook where the pipeline has resolved every tool of a call. In a workflow run, keep only what the
+    workflow lists (and the run basics), and make any integration call that is not declared read-only wait
+    for the person's approval instead of running unattended. Outside a run it changes nothing."""
+    from open_webui.utils import dana_context
+
+    run_ = dana_context.run()
+    plan = (metadata or {}).get('dana_run')
+    if run_ is None or not plan:
+        return
+    builtins = set(plan.get('builtins') or [])
+    connections = {c['info']['id']: c for c in await _integrations()}
+    integrations = [server_id for server_id in plan.get('integrations') or [] if server_id in connections]
+    for name, tool in list(tools_dict.items()):
+        kind = tool.get('type')
+        if kind == 'builtin':
+            if name not in builtins:
+                tools_dict.pop(name)
+            continue
+        if kind == 'mcp':
+            server_id = _mcp_server_of(name, integrations)
+            raw = _mcp_tool_name(tool.get('client'), name, server_id) if server_id else None
+            if server_id is None or raw is None:
+                tools_dict.pop(name)
+            elif not _read_only(tool.get('client'), raw):
+                tools_dict[name] = {
+                    **tool,
+                    'callable': _awaiting_approval(
+                        user, run_.automation_id, plan.get('name') or '', server_id, connections[server_id], raw, metadata
+                    ),
+                }
+            continue
+        # Workspace tools, OpenAPI servers, terminals: not something a workflow can list.
+        tools_dict.pop(name)
+
+
+async def call_integration(user_id: str, server_id: str, tool: str, arguments: dict):
+    """Make one approved integration call for the person, after checking again that they may."""
+    from open_webui.main import app
+    from open_webui.utils.automations import _build_request
+    from open_webui.utils.tools import connect_mcp_server
+
+    user = await _user(user_id)
+    connection = next((c for c in await _integrations() if c['info']['id'] == server_id), None)
+    if connection is None or not await _integration_allowed(user, connection):
+        from open_webui.utils.dana_actions import ProposalError
+
+        raise ProposalError('you can no longer use that integration')
+    result = await connect_mcp_server(_build_request(app), server_id, user, {'__metadata__': {}})
+    if result is None:
+        from open_webui.utils.dana_actions import ProposalError
+
+        raise ProposalError('the integration could not be reached')
+    client, _ = result
+    try:
+        return await client.call_tool(tool, function_args=arguments)
+    finally:
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
 
 
 # After a run: the result card and the notification
+
+DESTINATIONS = ('conversation', 'conversation_silent', 'origin', 'notification')
+DESTINATION_TEXT = {
+    'conversation': 'a result card in your main conversation with the agent, and a phone notification',
+    'conversation_silent': 'a result card in your main conversation with the agent, without a notification',
+    'origin': 'a result card in the conversation where it was set up, and a phone notification',
+    'notification': 'a phone notification only; the full result stays in the run',
+}
+LEASE_SECONDS = 15 * 60  # covers waiting for a reply in the conversation to finish
+MAX_ATTEMPTS = 5
+RECOVER_EVERY = 60
+_recovering = False
+_last_recover = 0.0
+
+
+def destination_of(automation) -> str:
+    value = workflow_meta(automation).get('deliver') or 'conversation'
+    return value if value in DESTINATIONS else 'conversation'
+
+
+def clean_destination(value: Optional[str]) -> str:
+    value = (value or 'conversation').strip().casefold()
+    value = {'chat': 'conversation', 'silent': 'conversation_silent', 'push': 'notification', 'here': 'origin'}.get(
+        value, value
+    )
+    if value not in DESTINATIONS:
+        raise WorkflowError('deliver must be one of: ' + ', '.join(DESTINATIONS))
+    return value
 
 
 def _reply_text(message: Optional[dict]) -> str:
@@ -616,21 +1166,39 @@ async def _wait_for_quiet(app, chat_id: str) -> None:
         await asyncio.sleep(5)
 
 
-async def post_card(app, user, automation, run, summary: str) -> tuple[str, str]:
-    """Append the result card to the end of the agent's main conversation; returns (chat_id, message_id)."""
+def card_message_id(run_id: str) -> str:
+    """The same id for the same run, every time: a retried delivery finds its card instead of adding one."""
+    return str(uuid5(NAMESPACE_URL, f'dana-workflow-result:{run_id}'))
+
+
+async def _card_chat(app, user, automation, destination: str) -> str:
+    from open_webui.utils.dana_agent import ensure_primary
+    from open_webui.utils.dana_context import is_agent_chat
+
+    if destination == 'origin':
+        origin = workflow_meta(automation).get('created_in_chat')
+        if origin and await is_agent_chat(user.id, origin):
+            return origin
+    return await ensure_primary(app, None, user)
+
+
+async def post_card(app, user, automation, run, summary: str, chat_id: Optional[str] = None) -> tuple[str, str]:
+    """Append the result card at the end of an agent conversation (the main one by default), once per run;
+    returns (chat_id, message_id)."""
     from open_webui.models.chat_messages import ChatMessages
     from open_webui.models.chats import Chats
-    from open_webui.utils.dana_agent import ensure_primary
     from open_webui.utils.subagents import _parent_locks
 
-    chat_id = await ensure_primary(app, None, user)
+    chat_id = chat_id or await _card_chat(app, user, automation, 'conversation')
     await _wait_for_quiet(app, chat_id)
-    message_id = str(uuid4())
+    message_id = card_message_id(run.id)
     async with _parent_locks.setdefault(chat_id, asyncio.Lock()):
         async with Chats._chat_transaction(chat_id) as (session, chat):
             if not chat or chat.user_id != user.id:
-                raise LookupError('The main conversation is gone')
+                raise LookupError('The conversation is gone')
             messages = await ChatMessages.get_messages_map_by_chat_id(chat_id, db=session) or {}
+            if message_id in messages:
+                return chat_id, message_id  # posted by an earlier attempt
             current_id = chat.current_message_id
             parent_id = Chats._last_descendant_id(messages, current_id) if current_id in messages else None
             now = int(time.time())
@@ -688,62 +1256,217 @@ def _push_text(user, automation, run, summary: str) -> tuple[str, str]:
     return automation.name[:120], body[:240]
 
 
-async def deliver(app, automation, run) -> Optional[dict]:
-    """Post the card and send the notification for one run of an agent workflow, once."""
+async def _get_run(run_id: str):
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.automations import AutomationRun, AutomationRunModel
+
+    async with get_async_db_context() as db:
+        row = await db.get(AutomationRun, run_id)
+        return AutomationRunModel.model_validate(row) if row else None
+
+
+async def _earlier_push_status(user_id: str, dedupe_key: str) -> str:
+    """The notification was claimed by an earlier attempt: report what became of it, never send it again."""
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.push import PushDelivery
+    from sqlalchemy import select
+
+    async with get_async_db_context() as db:
+        status = await db.scalar(
+            select(PushDelivery.status).where(PushDelivery.user_id == user_id, PushDelivery.dedupe_key == dedupe_key)
+        )
+    return 'failed' if status in (None, 'pending') else status
+
+
+async def deliver(app, delivery_id: str) -> Optional[dict]:
+    """Finish one delivery: post the card and send the notification as its destination asks. Safe to call
+    any number of times, from any worker, before or after a restart: the lease lets one at a time through,
+    the card is found by its id if it is already there, and the notification is claimed once per run."""
+    from open_webui.models.automations import Automations
     from open_webui.models.dana import DanaWorkflowDeliveries
     from open_webui.utils.push_notify import notify_user
 
-    if not is_agent_workflow(automation):
-        return None
-    delivery = await DanaWorkflowDeliveries.claim(run.id, automation.id, automation.user_id)
+    delivery = await DanaWorkflowDeliveries.lease(delivery_id, LEASE_SECONDS)
     if delivery is None:
         return None
-    user = await _user(automation.user_id)
-    summary = summarise(await _run_reply(run.chat_id)) if run.status == 'success' else (run.error or 'Failed')
-    fields: dict[str, Any] = {'summary': summary}
+    fields: dict[str, Any] = {'lease_until': None}
     try:
-        chat_id, message_id = await post_card(app, user, automation, run, summary)
-        fields.update(card_status='posted', card_chat_id=chat_id, card_message_id=message_id)
-    except Exception as e:
-        log.exception('Could not post the result of workflow %s', automation.id)
-        chat_id = None
-        fields.update(card_status='failed', error=str(e)[:500])
-    try:
-        title, body = _push_text(user, automation, run, summary)
-        result = await notify_user(
-            user,
-            kind='workflow',
-            dedupe_key=f'workflow:{run.id}',
-            title=title,
-            body=body,
-            url=f'/c/{chat_id}' if chat_id else '/agent/work',
-            tag=f'workflow:{automation.id}',
-        )
-        fields['push_status'] = (result or {}).get('status') or 'skipped'
-    except Exception as e:
-        log.exception('Could not notify about workflow %s', automation.id)
-        fields['push_status'] = 'failed'
-        fields['error'] = (fields.get('error') or str(e))[:500]
-    saved = await DanaWorkflowDeliveries.update(delivery.id, **fields)
-    await _emit(automation.user_id)
-    return saved.model_dump() if saved else None
+        automation = await Automations.get_by_id(delivery.automation_id)
+        run = await _get_run(delivery.run_id)
+        if automation is None or run is None:
+            fields.update(card_status='skipped', push_status='skipped', error='The workflow or its run is gone')
+            return None
+        user = await _user(automation.user_id)
+        destination = delivery.destination or destination_of(automation)
+        summary = delivery.summary
+        if summary is None:
+            summary = summarise(await _run_reply(run.chat_id)) if run.status == 'success' else (run.error or 'Failed')
+            fields['summary'] = summary
+        last_try = delivery.attempts >= MAX_ATTEMPTS
+        card_chat_id = delivery.card_chat_id
+
+        if delivery.card_status == 'pending':
+            if destination == 'notification':
+                fields['card_status'] = 'skipped'
+            else:
+                try:
+                    target = await _card_chat(app, user, automation, destination)
+                    card_chat_id, message_id = await post_card(app, user, automation, run, summary, target)
+                    fields.update(card_status='posted', card_chat_id=card_chat_id, card_message_id=message_id)
+                except Exception as e:
+                    log.exception('Could not post the result of workflow %s', automation.id)
+                    fields['error'] = str(e)[:500]
+                    if last_try:
+                        fields['card_status'] = 'failed'
+
+        if delivery.push_status == 'pending':
+            if destination == 'conversation_silent':
+                fields['push_status'] = 'skipped'
+            else:
+                dedupe_key = f'workflow:{run.id}'
+                try:
+                    title, body = _push_text(user, automation, run, summary)
+                    if card_chat_id and destination != 'notification':
+                        url = f'/c/{card_chat_id}'
+                    elif run.chat_id and not run.chat_id.startswith('channel:'):
+                        url = f'/c/{run.chat_id}'
+                    else:
+                        url = '/agent/work'
+                    result = await notify_user(
+                        user,
+                        kind='workflow',
+                        dedupe_key=dedupe_key,
+                        title=title,
+                        body=body,
+                        url=url,
+                        tag=f'workflow:{automation.id}',
+                    )
+                    fields['push_status'] = (
+                        (result or {}).get('status') or 'skipped'
+                        if result is not None
+                        else await _earlier_push_status(user.id, dedupe_key)
+                    )
+                except Exception as e:
+                    log.exception('Could not notify about workflow %s', automation.id)
+                    fields['error'] = (fields.get('error') or str(e))[:500]
+                    # The notification may have been claimed before the failure: it is never sent twice, so
+                    # whatever happened to it is final.
+                    fields['push_status'] = await _earlier_push_status(user.id, dedupe_key)
+        return fields
+    finally:
+        saved = await DanaWorkflowDeliveries.update(delivery.id, **fields)
+        try:
+            await _emit(delivery.user_id)
+        except Exception:
+            pass
+        if saved is not None:
+            fields['_saved'] = saved.model_dump()
 
 
-def after_run(app, automation_id: str, run) -> None:
-    """Called for every recorded run; does nothing for Chat automations. Delivery runs on its own task so the
-    scheduler is never held up by it."""
+async def after_run(app, automation_id: str, run) -> None:
+    """Called (awaited) right after every run is recorded; does nothing for Chat automations. Closes the
+    run's execution and writes its delivery as pending before anything is sent, so a restart from here on
+    leaves a row that `recover` finishes; the sending itself happens in the background."""
+    try:
+        from open_webui.models.automations import Automations
+        from open_webui.models.dana import DanaWorkflowDeliveries, DanaWorkflowExecutions
+
+        if run is None:
+            return
+        automation = await Automations.get_by_id(automation_id)
+        if not is_agent_workflow(automation):
+            return
+        execution_id = _execution.get()
+        if execution_id:
+            await DanaWorkflowExecutions.finish(
+                execution_id,
+                'done' if run.status == 'success' else 'error',
+                run_id=run.id,
+                chat_id=run.chat_id,
+                detail=(run.error or '')[:500] or None,
+            )
+        delivery = await DanaWorkflowDeliveries.open(run.id, automation.id, automation.user_id, destination_of(automation))
+        _spawn(_deliver_quietly(app, delivery.id))
+    except Exception:
+        log.exception('Could not record the delivery of workflow %s', automation_id)
+
+
+async def _deliver_quietly(app, delivery_id: str) -> None:
+    try:
+        await deliver(app, delivery_id)
+    except Exception:
+        log.exception('Delivering workflow result %s failed', delivery_id)
+
+
+async def _missing_deliveries(since_ns: int) -> list:
+    """Recent runs of agent workflows that never got a delivery row (a crash right after the run was saved)."""
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.automations import Automation, AutomationRun, AutomationRunModel
+    from open_webui.models.dana import DanaWorkflowDelivery
+    from sqlalchemy import select
+
+    async with get_async_db_context() as db:
+        rows = (
+            await db.execute(
+                select(AutomationRun, Automation)
+                .join(Automation, Automation.id == AutomationRun.automation_id)
+                .outerjoin(DanaWorkflowDelivery, DanaWorkflowDelivery.run_id == AutomationRun.id)
+                .where(
+                    AutomationRun.created_at >= since_ns,
+                    Automation.meta[SCOPE_KEY].as_string() == AGENT,
+                    DanaWorkflowDelivery.id.is_(None),
+                )
+                .limit(50)
+            )
+        ).all()
+        return [(AutomationRunModel.model_validate(run), automation) for run, automation in rows]
+
+
+async def recover(app) -> dict:
+    """Finish what a restart or crash left behind: runs whose process died (closed as interrupted, and the
+    person told), deliveries never written or never finished. Safe to run on every worker at once."""
+    from open_webui.models.automations import AutomationRuns
+    from open_webui.models.dana import DanaWorkflowDeliveries, DanaWorkflowExecutions
+
+    done = {'interrupted': 0, 'opened': 0, 'delivered': 0}
+    now = int(time.time())
+    for execution in await DanaWorkflowExecutions.get_stale(now - STALE_SECONDS):
+        if not await DanaWorkflowExecutions.finish(execution.id, 'interrupted', detail=INTERRUPTED_ERROR):
+            continue
+        done['interrupted'] += 1
+        run = await AutomationRuns.insert(execution.automation_id, 'error', chat_id=execution.chat_id, error=INTERRUPTED_ERROR)
+        if run is not None:
+            await DanaWorkflowExecutions.update(execution.id, run_id=run.id)
+            await after_run(app, execution.automation_id, run)
+    for run, automation in await _missing_deliveries((now - 24 * 3600) * 1_000_000_000):
+        delivery = await DanaWorkflowDeliveries.open(run.id, automation.id, automation.user_id, destination_of(automation))
+        done['opened'] += 1
+        await _deliver_quietly(app, delivery.id)
+    for delivery in await DanaWorkflowDeliveries.get_open():
+        if await deliver(app, delivery.id) is not None:
+            done['delivered'] += 1
+    return done
+
+
+def maybe_recover(app) -> None:
+    """Hook in the scheduler loop: run `recover` at start and then about once a minute, never twice at once."""
+    global _recovering, _last_recover
+    if _recovering or time.monotonic() - _last_recover < RECOVER_EVERY:
+        return
+    _recovering, _last_recover = True, time.monotonic()
 
     async def go():
-        from open_webui.models.automations import Automations
-
+        global _recovering
         try:
-            automation = await Automations.get_by_id(automation_id)
-            if is_agent_workflow(automation):
-                await deliver(app, automation, run)
+            result = await recover(app)
+            if any(result.values()):
+                log.info('Workflow recovery: %s', result)
         except Exception:
-            log.exception('Delivering the result of workflow %s failed', automation_id)
+            log.exception('Workflow recovery failed')
+        finally:
+            _recovering = False
 
     try:
-        asyncio.get_running_loop().create_task(go())
+        _spawn(go())
     except RuntimeError:  # pragma: no cover - no loop
-        pass
+        _recovering = False

@@ -2903,6 +2903,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     tools_dict[name] = {**tools_dict[name], 'file_tool': tool_dict}
 
         await filter_user_terminal_tools(request, user, tools_dict, metadata, extra_params)
+        await __import__('open_webui.utils.dana_workflows', fromlist=['_']).guard_run_tools(request, user, tools_dict, metadata)  # dana-hook: a workflow run keeps only its tools
 
         # Providers reject tool names over 64 characters
         for name in [name for name in tools_dict if len(name) > 64]:

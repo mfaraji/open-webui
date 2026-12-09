@@ -46,8 +46,18 @@ async def new_user(tz='Asia/Tehran'):
     return await Users.get_user_by_id(user.id)
 
 
-def fake_request():
-    return types.SimpleNamespace(app=types.SimpleNamespace(state=types.SimpleNamespace(redis=None, MODELS={'dana': {}})))
+def fake_request(headers=None):
+    return types.SimpleNamespace(
+        app=types.SimpleNamespace(state=types.SimpleNamespace(redis=None, MODELS={'dana': {}})), headers=headers or {}
+    )
+
+
+async def settle():
+    """Let background work (runs, deliveries) finish."""
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if dana_workflows._background:
+            await asyncio.gather(*list(dana_workflows._background), return_exceptions=True)
 
 
 DAILY = {'type': 'daily', 'at': '08:00'}
@@ -87,13 +97,20 @@ def test_only_the_agent_creates_its_workflows_and_they_are_confirmed_from_what_w
         with acting_as(CHAT), pytest.raises(PermissionError):
             await dana_workflows.create(fake_request(), user.id, name='x', objective='y', schedule=DAILY)
 
-        made = await make_workflow(user, tools=['web_search'])
+        made = await make_workflow(user, tools=['tasks'])
         stored = await Automations.get_by_id(made['id'])
         assert stored.meta['dana_scope'] == 'agent' and stored.data['model_id'] == 'dana'
         assert stored.data['rrule'].endswith('RRULE:FREQ=DAILY') and 'T080000' in stored.data['rrule']
         assert made['status'] == 'active' and made['schedule_text'] == 'every day at 08:00'
         assert made['timezone'] == 'Asia/Tehran' and made['next_runs_local'][0].endswith('08:00+03:30')
-        assert made['tools'] == ['web_search'] and 'Send a short news digest' in stored.data['prompt']
+        assert made['tools'] == ['tasks'] and 'Send a short news digest' in stored.data['prompt']
+        assert made['deliver'] == 'conversation'
+        # Tools the account may not use (web search is off here) are refused, with what is available.
+        with pytest.raises(WorkflowError) as e:
+            await make_workflow(user, name='Other', objective='Search things', tools=['web_search'])
+        assert 'not allowed' in str(e.value) and 'tasks' in str(e.value) and 'web_search' not in str(e.value).split('Available:')[1]
+        with pytest.raises(WorkflowError):
+            await make_workflow(user, name='Other', objective='Search things', tools=['teleport'])
 
         with acting_as(AGENT):
             with pytest.raises(WorkflowError):
@@ -151,7 +168,7 @@ def test_change_pause_resume_stop_and_run_the_same_workflow():
         automations_utils.execute_automation = fake_execute
         try:
             result = await dana_workflows.run_now(fake_request().app, user.id, made['id'])
-            await asyncio.sleep(0)
+            await settle()
         finally:
             automations_utils.execute_automation = original
         assert result['run_started'] and started == [made['id']]
@@ -230,43 +247,59 @@ def test_the_generic_automation_routes_are_closed_to_agent_workflows():
     run(go())
 
 
+async def run_chat_for(user, text='Headlines: rain in Tehran.'):
+    return await Chats.insert_new_chat(
+        str(uuid.uuid4()),
+        user.id,
+        ChatForm(
+            chat={
+                'title': 'run',
+                'history': {
+                    'currentId': 'a1',
+                    'messages': {
+                        'u1': {'id': 'u1', 'role': 'user', 'content': 'go', 'parentId': None, 'childrenIds': ['a1']},
+                        'a1': {'id': 'a1', 'role': 'assistant', 'content': text, 'parentId': 'u1', 'childrenIds': [], 'done': True},
+                    },
+                },
+            }
+        ),
+    )
+
+
+async def delivered(run_id):
+    return (await DanaWorkflowDeliveries.get_by_run_ids([run_id]))[run_id]
+
+
 def test_results_come_back_to_the_agents_conversation_once():
     async def go():
         user = await new_user()
         made = await make_workflow(user)
         automation = await Automations.get_by_id(made['id'])
-        run_chat = await Chats.insert_new_chat(
-            str(uuid.uuid4()),
-            user.id,
-            ChatForm(
-                chat={
-                    'title': 'run',
-                    'history': {
-                        'currentId': 'a1',
-                        'messages': {
-                            'u1': {'id': 'u1', 'role': 'user', 'content': 'go', 'parentId': None, 'childrenIds': ['a1']},
-                            'a1': {'id': 'a1', 'role': 'assistant', 'content': 'Headlines: rain in Tehran.', 'parentId': 'u1', 'childrenIds': [], 'done': True},
-                        },
-                    },
-                }
-            ),
-        )
+        run_chat = await run_chat_for(user)
         ok = await AutomationRuns.insert(automation.id, 'success', chat_id=run_chat.id)
-        delivered = await dana_workflows.deliver(fake_request().app, automation, ok)
-        assert delivered['card_status'] == 'posted' and delivered['push_status'] == 'no_device'
-        assert delivered['summary'] == 'Headlines: rain in Tehran.'
-        assert await dana_workflows.deliver(fake_request().app, automation, ok) is None  # once per run
+        await dana_workflows.after_run(fake_request().app, automation.id, ok)
+        await settle()
+        first = await delivered(ok.id)
+        assert first.card_status == 'posted' and first.push_status == 'no_device'
+        assert first.summary == 'Headlines: rain in Tehran.' and first.destination == 'conversation'
+        # Recording the same run again, or delivering it again, changes nothing.
+        await dana_workflows.after_run(fake_request().app, automation.id, ok)
+        await settle()
+        assert await dana_workflows.deliver(fake_request().app, first.id) is None
+        assert (await delivered(ok.id)).card_message_id == first.card_message_id
 
         primary = (await DanaAgents.get(user.id)).primary_chat_id
-        assert delivered['card_chat_id'] == primary
-        card = await Chats.get_message_by_id_and_message_id(primary, delivered['card_message_id'])
+        assert first.card_chat_id == primary
+        card = await Chats.get_message_by_id_and_message_id(primary, first.card_message_id)
         assert card['role'] == 'assistant' and card['content'] == 'Headlines: rain in Tehran.'
         assert card['meta']['dana']['workflow_result']['run_chat_id'] == run_chat.id
 
         failed = await AutomationRuns.insert(automation.id, 'error', error='Search is down')
-        second = await dana_workflows.deliver(fake_request().app, automation, failed)
-        card2 = await Chats.get_message_by_id_and_message_id(primary, second['card_message_id'])
-        assert card2['parentId'] == delivered['card_message_id']  # appended after the first card
+        await dana_workflows.after_run(fake_request().app, automation.id, failed)
+        await settle()
+        second = await delivered(failed.id)
+        card2 = await Chats.get_message_by_id_and_message_id(primary, second.card_message_id)
+        assert card2['parentId'] == first.card_message_id  # appended after the first card
         assert card2['meta']['dana']['workflow_result']['status'] == 'error'
 
         runs = await dana_workflows.run_views(automation.id)
@@ -275,10 +308,11 @@ def test_results_come_back_to_the_agents_conversation_once():
         listed = (await dana_workflows.views([automation]))[0]
         assert listed['failing'] is True and listed['last_run']['summary'] == 'Search is down'
 
-        # A Chat automation gets no card.
+        # A Chat automation gets no card and no delivery row.
         chat_automation = await Automations.insert(user.id, AutomationForm(name='c', data=AutomationData(prompt='p', model_id='gemini')), None)
         chat_run = await AutomationRuns.insert(chat_automation.id, 'success')
-        assert await dana_workflows.deliver(fake_request().app, chat_automation, chat_run) is None
+        await dana_workflows.after_run(fake_request().app, chat_automation.id, chat_run)
+        await settle()
         assert (await DanaWorkflowDeliveries.get_by_run_ids([chat_run.id])) == {}
 
     run(go())

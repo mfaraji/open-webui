@@ -52,7 +52,8 @@
 		task: 'tasks',
 		event_create: 'calendar',
 		event_update: 'rename',
-		event_delete: 'trash'
+		event_delete: 'trash',
+		integration_call: 'send'
 	} as const;
 
 	const take = (next: DanaProposal) => {
@@ -157,7 +158,11 @@
 		})[item.status];
 
 	const viewLabel = (item: ProposalItem) =>
-		item.kind === 'task' ? tr('View in Tasks') : tr('View in Calendar');
+		item.kind === 'task'
+			? tr('View in Tasks')
+			: item.kind === 'integration_call'
+				? tr('View ongoing work')
+				: tr('View in Calendar');
 </script>
 
 <section

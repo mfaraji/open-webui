@@ -178,6 +178,10 @@ class GenUIFilter:
             if settings.compact_history:
                 compact_messages(messages, settings)
             model_id = (__model__ or {}).get('id') if isinstance(__model__, dict) else body.get('model')
+            from open_webui.utils.dana_experience import genui_allowed  # dana-hook: no automatic UI in the agent
+
+            if not genui_allowed(model_id, messages):  # dana-hook
+                return body  # dana-hook
             presentation = settings.presentation
             if presentation.enabled and presentation.mode == 'delegate' and model_id in presentation.delegate_models:
                 return body  # this model doesn't write UI itself; the outlet asks the presentation model
@@ -205,6 +209,10 @@ class GenUIFilter:
             if not message:
                 return body
             model_id = body.get('model') or ((__model__ or {}).get('id') if isinstance(__model__, dict) else None)
+            from open_webui.utils.dana_experience import genui_allowed  # dana-hook
+
+            if not genui_allowed(model_id, messages):  # dana-hook
+                return body  # dana-hook
             if presentation.mode == 'repair':
                 await self._repair(message, settings, __request__, __user__)
             elif model_id in presentation.delegate_models:

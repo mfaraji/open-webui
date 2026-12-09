@@ -39,6 +39,7 @@ async def create_workflow(
     schedule: dict,
     instructions: str = '',
     tools: Optional[list] = None,
+    deliver: str = 'conversation',
     confirm_new: bool = False,
     __request__: Request = None,
     __user__: dict = None,
@@ -58,7 +59,8 @@ async def create_workflow(
     :param objective: What each run should achieve, in one or two sentences
     :param schedule: When to run, in the person's local time. Fields: type ("once", "hourly", "daily", "weekly" or "monthly"), at ("HH:MM", 24-hour), days (weekly; list of "sa","su","mo","tu","we","th","fr"), day_of_month (monthly), interval (every N units, default 1), start_date and end_date (Gregorian "YYYY-MM-DD"; convert Solar Hijri dates), count (number of runs). Examples: {"type":"daily","at":"08:00"}; {"type":"weekly","days":["sa","tu"],"at":"18:30"}; {"type":"once","start_date":"2026-12-20","at":"09:00"}; {"type":"hourly","interval":2}
     :param instructions: Optional details: sources to use, what to include or leave out, format, length
-    :param tools: Optional names of the integrations a run needs, e.g. ["web_search", "calendar"]
+    :param tools: What a run may use; it gets nothing else. Any of "web_search", "calendar", "tasks", "memory", "notes", or an integration as "integration:<id>" (e.g. "integration:telegram-mcp"). Refused if the person's account may not use it; the error lists what is available. A run never changes anything outside Dana by itself: calendar and task changes, and integration calls that change something, wait for the person's approval on a card
+    :param deliver: Where each result goes: "conversation" (a card in the main conversation plus a phone notification, the default), "conversation_silent" (the card, no notification), "origin" (a card in this conversation plus a notification) or "notification" (a notification only). Use what the person asked for
     :param confirm_new: Set true only when the person confirmed they want a new one although a similar workflow exists
     :return: The stored workflow (with schedule_text and next_runs_local), or duplicate_of with the existing one
     """
@@ -72,6 +74,7 @@ async def create_workflow(
         instructions=instructions,
         schedule=schedule,
         tools=tools,
+        deliver=deliver,
         confirm_new=confirm_new,
         chat_id=metadata.get('chat_id'),
     )
@@ -109,6 +112,7 @@ async def update_workflow(
     instructions: Optional[str] = None,
     schedule: Optional[dict] = None,
     tools: Optional[list] = None,
+    deliver: Optional[str] = None,
     __user__: dict = None,
 ) -> str:
     """
@@ -121,7 +125,8 @@ async def update_workflow(
     :param objective: New objective
     :param instructions: New instructions (replaces the old ones)
     :param schedule: New schedule, e.g. {"type":"daily","at":"09:00"}
-    :param tools: New list of integrations a run needs
+    :param tools: New list of what a run may use (same names as in create_workflow; replaces the old list)
+    :param deliver: New destination for results (same values as in create_workflow)
     :return: The stored workflow after the change
     """
     return await _call(
@@ -133,7 +138,23 @@ async def update_workflow(
         instructions=instructions,
         schedule=schedule,
         tools=tools,
+        deliver=deliver,
     )
+
+
+async def get_workflow_history(workflow_id: str, limit: int = 5, __user__: dict = None) -> str:
+    """
+    Look into a workflow's recent runs when the person asks what it did, why it failed or did not arrive,
+    or whether it ran ("did my digest run today?", "why didn't I get the price alert?"). Gives each run's
+    trigger (schedule or manual), time, outcome and error, the tools it used and which failed, approvals
+    still waiting, how the result was delivered (card, notification), runs skipped or cut off by a restart,
+    and a short diagnosis. Explain it in plain words; never show ids or raw errors unless asked.
+
+    :param workflow_id: The id from find_workflows
+    :param limit: How many recent runs to look at (1-20, default 5)
+    :return: JSON with workflow, running_now, runs, skipped_or_interrupted and diagnosis
+    """
+    return await _call(dana_workflows.history, (__user__ or {}).get('id'), workflow_id, limit)
 
 
 async def pause_workflow(workflow_id: str, __user__: dict = None) -> str:
@@ -167,23 +188,49 @@ async def stop_workflow(workflow_id: str, __user__: dict = None) -> str:
     return await _call(dana_workflows.stop, (__user__ or {}).get('id'), workflow_id)
 
 
-async def run_workflow_now(workflow_id: str, __request__: Request = None, __user__: dict = None) -> str:
+async def run_workflow_now(
+    workflow_id: str, __request__: Request = None, __user__: dict = None, __metadata__: dict = None
+) -> str:
     """
-    Run a workflow once right now, besides its schedule. The result arrives in this conversation as a
-    card when it is done.
+    Run a workflow once right now, besides its schedule. It never runs twice at once: if it is already
+    running, nothing new starts (already_running). The result is delivered like a scheduled one.
 
     :param workflow_id: The id from find_workflows
-    :return: The stored workflow and run_started
+    :return: The stored workflow with run_started, or already_running
     """
-    return await _call(dana_workflows.run_now, __request__.app, (__user__ or {}).get('id'), workflow_id)
+    metadata = __metadata__ or {}
+    # One request per reply: the same tool call retried in this reply never starts a second run.
+    key = metadata.get('message_id') or metadata.get('assistant_message_id')
+    return await _call(
+        dana_workflows.run_now,
+        __request__.app,
+        (__user__ or {}).get('id'),
+        workflow_id,
+        key=f'tool:{key}' if key else None,
+    )
 
 
 WORKFLOW_TOOLS = [
     create_workflow,
     find_workflows,
+    get_workflow_history,
     update_workflow,
     pause_workflow,
     resume_workflow,
     stop_workflow,
     run_workflow_now,
 ]
+
+
+def tools_for(dana_category: bool) -> Optional[list]:
+    """The automation tools of this call, by who is verifiably acting (utils/dana_context.py), not by which
+    tool categories the model turns on: the agent gets its workflow tools; a 'dana'-engine call outside the
+    agent's own conversations gets none (it may not manage the agent's workflows, and Chat automations are
+    not made on that engine); None means the upstream Chat automation tools."""
+    from open_webui.utils import dana_context
+
+    if dana_context.actor() == dana_context.AGENT:
+        return list(WORKFLOW_TOOLS)
+    if dana_category:
+        return []
+    return None

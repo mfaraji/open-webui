@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from open_webui.internal.db import Base, get_async_db_context
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import JSON, BigInteger, Column, Text, UniqueConstraint, delete, select
+from sqlalchemy import JSON, BigInteger, Column, Index, Text, UniqueConstraint, delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -569,7 +569,12 @@ DanaDelegations = DanaDelegationsTable()
 
 class DanaWorkflowDelivery(Base):
     """How one run of an agent workflow reached the person, kept apart from whether the run itself worked:
-    the result card in the agent's conversation, and the phone notification."""
+    the result card in the agent's conversation, and the phone notification.
+
+    The row is written as `pending` in the same step that records the run, so a restart between the run and
+    its delivery leaves a row to finish. Whoever delivers first takes a short lease on the row; the card has a
+    message id derived from the run, and the notification is claimed once per run, so finishing a delivery
+    twice never shows the person two cards or two notifications."""
 
     __tablename__ = 'dana_workflow_delivery'
 
@@ -579,10 +584,13 @@ class DanaWorkflowDelivery(Base):
     user_id = Column(Text, nullable=False, index=True)
     card_chat_id = Column(Text, nullable=True)
     card_message_id = Column(Text, nullable=True)
-    card_status = Column(Text, nullable=True)  # posted | failed
-    push_status = Column(Text, nullable=True)  # sent | failed | no_device | skipped
+    card_status = Column(Text, nullable=True)  # pending | posted | failed | skipped
+    push_status = Column(Text, nullable=True)  # pending | sent | failed | no_device | skipped
     summary = Column(Text, nullable=True)  # the start of the run's answer, or its error
     error = Column(Text, nullable=True)
+    destination = Column(Text, nullable=True)  # conversation | conversation_silent | origin | notification
+    attempts = Column(BigInteger, nullable=False, default=0)
+    lease_until = Column(BigInteger, nullable=True)  # seconds
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
 
@@ -600,13 +608,21 @@ class DanaWorkflowDeliveryModel(BaseModel):
     push_status: Optional[str] = None
     summary: Optional[str] = None
     error: Optional[str] = None
+    destination: Optional[str] = None
+    attempts: int = 0
+    lease_until: Optional[int] = None
     created_at: int
     updated_at: int
 
 
+DELIVERY_OPEN = ('pending',)
+
+
 class DanaWorkflowDeliveriesTable:
-    async def claim(self, run_id: str, automation_id: str, user_id: str) -> Optional[DanaWorkflowDeliveryModel]:
-        """Start delivering a run once; None when it is already being (or was) delivered."""
+    async def open(
+        self, run_id: str, automation_id: str, user_id: str, destination: str
+    ) -> DanaWorkflowDeliveryModel:
+        """The delivery of a run, written as pending the first time; the existing row after that."""
         now = int(time.time())
         async with get_async_db_context() as db:
             row = DanaWorkflowDelivery(
@@ -614,15 +630,51 @@ class DanaWorkflowDeliveriesTable:
                 run_id=run_id,
                 automation_id=automation_id,
                 user_id=user_id,
+                card_status='pending',
+                push_status='pending',
+                destination=destination,
+                attempts=0,
                 created_at=now,
                 updated_at=now,
             )
             db.add(row)
             try:
                 await db.commit()
+                return DanaWorkflowDeliveryModel.model_validate(row)
             except IntegrityError:
                 await db.rollback()
+            existing = (
+                await db.execute(select(DanaWorkflowDelivery).where(DanaWorkflowDelivery.run_id == run_id))
+            ).scalar_one()
+            return DanaWorkflowDeliveryModel.model_validate(existing)
+
+    async def lease(self, id: str, seconds: int) -> Optional[DanaWorkflowDeliveryModel]:
+        """Take the delivery for `seconds` if it is still open and nobody else holds it; None otherwise."""
+        from sqlalchemy import or_, update
+
+        now = int(time.time())
+        async with get_async_db_context() as db:
+            result = await db.execute(
+                update(DanaWorkflowDelivery)
+                .where(
+                    DanaWorkflowDelivery.id == id,
+                    or_(
+                        DanaWorkflowDelivery.card_status.in_(DELIVERY_OPEN),
+                        DanaWorkflowDelivery.push_status.in_(DELIVERY_OPEN),
+                    ),
+                    or_(DanaWorkflowDelivery.lease_until.is_(None), DanaWorkflowDelivery.lease_until < now),
+                )
+                .values(
+                    lease_until=now + seconds,
+                    attempts=DanaWorkflowDelivery.attempts + 1,
+                    updated_at=now,
+                )
+            )
+            await db.commit()
+            if result.rowcount != 1:
                 return None
+            row = await db.get(DanaWorkflowDelivery, id)
+            await db.refresh(row)
             return DanaWorkflowDeliveryModel.model_validate(row)
 
     async def update(self, id: str, **fields) -> Optional[DanaWorkflowDeliveryModel]:
@@ -645,5 +697,217 @@ class DanaWorkflowDeliveriesTable:
             ).scalars()
             return {row.run_id: DanaWorkflowDeliveryModel.model_validate(row) for row in rows}
 
+    async def get_open(self, limit: int = 20) -> list[DanaWorkflowDeliveryModel]:
+        """Deliveries left unfinished (a restart, or a failed attempt) that nobody holds now."""
+        from sqlalchemy import or_
+
+        now = int(time.time())
+        async with get_async_db_context() as db:
+            rows = (
+                await db.execute(
+                    select(DanaWorkflowDelivery)
+                    .where(
+                        or_(
+                            DanaWorkflowDelivery.card_status.in_(DELIVERY_OPEN),
+                            DanaWorkflowDelivery.push_status.in_(DELIVERY_OPEN),
+                        ),
+                        or_(DanaWorkflowDelivery.lease_until.is_(None), DanaWorkflowDelivery.lease_until < now),
+                    )
+                    .order_by(DanaWorkflowDelivery.created_at)
+                    .limit(limit)
+                )
+            ).scalars()
+            return [DanaWorkflowDeliveryModel.model_validate(row) for row in rows]
+
 
 DanaWorkflowDeliveries = DanaWorkflowDeliveriesTable()
+
+
+class DanaWorkflowExecution(Base):
+    """One claimed run of an agent workflow. At most one is `running` per workflow at a time (a partial unique
+    index), so a manual run, a second tap, a retried tool call and the scheduler can never run it twice at
+    once. `key` makes a request idempotent: the same key always names the same execution. A running
+    execution beats a heartbeat; one whose heartbeat stopped (a restart or crash) is closed as interrupted."""
+
+    __tablename__ = 'dana_workflow_execution'
+
+    id = Column(Text, primary_key=True)
+    automation_id = Column(Text, nullable=False, index=True)
+    user_id = Column(Text, nullable=False, index=True)
+    trigger = Column(Text, nullable=False)  # schedule | manual
+    key = Column(Text, nullable=False, unique=True)
+    status = Column(Text, nullable=False)  # running | done | error | interrupted | skipped
+    chat_id = Column(Text, nullable=True)
+    run_id = Column(Text, nullable=True)
+    detail = Column(Text, nullable=True)
+    started_at = Column(BigInteger, nullable=False)  # seconds
+    heartbeat_at = Column(BigInteger, nullable=False)
+    finished_at = Column(BigInteger, nullable=True)
+
+    __table_args__ = (
+        Index(
+            'uq_dana_workflow_execution_running',
+            'automation_id',
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+            sqlite_where=text("status = 'running'"),
+        ),
+    )
+
+
+class DanaWorkflowExecutionModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    automation_id: str
+    user_id: str
+    trigger: str
+    key: str
+    status: str
+    chat_id: Optional[str] = None
+    run_id: Optional[str] = None
+    detail: Optional[str] = None
+    started_at: int
+    heartbeat_at: int
+    finished_at: Optional[int] = None
+
+
+class DanaWorkflowExecutionsTable:
+    async def get_by_key(self, key: str) -> Optional[DanaWorkflowExecutionModel]:
+        async with get_async_db_context() as db:
+            row = (await db.execute(select(DanaWorkflowExecution).where(DanaWorkflowExecution.key == key))).scalar()
+            return DanaWorkflowExecutionModel.model_validate(row) if row else None
+
+    async def get_running(self, automation_id: str) -> Optional[DanaWorkflowExecutionModel]:
+        async with get_async_db_context() as db:
+            row = (
+                await db.execute(
+                    select(DanaWorkflowExecution).where(
+                        DanaWorkflowExecution.automation_id == automation_id, DanaWorkflowExecution.status == 'running'
+                    )
+                )
+            ).scalar()
+            return DanaWorkflowExecutionModel.model_validate(row) if row else None
+
+    async def get_by_id(self, id: str) -> Optional[DanaWorkflowExecutionModel]:
+        async with get_async_db_context() as db:
+            row = await db.get(DanaWorkflowExecution, id)
+            return DanaWorkflowExecutionModel.model_validate(row) if row else None
+
+    async def claim(
+        self, automation_id: str, user_id: str, trigger: str, key: str
+    ) -> tuple[Optional[DanaWorkflowExecutionModel], Optional[DanaWorkflowExecutionModel]]:
+        """Atomically start an execution. Returns (claimed, None), or (None, existing) where existing is the
+        execution this key already names, or else the one running now."""
+        now = int(time.time())
+        async with get_async_db_context() as db:
+            row = DanaWorkflowExecution(
+                id=str(uuid4()),
+                automation_id=automation_id,
+                user_id=user_id,
+                trigger=trigger,
+                key=key,
+                status='running',
+                started_at=now,
+                heartbeat_at=now,
+            )
+            db.add(row)
+            try:
+                await db.commit()
+                return DanaWorkflowExecutionModel.model_validate(row), None
+            except IntegrityError:
+                await db.rollback()
+        return None, (await self.get_by_key(key)) or (await self.get_running(automation_id))
+
+    async def record_skip(self, automation_id: str, user_id: str, trigger: str, key: str, detail: str) -> None:
+        """Keep a note that a scheduled run was skipped because another run of the workflow was still going."""
+        now = int(time.time())
+        async with get_async_db_context() as db:
+            db.add(
+                DanaWorkflowExecution(
+                    id=str(uuid4()),
+                    automation_id=automation_id,
+                    user_id=user_id,
+                    trigger=trigger,
+                    key=key,
+                    status='skipped',
+                    detail=detail[:500],
+                    started_at=now,
+                    heartbeat_at=now,
+                    finished_at=now,
+                )
+            )
+            try:
+                await db.commit()
+            except IntegrityError:
+                await db.rollback()
+
+    async def update(self, id: str, **fields) -> Optional[DanaWorkflowExecutionModel]:
+        async with get_async_db_context() as db:
+            row = await db.get(DanaWorkflowExecution, id)
+            if not row:
+                return None
+            for key, value in fields.items():
+                setattr(row, key, value)
+            await db.commit()
+            return DanaWorkflowExecutionModel.model_validate(row)
+
+    async def beat(self, id: str) -> bool:
+        from sqlalchemy import update
+
+        async with get_async_db_context() as db:
+            result = await db.execute(
+                update(DanaWorkflowExecution)
+                .where(DanaWorkflowExecution.id == id, DanaWorkflowExecution.status == 'running')
+                .values(heartbeat_at=int(time.time()))
+            )
+            await db.commit()
+            return result.rowcount == 1
+
+    async def finish(self, id: str, status: str, **fields) -> bool:
+        """Close a running execution once; False when it was already closed (e.g. as interrupted)."""
+        from sqlalchemy import update
+
+        async with get_async_db_context() as db:
+            result = await db.execute(
+                update(DanaWorkflowExecution)
+                .where(DanaWorkflowExecution.id == id, DanaWorkflowExecution.status == 'running')
+                .values(status=status, finished_at=int(time.time()), **fields)
+            )
+            await db.commit()
+            return result.rowcount == 1
+
+    async def get_stale(self, older_than: int) -> list[DanaWorkflowExecutionModel]:
+        async with get_async_db_context() as db:
+            rows = (
+                await db.execute(
+                    select(DanaWorkflowExecution).where(
+                        DanaWorkflowExecution.status == 'running', DanaWorkflowExecution.heartbeat_at < older_than
+                    )
+                )
+            ).scalars()
+            return [DanaWorkflowExecutionModel.model_validate(row) for row in rows]
+
+    async def get_by_run_ids(self, run_ids: list[str]) -> dict[str, DanaWorkflowExecutionModel]:
+        if not run_ids:
+            return {}
+        async with get_async_db_context() as db:
+            rows = (
+                await db.execute(select(DanaWorkflowExecution).where(DanaWorkflowExecution.run_id.in_(run_ids)))
+            ).scalars()
+            return {row.run_id: DanaWorkflowExecutionModel.model_validate(row) for row in rows}
+
+    async def list_for(self, automation_id: str, limit: int = 20) -> list[DanaWorkflowExecutionModel]:
+        async with get_async_db_context() as db:
+            rows = (
+                await db.execute(
+                    select(DanaWorkflowExecution)
+                    .where(DanaWorkflowExecution.automation_id == automation_id)
+                    .order_by(DanaWorkflowExecution.started_at.desc())
+                    .limit(max(1, min(limit, 100)))
+                )
+            ).scalars()
+            return [DanaWorkflowExecutionModel.model_validate(row) for row in rows]
+
+
+DanaWorkflowExecutions = DanaWorkflowExecutionsTable()

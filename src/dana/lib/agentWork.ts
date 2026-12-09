@@ -150,7 +150,7 @@ const withEnd = (text: string, schedule: WorkflowSchedule, locale: string, t: Tr
 	return text;
 };
 
-export type DeliveryState = 'delivered' | 'failed';
+export type DeliveryState = 'delivered' | 'failed' | 'pending';
 
 /**
  * Whether a run's result reached the person. The result card in the conversation is the delivery;
@@ -159,7 +159,11 @@ export type DeliveryState = 'delivered' | 'failed';
 export const deliveryState = (delivery: WorkflowDelivery | null | undefined): DeliveryState | null => {
 	if (!delivery) return null;
 	if (delivery.card_status === 'failed' || delivery.push_status === 'failed') return 'failed';
+	// Written before anything is sent, finished in the background (also after a restart).
+	if (delivery.card_status === 'pending' || delivery.push_status === 'pending') return 'pending';
 	if (delivery.card_status === 'posted') return 'delivered';
+	// Sent as a notification only (the workflow's destination).
+	if (delivery.card_status === 'skipped' && delivery.push_status === 'sent') return 'delivered';
 	return null;
 };
 

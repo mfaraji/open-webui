@@ -68,6 +68,12 @@
 		ended: 'Ended',
 		failing: 'Failing'
 	};
+	const DESTINATION_LABEL: Record<string, string> = {
+		conversation: 'Card in the conversation and a notification',
+		conversation_silent: 'Card in the conversation, no notification',
+		origin: 'Card where it was set up and a notification',
+		notification: 'Notification only'
+	};
 	const STATE_TONE: Record<WorkState, string> = {
 		active: 'text-(--dana-success)',
 		paused: 'text-muted',
@@ -91,9 +97,14 @@
 				<p class="mt-0.5 line-clamp-3 text-xs leading-5 text-muted" dir="auto">{workflow.objective}</p>
 			{/if}
 		</div>
-		<span class="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-medium {STATE_TONE[state]}"
-			>{$i18n.t(STATE_LABEL[state])}</span
-		>
+		<span class="flex shrink-0 flex-col items-end gap-1">
+			<span class="rounded-full border border-border px-2 py-0.5 text-xs font-medium {STATE_TONE[state]}"
+				>{$i18n.t(STATE_LABEL[state])}</span
+			>
+			{#if workflow.running}
+				<span class="rounded-full bg-elevated px-2 py-0.5 text-xs text-muted" data-running>{$i18n.t('Running now')}</span>
+			{/if}
+		</span>
 	</div>
 
 	<dl class="grid gap-0.5 text-xs text-muted">
@@ -101,6 +112,12 @@
 			<dt>{$i18n.t('Schedule')}:</dt>
 			<dd dir="auto">{schedule}</dd>
 		</div>
+		{#if workflow.deliver}
+			<div class="flex flex-wrap gap-x-1">
+				<dt>{$i18n.t('Results')}:</dt>
+				<dd>{$i18n.t(DESTINATION_LABEL[workflow.deliver] ?? DESTINATION_LABEL.conversation)}</dd>
+			</div>
+		{/if}
 		{#if !ended}
 			<div class="flex flex-wrap gap-x-1">
 				<dt>{$i18n.t('Next run')}:</dt>
@@ -130,6 +147,8 @@
 							<time class="text-muted"><bdi>{formatWhen(secondsToDate(run.created_at), lang)}</bdi></time>
 							{#if delivered === 'delivered'}
 								<span class="text-muted">· {$i18n.t('Delivered')}</span>
+							{:else if delivered === 'pending'}
+								<span class="text-muted">· {$i18n.t('Delivering…')}</span>
 							{:else if delivered === 'failed'}
 								<span class="text-danger">· {$i18n.t('Notification not delivered')}</span>
 							{/if}

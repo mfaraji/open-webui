@@ -11,6 +11,7 @@ import uuid
 
 import open_webui.config  # noqa: F401  (runs the migrations)
 import pytest
+from fastapi import HTTPException
 from open_webui.models.auths import Auths
 from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.memories import Memories
@@ -283,39 +284,60 @@ def test_reindex_under_chat_keeps_agent_only_vectors(vectors):
     run(go())
 
 
-def test_bind_settles_the_scope_and_honours_the_memory_switch():
+def test_bind_settles_the_scope_and_honours_the_memory_switch(monkeypatch):
+    from open_webui.utils import dana_agent, dana_context, dana_delegation
+
+    async def dana_model(app, request, user):
+        return {'id': 'dana'}
+
+    monkeypatch.setattr(dana_delegation, '_dana_model', dana_model)
+
     async def go():
         user = await new_user()
-        chat = await Chats.insert_new_chat(str(uuid.uuid4()), user.id, ChatForm(chat={'title': 't', 'history': {'messages': {}}}))
+        # The agent's own conversation; an ordinary chat of the same person.
+        chat_id = await dana_agent.ensure_primary(fake_request().app, None, user)
+        plain = await Chats.insert_new_chat(str(uuid.uuid4()), user.id, ChatForm(chat={'title': 't', 'history': {'messages': {}}}))
 
         async def bound(metadata, form_data=None):
             # Each call runs in its own task, like a request does.
             async def inner():
-                scope = await dana_memory.bind(metadata, form_data)
-                return scope, dana_memory.current()
+                metadata.setdefault('user_id', user.id)
+                await dana_context.bind(metadata, form_data)
+                return dana_memory.current(), dana_memory.current()
 
             return await asyncio.create_task(inner())
 
-        assert await bound({'model_id': 'dana', 'chat_id': chat.id}) == (AGENT, AGENT)
-        assert await bound({'model': {'id': 'gemini'}, 'chat_id': chat.id}) == (CHAT, CHAT)
+        assert await bound({'model_id': 'dana', 'chat_id': chat_id}) == (AGENT, AGENT)
+        # The 'dana' engine alone is not enough: in an ordinary chat, or with no chat, it is refused.
+        for metadata in ({'model_id': 'dana', 'chat_id': plain.id}, {'model_id': 'dana'}):
+            with pytest.raises(HTTPException) as e:
+                await bound(metadata)
+            assert e.value.status_code == 403
+        assert await bound({'model': {'id': 'gemini'}, 'chat_id': chat_id}) == (CHAT, CHAT)
         assert await bound({}) == (CHAT, CHAT)
         assert dana_memory.current() == OWNER  # nothing leaked into this context
 
-        assert await dana_memory.set_memory_off(chat.id, user.id, True) is True
+        assert await dana_memory.set_memory_off(chat_id, user.id, True) is True
         other = await new_user()
-        assert await dana_memory.set_memory_off(chat.id, other.id, True) is None
-        metadata = {'model_id': 'dana', 'chat_id': chat.id, 'features': {'memory': True, 'web_search': True}}
+        assert await dana_memory.set_memory_off(chat_id, other.id, True) is None
+        metadata = {'model_id': 'dana', 'chat_id': chat_id, 'features': {'memory': True, 'web_search': True}}
         form_data = {'features': {'memory': True}}
         assert (await bound(metadata, form_data))[0] == OFF
         assert metadata['features'] == {'memory': False, 'web_search': True}
         assert form_data['features'] == {'memory': False}
 
-        assert await dana_memory.set_memory_off(chat.id, user.id, False) is False
-        assert (await bound({'model_id': 'dana', 'chat_id': chat.id}))[0] == AGENT
+        assert await dana_memory.set_memory_off(chat_id, user.id, False) is False
+        assert (await bound({'model_id': 'dana', 'chat_id': chat_id}))[0] == AGENT
+        # Someone else naming my conversation is not my agent.
+        async def as_other():
+            await dana_context.bind({'user_id': other.id, 'model_id': 'dana', 'chat_id': chat_id})
+
+        with pytest.raises(HTTPException):
+            await asyncio.create_task(as_other())
 
         # Sequential binds in one task (a scheduler loop) always replace the previous scope.
-        await dana_memory.bind({'model_id': 'dana'})
-        await dana_memory.bind({'model_id': 'gemini'})
+        await dana_context.bind({'user_id': user.id, 'model_id': 'dana', 'chat_id': chat_id})
+        await dana_context.bind({'user_id': user.id, 'model_id': 'gemini'})
         assert dana_memory.current() == CHAT
         dana_memory._scope.set(OWNER)
 

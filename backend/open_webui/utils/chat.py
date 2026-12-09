@@ -256,6 +256,7 @@ async def generate_chat_completion(
     bypass_filter: bool = False,
     bypass_system_prompt: bool = False,
 ):
+    __import__('open_webui.utils.dana_context', fromlist=['_']).check_engine(form_data)  # dana-hook: the agent engine stays inside the agent
     # Read before dispatch; pipes take the metadata and may swap in their base model.
     model_id = form_data.get('model')
     task = (form_data.get('metadata') or {}).get('task')

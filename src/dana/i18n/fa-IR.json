@@ -337,5 +337,17 @@
   "work.pause": "توقف موقت",
   "work.stop": "متوقف کردن",
   "{{name}} menu": "منوی {{name}}",
-  "{{n}} times": "{{n}} بار"
+  "{{n}} times": "{{n}} بار",
+  "Integration action": "اقدام از طریق اتصال",
+  "Workflow": "کار در جریان",
+  "Sends": "ارسال می‌کند",
+  "View ongoing work": "مشاهدهٔ کارهای در جریان",
+  "Delivering…": "در حال تحویل…",
+  "Running now": "در حال اجرا",
+  "Results": "نتیجه‌ها",
+  "Card in the conversation and a notification": "کارت در گفتگو و اعلان",
+  "Card in the conversation, no notification": "کارت در گفتگو، بدون اعلان",
+  "Card where it was set up and a notification": "کارت در گفتگویی که ساخته شد و اعلان",
+  "Notification only": "فقط اعلان",
+  "“{{workflow}}” is already running.": "«{{workflow}}» هم‌اکنون در حال اجراست."
 }

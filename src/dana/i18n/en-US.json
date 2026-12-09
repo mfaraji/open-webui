@@ -296,5 +296,17 @@
   "work.pause": "Pause",
   "work.stop": "Stop",
   "{{name}} menu": "",
-  "{{n}} times": ""
+  "{{n}} times": "",
+  "Integration action": "Integration action",
+  "Workflow": "Workflow",
+  "Sends": "Sends",
+  "View ongoing work": "View ongoing work",
+  "Delivering…": "Delivering…",
+  "Running now": "Running now",
+  "Results": "Results",
+  "Card in the conversation and a notification": "Card in the conversation and a notification",
+  "Card in the conversation, no notification": "Card in the conversation, no notification",
+  "Card where it was set up and a notification": "Card where it was set up and a notification",
+  "Notification only": "Notification only",
+  "“{{workflow}}” is already running.": "“{{workflow}}” is already running."
 }

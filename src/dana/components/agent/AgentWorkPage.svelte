@@ -98,9 +98,12 @@
 		if (busy[item.id]) return;
 		busy = { ...busy, [item.id]: action };
 		try {
-			const updated = await actOnWorkflow(localStorage.token, item.id, action);
-			items = replaceWorkflow(items, updated);
-			if (action === 'run')
+			const key = action === 'run' ? (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`) : undefined;
+			const updated = await actOnWorkflow(localStorage.token, item.id, action, key);
+			items = replaceWorkflow(items, { ...updated, running: updated.running || !!updated.run_started });
+			if (action === 'run' && updated.already_running)
+				toast.info($i18n.t('“{{workflow}}” is already running.', { workflow: item.name }));
+			else if (action === 'run')
 				toast.success($i18n.t('{{name}} started “{{workflow}}”.', { name, workflow: item.name }));
 			// A run lands later; the socket event refreshes it, and this covers a missed one.
 			if (action === 'run') setTimeout(() => void load(true), 2000);
