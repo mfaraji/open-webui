@@ -7,6 +7,7 @@
 	import Selector from '$lib/components/chat/ModelSelector/Selector.svelte';
 	import ModelSheet from '$dana/components/ModelSheet.svelte';
 	import { modelSheetOpen, pickedModels } from '$dana/lib/stores/chatChrome';
+	import { chatPickable, experienceCapabilities } from '$dana/lib/experience';
 
 	import { updateUserSettings } from '$lib/apis/users';
 
@@ -101,9 +102,10 @@
 	}
 </script>
 
+{#if $experienceCapabilities.modelSelection}
 <ModelSheet
 	bind:show={$modelSheetOpen}
-	models={$models ?? []}
+	models={chatPickable($models)}
 	selected={selectedModels}
 	defaultModelId={$settings?.models?.[0] ?? null}
 	onSelect={selectModel}
@@ -140,7 +142,7 @@
 						bind:this={selector}
 						id="model"
 						placeholder={$i18n.t('Select a model')}
-						items={($models ?? []).map((model) => ({
+						items={chatPickable($models).map((model) => ({
 							value: model.id,
 							label: modelPickerName(model, $i18n.language, $danaAgentName),
 							model: model
@@ -162,4 +164,5 @@
 			</div>
 		</div>
 	</div>
+{/if}
 {/if}

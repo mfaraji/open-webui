@@ -61,6 +61,9 @@ export const isDanaChat = (
 	if (!chat) return false;
 	if (chat.id && primaryChatId && chat.id === primaryChatId) return true;
 	if (chat.meta?.dana || chat.chat?.meta?.dana) return true;
+	// The agent's engine only ever runs in the agent's conversations (the server refuses it elsewhere),
+	// so a chat on it is the agent's: this covers the chats its workflows ran in.
+	if ((chat.chat as { models?: string[] } | null | undefined)?.models?.includes('dana')) return true;
 	for (const id in history?.messages ?? {}) {
 		const message = history?.messages?.[id];
 		if (message?.role === 'user' && !message.parentId)

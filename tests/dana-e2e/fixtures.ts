@@ -49,7 +49,7 @@ export type Mock = {
 	workflows: Workflow[];
 };
 
-const chatBody = (id: string, title: string, messages: any[]) => {
+const chatBody = (id: string, title: string, messages: any[], models: string[] = ['dana']) => {
 	const map: Record<string, any> = {};
 	messages.forEach((m, i) => {
 		map[m.id] = {
@@ -66,7 +66,7 @@ const chatBody = (id: string, title: string, messages: any[]) => {
 		title,
 		chat: {
 			title,
-			models: ['dana'],
+			models,
 			history: { messages: map, currentId: messages[messages.length - 1].id },
 			messages: [],
 			tags: [],
@@ -132,7 +132,15 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 	await page.route('**/api/models**', (route) =>
 		json(route, {
 			data: [
-				{ id: 'dana', name: 'Dana', object: 'model', owned_by: 'openai', info: { meta: {} }, tags: [] },
+				// The agent's engine: the server marks it hidden and internal; it must never be offered in Chat.
+				{
+					id: 'dana',
+					name: 'Dana',
+					object: 'model',
+					owned_by: 'openai',
+					info: { meta: { hidden: true, dana_internal: true } },
+					tags: []
+				},
 				{ id: 'gpt-mini', name: 'GPT Mini', object: 'model', owned_by: 'openai', info: { meta: {} }, tags: [] }
 			]
 		})
@@ -229,7 +237,7 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 			chatBody(REGULAR, 'Travel', [
 				{ id: 'r1', role: 'user', content: 'Where should I go in May?', models: ['gpt-mini'] },
 				{ id: 'r2', role: 'assistant', model: 'gpt-mini', content: 'Try Isfahan in May.' }
-			])
+			], ['gpt-mini'])
 		)
 	);
 	await page.route('**/api/v1/chats/*/**', (route) => json(route, {}));

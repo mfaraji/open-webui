@@ -419,3 +419,20 @@ describe('buildDetails', () => {
 		expect(lines[0].value.alt).toBeTruthy();
 	});
 });
+
+describe('integration actions', () => {
+	const t = (key: string) => key;
+	it('names the kind and shows the workflow and the exact call', () => {
+		expect(kindLabel('integration_call', t)).toBe('Integration action');
+		const lines = buildDetails(
+			{
+				kind: 'integration_call',
+				show: { title: 'Send message', workflow: 'Daily report', details: '{"chat": "me", "text": "hi"}' }
+			},
+			t,
+			'en-US'
+		);
+		expect(lines.map((line) => line.label)).toEqual(['Workflow', 'Sends']);
+		expect(lines[1].value.raw).toBe(true);
+	});
+});

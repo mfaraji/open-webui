@@ -341,3 +341,34 @@ test.describe('RTL (fa-IR)', () => {
 		await page.screenshot({ path: join(SHOTS, `${info.project.name}-work-empty-fa.png`) });
 	});
 });
+
+test.describe('agent experience', () => {
+	const regenerate = (page: Page) => page.locator('button.regenerate-response-button');
+	const edit = (page: Page) => page.locator('button.edit-user-message-button');
+
+	test('the agent conversation has no model picker, regenerate or edit', async ({ page }) => {
+		await open(page, `/c/${PRIMARY}`);
+		await expect(page.locator('[data-workflow-result="run-1"]')).toBeVisible();
+		await expect(page.locator('#dana-model-pill')).toHaveCount(0);
+		await expect(page.locator('.dana-composer-model')).toHaveCount(0);
+		await expect(page.locator('#model-selector-model-button')).toHaveCount(0);
+		await expect(regenerate(page)).toHaveCount(0);
+		await expect(edit(page)).toHaveCount(0);
+	});
+
+	test('a regular chat keeps its controls and never offers the agent engine', async ({ page }) => {
+		await open(page, `/c/${REGULAR}`);
+		await expect(page.getByText('Try Isfahan in May.')).toBeVisible();
+		await expect(regenerate(page).first()).toBeAttached();
+		await expect(edit(page).first()).toBeAttached();
+		const picker = page
+			.locator('#dana-model-pill, #model-selector-model-button, .dana-composer-model')
+			.filter({ visible: true })
+			.first();
+		await expect(picker).toBeVisible();
+		await picker.click();
+		const sheet = page.locator('[role="dialog"], #model-selector-list').filter({ visible: true }).first();
+		await expect(sheet.getByText('GPT Mini').first()).toBeVisible();
+		await expect(sheet.getByText('Dana', { exact: true })).toHaveCount(0);
+	});
+});

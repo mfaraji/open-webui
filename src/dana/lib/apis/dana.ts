@@ -26,7 +26,13 @@ export type TaskUpdate = {
 };
 
 export type ProposalStatus = 'pending' | 'applying' | 'applied' | 'partial' | 'rejected';
-export type ProposalItemKind = 'task' | 'event_create' | 'event_update' | 'event_delete';
+export type ProposalItemKind =
+	| 'task'
+	| 'event_create'
+	| 'event_update'
+	| 'event_delete'
+	/** A workflow run asking to change something through an external integration. */
+	| 'integration_call';
 export type ProposalItemStatus = 'proposed' | 'done' | 'failed' | 'skipped';
 
 export type EventSnapshot = {
@@ -49,6 +55,11 @@ export type ProposalShow = {
 	reminder_minutes?: number | null;
 	location?: string | null;
 	before?: EventSnapshot;
+	/** integration_call: the integration, its tool, the exact arguments (JSON), the workflow. */
+	integration?: string;
+	tool?: string;
+	details?: string;
+	workflow?: string;
 };
 
 export type ProposalItem = {
@@ -340,6 +351,10 @@ export type AgentWorkflow = {
 	objective: string;
 	status: WorkflowStatus;
 	failing: boolean;
+	/** A run is going right now (it never runs twice at once). */
+	running?: boolean;
+	/** Where results go: conversation, conversation_silent, origin or notification. */
+	deliver?: 'conversation' | 'conversation_silent' | 'origin' | 'notification';
 	schedule: WorkflowSchedule | null;
 	rrule: string;
 	next_run_at: number | null;
@@ -375,12 +390,17 @@ export const listWorkflowRuns = async (
 export const actOnWorkflow = async (
 	token: string,
 	id: string,
-	action: WorkflowAction
-): Promise<AgentWorkflow> =>
+	action: WorkflowAction,
+	idempotencyKey?: string
+): Promise<AgentWorkflow & { run_started?: boolean; already_running?: boolean }> =>
 	parse(
 		await fetch(`${BASE_URL}/workflows/${encodeURIComponent(id)}/${action}`, {
 			method: 'POST',
-			headers: headers(token)
+			headers: {
+				...headers(token),
+				// One key per tap: a retried request never starts a second run.
+				...(action === 'run' && idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
+			}
 		})
 	);
 

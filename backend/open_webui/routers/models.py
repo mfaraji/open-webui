@@ -289,6 +289,8 @@ async def get_models(
     # Strip profile_image_url from meta — images are served via /model/profile/image.
     items = []
     for model in result.items:
+        if model.id == 'dana':  # dana-hook: the agent engine is managed with the agent, not in Workspace
+            continue  # dana-hook
         data = add_chat_variables_schema(model_response(model))
         if data.get('meta'):
             data['meta'].pop('profile_image_url', None)

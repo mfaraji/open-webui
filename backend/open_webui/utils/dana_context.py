@@ -168,3 +168,15 @@ def check_engine(form_data: Optional[dict]) -> None:
     from fastapi import HTTPException
 
     raise HTTPException(status_code=403, detail=AGENT_ONLY_MESSAGE)
+
+
+def internal_engine(models: list) -> list:
+    """Hook in GET /api/models: the 'dana' engine stays in the list (the agent's own conversations render
+    with it) but is hidden and marked internal, so no Chat model selector, @-mention list, default-model
+    choice or comparison offers it."""
+    for model in models or []:
+        if isinstance(model, dict) and model.get('id') == DANA_MODEL_ID:
+            info = model.get('info') if isinstance(model.get('info'), dict) else {}
+            meta = info.get('meta') if isinstance(info.get('meta'), dict) else {}
+            model['info'] = {**info, 'meta': {**meta, 'hidden': True, 'dana_internal': True}}
+    return models

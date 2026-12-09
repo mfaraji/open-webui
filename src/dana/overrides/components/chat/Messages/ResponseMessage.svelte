@@ -68,6 +68,7 @@
 	import { KokoroWorker } from '$lib/workers/KokoroWorker';
 	import FileItem from '$lib/components/common/FileItem.svelte';
 	import FollowUps from '$lib/components/chat/Messages/ResponseMessage/FollowUps.svelte';
+	import { experienceCapabilities } from '$dana/lib/experience';
 	import { fade } from 'svelte/transition';
 	import { flyAndScale } from '$lib/utils/transitions';
 	import RegenerateMenu from '$lib/components/chat/Messages/ResponseMessage/RegenerateMenu.svelte';
@@ -168,7 +169,9 @@
 	$: isAgent =
 		message.model?.startsWith('agent:') || selectedModels.some((id) => id.startsWith('agent:'));
 	// Agents regenerate on a fork of their own conversation; continuing or copying a reply has no turn to fork.
-	$: canBranch = !isAgent;
+	// In the personal agent's conversations (agent experience) there is no branching, regenerating,
+	// continuing or follow-up suggestions: one long conversation.
+	$: canBranch = !isAgent && $experienceCapabilities.branching;
 	$: if (history.messages) {
 		const source = history.messages[messageId];
 		if (source) {
@@ -1160,7 +1163,7 @@
 								>
 							</button>
 						{/if}
-						{#if message.done || siblings.length > 1}
+						{#if message.done || (siblings.length > 1 && $experienceCapabilities.branching)}
 							{#if message.done && onInsertToNote && visibleResponseContent}
 								<Tooltip content={$i18n.t('Insert into note')} placement="bottom">
 									<button
@@ -1191,7 +1194,7 @@
 								</Tooltip>
 							{/if}
 
-							{#if siblings.length > 1}
+							{#if siblings.length > 1 && $experienceCapabilities.branching}
 								<div class="flex self-center min-w-fit" dir="ltr">
 									<button
 										aria-label={$i18n.t('Previous message')}
@@ -1627,7 +1630,7 @@
 								{/if}
 
 								{#if (!readOnly && (!message.user_id || message.user_id === $user?.id)) || writeAccess}
-									{#if $user?.role === 'admin' || ($user?.permissions?.chat?.regenerate_response ?? true)}
+									{#if $experienceCapabilities.regenerate && ($user?.role === 'admin' || ($user?.permissions?.chat?.regenerate_response ?? true))}
 										{#if $settings?.regenerateMenu ?? true}
 											<button
 												type="button"
@@ -1834,7 +1837,7 @@
 									{/each}
 
 									{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete_message ?? true)}
-										{#if (!readOnly || ($user?.role === 'admin' && $config?.features?.enable_admin_chat_access)) && siblings.length > 1}
+										{#if (!readOnly || ($user?.role === 'admin' && $config?.features?.enable_admin_chat_access)) && siblings.length > 1 && $experienceCapabilities.branching}
 											<Tooltip content={$i18n.t('Delete')} placement="bottom">
 												<button
 													type="button"
@@ -1896,7 +1899,7 @@
 
 					{#if chatId}<DelegationCards {chatId} messageId={message.id} />{/if}
 
-					{#if (isLastMessage || (canBranch && ($settings?.keepFollowUpPrompts ?? false))) && message.done && !readOnly && (message?.followUps ?? []).length > 0}
+					{#if $experienceCapabilities.followUps && (isLastMessage || (canBranch && ($settings?.keepFollowUpPrompts ?? false))) && message.done && !readOnly && (message?.followUps ?? []).length > 0}
 						<div class="my-2.5" in:fade={{ duration: 100 }}>
 							<FollowUps
 								followUps={message?.followUps}

@@ -151,6 +151,9 @@ describe('deliveryState', () => {
 		expect(deliveryState({ card_status: 'posted', push_status: 'sent' })).toBe('delivered');
 		expect(deliveryState({ card_status: 'posted', push_status: 'no_device' })).toBe('delivered');
 		expect(deliveryState({ card_status: 'posted', push_status: 'skipped' })).toBe('delivered');
+		expect(deliveryState({ card_status: 'skipped', push_status: 'sent' })).toBe('delivered');
+		expect(deliveryState({ card_status: 'pending', push_status: 'pending' })).toBe('pending');
+		expect(deliveryState({ card_status: 'posted', push_status: 'pending' })).toBe('pending');
 	});
 
 	it('is failed when the card or the notification failed', () => {

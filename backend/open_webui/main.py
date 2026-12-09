@@ -1007,6 +1007,7 @@ async def get_models(
     # Access-filter first so the per-model payload work below only runs for
     # models the caller can actually see.
     models = await get_filtered_models(models, user)
+    models = __import__('open_webui.utils.dana_context', fromlist=['_']).internal_engine(models)  # dana-hook: the agent engine is not a Chat model
 
     # The user's own connections, reached through their Tether. Shared models win on id clashes.
     if refresh:
@@ -1797,6 +1798,7 @@ async def chat_completion(
         request.state.metadata = metadata
         form_data['metadata'] = metadata
         await __import__('open_webui.utils.dana_context', fromlist=['_']).bind(metadata, form_data)  # dana-hook
+        tasks = __import__('open_webui.utils.dana_experience', fromlist=['_']).agent_tasks(tasks)  # dana-hook: no follow-ups in the agent
 
     except HTTPException:
         raise

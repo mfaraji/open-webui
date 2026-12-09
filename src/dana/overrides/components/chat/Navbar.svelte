@@ -36,7 +36,8 @@
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { modelSheetOpen, pickedModels } from '$dana/lib/stores/chatChrome';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
-	import { danaAgent, danaAgentName, isDanaChat, openChatIsDana } from '$dana/lib/stores/agent';
+	import { danaAgent, danaAgentName, displayAgentName, isDanaChat, openChatIsDana } from '$dana/lib/stores/agent';
+	import { experienceCapabilities } from '$dana/lib/experience';
 	import { getChatContext } from '$lib/components/chat/context';
 	import DanaHandoffHost from '$dana/components/chat/DanaHandoffHost.svelte';
 	import DanaSourceBanner from '$dana/components/chat/DanaSourceBanner.svelte';
@@ -239,8 +240,17 @@
 						<!-- Phones pick the model in the composer; the bar names the chat. -->
 						<div class="dana-topbar-title" aria-hidden="true">
 							<bdi dir="auto" class="truncate"
-								>{chat?.id ? title || chat?.chat?.title || $i18n.t('New Chat') : $i18n.t('Dana')}</bdi
+								>{$openChatIsDana
+									? displayAgentName($danaAgent, $i18n.t)
+									: chat?.id
+										? title || chat?.chat?.title || $i18n.t('New Chat')
+										: $i18n.t('Dana')}</bdi
 							>
+						</div>
+					{:else if !tabbed && !$experienceCapabilities.modelSelection}
+						<!-- The agent's conversation: no model to pick, just whose conversation it is. -->
+						<div class="dana-topbar-title" id="dana-agent-title">
+							<bdi dir="auto" class="truncate">{displayAgentName($danaAgent, $i18n.t)}</bdi>
 						</div>
 					{:else if !tabbed}
 						<button

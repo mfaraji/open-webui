@@ -80,6 +80,7 @@ export const canRetry = (proposal: DanaProposal | null | undefined) =>
 
 export const itemHref = (item: ProposalItem): string => {
 	if (item.kind === 'task') return '/tasks';
+	if (item.kind === 'integration_call') return '/agent/work';
 	const eventId = item.result?.event_id;
 	return eventId && item.kind !== 'event_delete'
 		? `/calendar?event=${encodeURIComponent(eventId)}`
@@ -416,6 +417,8 @@ export const kindLabel = (kind: ProposalItemKind, t: Translate): string => {
 			return t('Change event');
 		case 'event_delete':
 			return t('Delete event');
+		case 'integration_call':
+			return t('Integration action');
 		default:
 			return kind;
 	}
@@ -501,6 +504,10 @@ export const buildDetails = (
 	} else if (item.kind === 'event_delete') {
 		add(t('When'), whenPiece(show.before?.start, show.before?.end, lang));
 		if (show.before?.repeat) add(t('Repeat'), repeatPiece(show.before.repeat, t, lang));
+	} else if (item.kind === 'integration_call') {
+		add(t('Workflow'), show.workflow ? { text: show.workflow } : null);
+		// The exact call that will be made: shown as written, left to right.
+		add(t('Sends'), show.details ? { text: show.details, raw: true } : null);
 	}
 	return lines;
 };

@@ -2,6 +2,7 @@
 	import { commentSurface, contentHash } from '$lib/components/comments/anchors';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
 	import CopyIcon from '$lib/components/layout/Sidebar/icons/Copy.svelte';
+	import { experienceCapabilities } from '$dana/lib/experience';
 	import TrashIcon from '$lib/components/layout/Sidebar/icons/Trash.svelte';
 	import ChevronRightIcon from '$lib/components/layout/Sidebar/icons/ChevronRight.svelte';
 	import { toast } from 'svelte-sonner';
@@ -503,7 +504,7 @@
 					{/if}
 
 					{#if !compactPreview && (!chatBubble || !isOwn)}
-						{#if siblings.length > 1}
+						{#if siblings.length > 1 && $experienceCapabilities.branching}
 							<div class="flex self-center" dir="ltr">
 								<button
 									aria-label={$i18n.t('Previous message')}
@@ -573,7 +574,7 @@
 							</div>
 						{/if}
 					{/if}
-					{#if !compactPreview && (!readOnly || writeAccess) && ($_user?.role === 'admin' || ($_user?.permissions?.chat?.edit ?? true))}
+					{#if $experienceCapabilities.branching && !compactPreview && (!readOnly || writeAccess) && ($_user?.role === 'admin' || ($_user?.permissions?.chat?.edit ?? true))}
 						<Tooltip content={$i18n.t('Edit')} placement="bottom">
 							<button
 								class="{($settings?.highContrastMode ?? false)
@@ -629,7 +630,7 @@
 					{/if}
 
 					{#if !compactPreview && chatBubble && isOwn}
-						{#if siblings.length > 1}
+						{#if siblings.length > 1 && $experienceCapabilities.branching}
 							<div class="flex self-center" dir="ltr">
 								<button
 									aria-label={$i18n.t('Previous message')}
