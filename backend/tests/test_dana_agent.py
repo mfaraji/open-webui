@@ -16,7 +16,7 @@ from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
 from open_webui.models.dana import DanaAgents, DanaDelegations
 from open_webui.models.models import ModelParams
-from open_webui.utils import dana_actions, dana_agent, dana_delegation
+from open_webui.utils import dana_actions, dana_agent, dana_context, dana_delegation
 
 
 def run(coro):
@@ -66,6 +66,15 @@ async def new_user(role='user'):
 
 async def new_chat(user_id, title='Notes'):
     return await Chats.insert_new_chat(str(uuid.uuid4()), user_id, ChatForm(chat={'title': title, 'history': {'messages': {}}}))
+
+
+@pytest.fixture(autouse=True)
+def as_the_agent():
+    """personalize only runs where the agent verifiably acts (dana_context.bind); these tests start there.
+    Outside it the engine is refused: see test_dana_workflow_runs.py."""
+    token = dana_context._actor.set(dana_context.AGENT)
+    yield
+    dana_context._actor.reset(token)
 
 
 @pytest.fixture(autouse=True)
