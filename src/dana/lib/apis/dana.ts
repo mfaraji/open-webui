@@ -214,3 +214,87 @@ export const retryDelegation = async (token: string, id: string): Promise<Delega
 			headers: headers(token)
 		})
 	);
+
+export type AgentModelOption = { id: string; name: string };
+
+export type AgentLimits = { name: number; personality: number; instructions: number };
+
+/** The person's own agent. `available: false` means Dana is not set up for them: hide the agent UI. */
+export type DanaAgent = {
+	available: boolean;
+	name: string | null;
+	base_model_id: string | null;
+	effective_base_model_id: string | null;
+	default_base_model_id: string | null;
+	personality: string | null;
+	instructions: string | null;
+	primary_chat_id: string | null;
+	models: AgentModelOption[];
+	limits: AgentLimits;
+};
+
+/** Any subset; a key that is present sets the value, `null` or "" clears it (null model = default). */
+export type AgentUpdate = Partial<
+	Pick<DanaAgent, 'name' | 'base_model_id' | 'personality' | 'instructions'>
+>;
+
+export type AgentChat = {
+	id: string;
+	title: string;
+	/** Seconds since the epoch. */
+	updated_at: number;
+	delegation_id: string | null;
+	status: DelegationStatus | null;
+	source_chat_id: string | null;
+	source_title: string | null;
+};
+
+export type AgentCandidate = { id: string; name: string; compatible: boolean };
+
+export type AgentAdminConfig = {
+	allowed_models: string[];
+	default_base_model_id: string | null;
+	candidates: AgentCandidate[];
+};
+
+export const getDanaAgent = async (token: string): Promise<DanaAgent> =>
+	parse(await fetch(`${BASE_URL}/agent`, { headers: headers(token) }));
+
+export const updateDanaAgent = async (token: string, body: AgentUpdate): Promise<DanaAgent> =>
+	parse(
+		await fetch(`${BASE_URL}/agent`, {
+			method: 'PUT',
+			headers: headers(token, true),
+			body: JSON.stringify(body)
+		})
+	);
+
+/** The persistent primary conversation, or null when it has not been created yet (404). */
+export const getPrimaryChat = async (token: string): Promise<{ chat_id: string } | null> => {
+	const response = await fetch(`${BASE_URL}/agent/primary`, { headers: headers(token) });
+	if (response.status === 404) return null;
+	return parse(response);
+};
+
+/** Creates the primary conversation, or repairs it when its chat was deleted. */
+export const ensurePrimaryChat = async (token: string): Promise<{ chat_id: string }> =>
+	parse(await fetch(`${BASE_URL}/agent/primary`, { method: 'POST', headers: headers(token) }));
+
+/** Dana's linked chats (from Send/Continue with Dana), newest first, 30 per page. */
+export const listAgentChats = async (token: string, page = 1): Promise<AgentChat[]> =>
+	parse(await fetch(`${BASE_URL}/agent/chats?page=${page}`, { headers: headers(token) }));
+
+export const getAgentAdminConfig = async (token: string): Promise<AgentAdminConfig> =>
+	parse(await fetch(`${BASE_URL}/admin/agent-config`, { headers: headers(token) }));
+
+export const setAgentAdminConfig = async (
+	token: string,
+	body: { allowed_models: string[] }
+): Promise<AgentAdminConfig> =>
+	parse(
+		await fetch(`${BASE_URL}/admin/agent-config`, {
+			method: 'PUT',
+			headers: headers(token, true),
+			body: JSON.stringify(body)
+		})
+	);

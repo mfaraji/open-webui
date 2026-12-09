@@ -26,6 +26,7 @@
 			items: [
 				{ label: $i18n.t('Models'), tab: 'models' },
 				{ label: $i18n.t('Subagents'), tab: 'subagents' },
+				{ label: $i18n.t('Agent models'), href: '/admin/agent' },
 				{ label: $i18n.t('Connections'), tab: 'connections' },
 				{ label: $i18n.t('Pipelines'), tab: 'pipelines' },
 				...($config?.features?.enable_functions

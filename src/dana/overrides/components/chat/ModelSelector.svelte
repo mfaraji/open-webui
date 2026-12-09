@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
+	import { danaAgentName } from '$dana/lib/stores/agent';
 	import { mobile, pinnedModels, settings, user } from '$lib/stores';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -79,7 +80,7 @@
 			? $i18n.t('{{count}} models', { count: selectedModels.filter(Boolean).length })
 			: (() => {
 					const model = ($models ?? []).find((m) => m.id === selectedModels[0]);
-					return model ? modelPickerName(model, $i18n.language) : $i18n.t('Select a model');
+					return model ? modelPickerName(model, $i18n.language, $danaAgentName) : $i18n.t('Select a model');
 				})();
 
 	$: canCompare =
@@ -141,7 +142,7 @@
 						placeholder={$i18n.t('Select a model')}
 						items={($models ?? []).map((model) => ({
 							value: model.id,
-							label: modelPickerName(model, $i18n.language),
+							label: modelPickerName(model, $i18n.language, $danaAgentName),
 							model: model
 						}))}
 						{pinModelHandler}

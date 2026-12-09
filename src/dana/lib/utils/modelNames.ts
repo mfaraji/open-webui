@@ -1,4 +1,9 @@
+import { get } from 'svelte/store';
 import { resolveLocalizedModelName } from '$lib/utils/localizedContent?upstream';
+import { danaAgentName, displayAgentName } from '$dana/lib/stores/agent';
+
+/** The model id of the built-in Dana assistant (the same as DANA_MODEL_ID in chat/handoff.ts). */
+const DANA_ID = 'dana';
 
 /**
  * Friendly picker names for raw model IDs that have no configured display name.
@@ -24,8 +29,20 @@ export const hasConfiguredName = (model: ModelLike | undefined) => {
 	return !!info.name && info.name !== model?.id;
 };
 
-/** Name shown in the model picker: configured name, then the alias for a raw ID, then the ID. */
-export const modelPickerName = (model: ModelLike | undefined, locale?: string | null) => {
+/**
+ * Name shown in the model picker: the person's own agent name for the Dana model, else the
+ * configured name, then the alias for a raw ID, then the ID. `agentName` is read from the
+ * store when omitted; pass `$danaAgentName` where the label must follow the store live.
+ */
+export const modelPickerName = (
+	model: ModelLike | undefined,
+	locale?: string | null,
+	agentName?: string | null
+) => {
+	if (model?.id === DANA_ID) {
+		const own = (agentName === undefined ? get(danaAgentName) : agentName)?.trim();
+		if (own) return own;
+	}
 	const resolved = resolveLocalizedModelName(model, locale) as string;
 	const id = model?.id ?? '';
 	if (!hasConfiguredName(model) && (!resolved || resolved === id)) {
@@ -41,8 +58,13 @@ export const modelPickerName = (model: ModelLike | undefined, locale?: string | 
 export const assistantName = (
 	model: ModelLike | undefined,
 	locale: string | null | undefined,
-	t: (key: string) => string
+	t: (key: string) => string,
+	agentName?: string | null
 ) => {
+	// The Dana model is the person's own agent: its name wins over the preset's global name.
+	if (model?.id === DANA_ID) {
+		return displayAgentName({ name: agentName === undefined ? get(danaAgentName) : agentName }, t);
+	}
 	if (hasConfiguredName(model)) {
 		const configured = resolveLocalizedModelName(model, locale) as string;
 		if (configured) return configured;
@@ -54,10 +76,11 @@ export const assistantName = (
 export const modelWithId = (
 	model: ModelLike | undefined,
 	fallbackId: string,
-	locale?: string | null
+	locale?: string | null,
+	agentName?: string | null
 ) => {
 	const id = model?.id ?? fallbackId ?? '';
-	const label = model ? modelPickerName(model, locale) : id;
+	const label = model ? modelPickerName(model, locale, agentName) : id;
 	return label && label !== id ? `${label} (${id})` : id;
 };
 

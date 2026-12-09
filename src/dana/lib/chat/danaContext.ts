@@ -32,17 +32,21 @@ export const splitDanaContext = (
 
 export type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-/** i18n key for each delegation state (the English string is the key). */
+/** i18n key for each delegation state (the English string is the key; `{{name}}` is the agent's name). */
 export const STATUS_KEYS: Record<DelegationStatus, string> = {
-	queued: 'Dana is working…',
-	running: 'Dana is working…',
+	queued: '{{name}} is working…',
+	running: '{{name}} is working…',
 	needs_approval: 'Needs your approval',
 	done: 'Done',
-	failed: 'Dana could not finish this'
+	failed: '{{name}} could not finish this'
 };
 
 export const statusKey = (status: DelegationStatus): string =>
 	STATUS_KEYS[status] ?? STATUS_KEYS.running;
+
+/** The status text, with the agent's name filled in (`name` comes from `displayAgentName`). */
+export const statusLabel = (status: DelegationStatus, tr: Translate, name: string): string =>
+	tr(statusKey(status), { name });
 
 /** Dana is still on it: show the spinner. */
 export const isWorking = (status: DelegationStatus): boolean =>

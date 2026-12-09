@@ -55,6 +55,17 @@
 	import { writable } from 'svelte/store';
 	import { chatTimeGroup } from '$dana/lib/utils/persian';
 	import { getLocaleDirection } from '$dana/lib/i18n/locale';
+	import AgentPanel from '$dana/components/agent/AgentPanel.svelte';
+	import SidebarTabs from '$dana/components/agent/SidebarTabs.svelte';
+	import {
+		danaAgent,
+		loadDanaAgent,
+		openChatIsDana,
+		sidebarTab,
+		tabForRoute,
+		watchDanaAgent,
+		type SidebarTab
+	} from '$dana/lib/stores/agent';
 
 	const i18n: any = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -374,7 +385,8 @@
 					($user?.role === 'admin' || $user?.permissions?.features?.calendar)
 				);
 			case 'tasks':
-				return true;
+				// With an agent, Tasks is a row of its sidebar tab instead.
+				return !$danaAgent?.available;
 			case 'playground':
 				return $user?.role === 'admin';
 			default:
@@ -414,6 +426,26 @@
 	};
 
 	$: activeMenuItemId = getActiveMenuItemId($page.url.pathname);
+
+	// Chat | agent tabs (only when the person has an agent). A click is remembered as the saved
+	// choice and kept until the route changes; after that the route decides (Tasks and the agent
+	// pages, and chats by whether they are Dana's), and pages that say nothing keep the saved choice.
+	let manualTab: SidebarTab | null = null;
+	let tabPath = '';
+	$: if ($page.url.pathname !== tabPath) {
+		tabPath = $page.url.pathname;
+		manualTab = null;
+	}
+	$: agentTabs = !!$danaAgent?.available;
+	$: effectiveTab = (
+		agentTabs
+			? (manualTab ?? tabForRoute(tabPath, { isDana: $openChatIsDana }) ?? $sidebarTab)
+			: 'chat'
+	) as SidebarTab;
+	const selectTab = (tab: SidebarTab) => {
+		manualTab = tab;
+		sidebarTab.set(tab);
+	};
 
 	// Notes, Workspace and Automations live in a secondary section; show its heading only when
 	// the user can actually see at least one of them (the access rules in isMenuItemVisible apply).
@@ -919,6 +951,20 @@
 			refreshChatRows();
 		})
 	);
+
+	// The person's own agent: loaded once here and again when the server says it changed.
+	onMount(() => {
+		void loadDanaAgent(localStorage.token);
+		const stopRestored = onSocketRestored(() => void loadDanaAgent(localStorage.token));
+		return () => stopRestored();
+	});
+	let stopAgentEvents = () => {};
+	const listenAgent = (connection: typeof $socket) => {
+		stopAgentEvents();
+		stopAgentEvents = watchDanaAgent(connection, localStorage.token);
+	};
+	$: listenAgent($socket);
+	onDestroy(() => stopAgentEvents());
 
 	onMount(async () => {
 		try {
@@ -1564,6 +1610,11 @@
 				{/if}
 
 				<div class="grid shrink-0 gap-2 border-b border-[var(--dana-border)] px-2 py-3" style:display={inboxOpened ? 'none' : undefined}>
+					{#if agentTabs}
+						<div class="px-1">
+							<SidebarTabs selected={effectiveTab} on:select={(event) => selectTab(event.detail)} />
+						</div>
+					{/if}
 					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
 						<a
 							id="sidebar-new-chat-button"
@@ -1614,6 +1665,9 @@
 						? 'pt-1.5'
 						: ''} pb-2.5"
 					style:display={inboxOpened ? 'none' : undefined}
+					id={agentTabs ? 'dana-sidebar-panel' : undefined}
+					role={agentTabs ? 'tabpanel' : undefined}
+					aria-labelledby={agentTabs ? `dana-sidebar-tab-${effectiveTab}` : undefined}
 					on:scroll={(e) => {
 						if (e.target.scrollTop === 0) {
 							scrollTop = 0;
@@ -1622,6 +1676,12 @@
 						}
 					}}
 				>
+					{#if agentTabs && effectiveTab === 'agent'}
+						<AgentPanel />
+					{/if}
+					<!-- The chat lists stay mounted (hidden) on the agent tab, so folders, selection and
+						paging keep their state. -->
+					<div class="space-y-1.5" class:hidden={agentTabs && effectiveTab === 'agent'}>
 
 					{#if $visiblePinnedModels.length > 0}
 						<SidebarSection
@@ -2100,6 +2160,7 @@
 							</div>
 						</div>
 					</SidebarSection>
+					</div>
 				</div>
 
 				<div class="px-1 pt-1 pb-1.5 sticky bottom-0 z-10 -mt-2 sidebar">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWorking, scopeLabel, splitDanaContext, statusKey } from './danaContext';
+import { isWorking, scopeLabel, splitDanaContext, statusKey, statusLabel } from './danaContext';
 
 const block = (transcript: string, source = 'Trip plan', chat = 'abc-123') =>
 	`<dana-context source="${source}" chat="${chat}">\n${transcript}\n</dana-context>`;
@@ -60,11 +60,19 @@ describe('labels', () => {
 	it('maps every status to a key and treats queued and running as working', () => {
 		expect(statusKey('needs_approval')).toBe('Needs your approval');
 		expect(statusKey('queued')).toBe(statusKey('running'));
-		expect(statusKey('failed')).toBe('Dana could not finish this');
+		expect(statusKey('failed')).toBe('{{name}} could not finish this');
 		expect(isWorking('queued')).toBe(true);
 		expect(isWorking('running')).toBe(true);
 		expect(isWorking('done')).toBe(false);
 		expect(isWorking('needs_approval')).toBe(false);
+	});
+
+	it('puts the agent name into the status text', () => {
+		const withName = (key: string, options?: Record<string, unknown>) =>
+			key.replace('{{name}}', String(options?.name ?? ''));
+		expect(statusLabel('running', withName, 'Sara')).toBe('Sara is working…');
+		expect(statusLabel('failed', withName, 'دانا')).toBe('دانا could not finish this');
+		expect(statusLabel('done', withName, 'Sara')).toBe('Done');
 	});
 
 	it('labels the scope chip', () => {

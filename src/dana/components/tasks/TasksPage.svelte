@@ -21,6 +21,7 @@
 		type TaskUpdate
 	} from '$dana/lib/apis/dana';
 	import { listenDanaEvents } from '$dana/lib/danaEvents';
+	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
 	import { inputValueToDue } from '$dana/lib/proposalFormat';
 	import { TASK_TITLE_MAX, cleanTaskTitle, splitTasks } from '$dana/lib/tasksFormat';
@@ -241,7 +242,7 @@
 					<span class="text-muted"><Icon name="tasks" size={32} strokeWidth={1.5} /></span>
 					<p class="text-sm font-medium">{$i18n.t('No tasks yet')}</p>
 					<p class="max-w-xs text-xs text-muted">
-						{$i18n.t('Add one above, or ask Dana to read a document and propose tasks for you.')}
+						{$i18n.t('Add one above, or ask {{name}} to read a document and propose tasks for you.', { name: displayAgentName($danaAgent, (key) => $i18n.t(key)) })}
 					</p>
 				</div>
 			{:else}

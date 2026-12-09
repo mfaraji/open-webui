@@ -10,7 +10,8 @@
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import ProposalCard from '$dana/components/chat/ProposalCard.svelte';
 	import { retryDelegation, type Delegation } from '$dana/lib/apis/dana';
-	import { isWorking, scopeLabel, statusKey } from '$dana/lib/chat/danaContext';
+	import { isWorking, scopeLabel, statusLabel } from '$dana/lib/chat/danaContext';
+	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import { replaceDelegation } from '$dana/lib/stores/delegations';
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
 	import { localizeDigits } from '$dana/lib/utils/digits';
@@ -25,6 +26,8 @@
 	// `$i18n` is referenced so the card re-renders when the language changes.
 	$: lang = $i18n ? getActiveLocale() : 'en-US';
 	$: tr = (key: string, options?: Record<string, unknown>) => $i18n.t(key, options) as string;
+	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
+	$: status = statusLabel(delegation.status, tr, name);
 	$: chip = scopeLabel(delegation.scope, delegation.message_count, tr, (value) =>
 		localizeDigits(value, lang)
 	);
@@ -46,13 +49,13 @@
 
 <section
 	class="my-2 w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-surface text-content"
-	aria-label={tr('Sent to Dana')}
+	aria-label={tr('Sent to {{name}}', { name })}
 	aria-busy={working}
 >
 	<header class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-3">
 		<span class="inline-flex items-center gap-1 text-xs font-semibold text-(--dana-primary)">
 			<Icon name="handoff" size={14} directional />
-			{tr('Dana')}
+			<bdi dir="auto">{name}</bdi>
 		</span>
 		<span
 			class="inline-flex max-w-full items-center rounded-full border border-border bg-elevated px-2 py-0.5 text-xs text-muted"
@@ -68,14 +71,14 @@
 		{#if working}
 			<span class="inline-flex items-center gap-2 text-muted">
 				<Spinner className="size-4" />
-				{tr(statusKey(delegation.status))}
+				{status}
 			</span>
 		{:else if delegation.status === 'needs_approval'}
-			<span class="font-medium text-warning">{tr(statusKey(delegation.status))}</span>
+			<span class="font-medium text-warning">{status}</span>
 		{:else if delegation.status === 'done'}
 			<span class="inline-flex items-center gap-1 font-medium text-(--dana-success)">
 				<Icon name="check" size={14} strokeWidth={2.2} />
-				{tr(statusKey(delegation.status))}
+				{status}
 			</span>
 			{#if delegation.summary}
 				<p class="mt-1 text-sm leading-5 break-words whitespace-pre-wrap" dir="auto">
@@ -85,7 +88,7 @@
 		{:else if delegation.status === 'failed'}
 			<span class="inline-flex items-center gap-1 font-medium text-danger">
 				<Icon name="alert" size={14} />
-				{tr(statusKey(delegation.status))}
+				{status}
 			</span>
 			{#if delegation.error}
 				<p class="mt-1 break-words text-danger" dir="auto">{delegation.error}</p>
@@ -117,7 +120,7 @@
 				href={`/c/${delegation.dana_chat_id}`}
 				class="inline-flex items-center gap-1 rounded text-xs font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus)"
 			>
-				{tr('Open Dana’s chat')}
+				{tr('Open {{name}}’s chat', { name })}
 				<Icon name="chevron-right" size={14} directional />
 			</a>
 		</footer>

@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { assistantName, hasConfiguredName, modelPickerName, modelWithId } from '$dana/lib/utils/modelNames';
+import {
+	assistantName,
+	hasConfiguredName,
+	modelPickerName,
+	modelWithId
+} from '$dana/lib/utils/modelNames';
+import { danaAgent } from '$dana/lib/stores/agent';
+import type { DanaAgent } from '$dana/lib/apis/dana';
 
 const t = (language: string) => (key: string) =>
 	key === 'Dana' && language === 'fa' ? 'دانا' : key;
@@ -61,5 +68,40 @@ describe('modelWithId', () => {
 		expect(modelWithId(base, 'gemini-4-argon', 'en-US')).toBe('Gemini (gemini-4-argon)');
 		expect(modelWithId(flash, 'gemini-3.8-flash', 'en-US')).toBe('gemini-3.8-flash');
 		expect(modelWithId(undefined, 'removed-model', 'en-US')).toBe('removed-model');
+	});
+});
+
+const danaPreset = {
+	id: 'dana',
+	name: 'Dana (global preset)',
+	info: { name: 'Dana (global preset)', base_model_id: 'gemini-4-argon' }
+};
+
+describe('the person’s own agent name', () => {
+	afterEach(() => danaAgent.set(null));
+
+	it('replaces the name of the dana model only', () => {
+		expect(assistantName(danaPreset, 'en-US', t('en'), 'Sara')).toBe('Sara');
+		expect(modelPickerName(danaPreset, 'en-US', 'Sara')).toBe('Sara');
+		expect(modelWithId(danaPreset, 'dana', 'en-US', 'Sara')).toBe('Sara (dana)');
+		expect(assistantName(custom, 'en-US', t('en'), 'Sara')).toBe('Mario');
+		expect(modelPickerName(custom, 'en-US', 'Sara')).toBe('Mario');
+		expect(modelPickerName(base, 'en-US', 'Sara')).toBe('Gemini');
+	});
+
+	it('ignores the preset name and falls back to Dana / دانا without one', () => {
+		expect(assistantName(danaPreset, 'en-US', t('en'), null)).toBe('Dana');
+		expect(assistantName(danaPreset, 'fa-IR', t('fa'), null)).toBe('دانا');
+		expect(assistantName(danaPreset, 'en-US', t('en'), '   ')).toBe('Dana');
+		expect(modelPickerName(danaPreset, 'en-US', null)).toBe('Dana (global preset)');
+	});
+
+	it('reads the store when no name is passed', () => {
+		danaAgent.set({ available: true, name: ' Sara ' } as DanaAgent);
+		expect(assistantName(danaPreset, 'en-US', t('en'))).toBe('Sara');
+		expect(modelPickerName(danaPreset, 'en-US')).toBe('Sara');
+		expect(assistantName(custom, 'en-US', t('en'))).toBe('Mario');
+		danaAgent.set({ available: false, name: 'Sara' } as DanaAgent);
+		expect(assistantName(danaPreset, 'en-US', t('en'))).toBe('Dana');
 	});
 });

@@ -4,6 +4,7 @@
 	import Sheet from '$dana/components/ui/Sheet.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
+	import { danaAgentName } from '$dana/lib/stores/agent';
 
 	const i18n: any = getContext('i18n');
 
@@ -21,7 +22,7 @@
 	$: items = visible
 		.map((model) => ({
 			id: model.id,
-			name: modelPickerName(model, $i18n.language),
+			name: modelPickerName(model, $i18n.language, $danaAgentName),
 			note: [
 				model.owned_by ? model.owned_by[0].toUpperCase() + model.owned_by.slice(1) : '',
 				model.id === defaultModelId ? $i18n.t('Default') : ''

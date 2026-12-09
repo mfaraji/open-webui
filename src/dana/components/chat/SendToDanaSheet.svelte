@@ -16,6 +16,7 @@
 	import { createDelegation, type DelegationMode } from '$dana/lib/apis/dana';
 	import { scopeLabel } from '$dana/lib/chat/danaContext';
 	import { scopeFiles, scopeMessages, type HistoryLike } from '$dana/lib/chat/handoff';
+	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import { sendToDanaRequest, upsertDelegation } from '$dana/lib/stores/delegations';
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
 	import { localizeDigits } from '$dana/lib/utils/digits';
@@ -54,6 +55,8 @@
 
 	$: lang = $i18n ? getActiveLocale() : 'en-US';
 	$: tr = (key: string, options?: Record<string, unknown>) => $i18n.t(key, options) as string;
+	// The person's own name for the agent ("Dana" until they pick one).
+	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: messages = request ? scopeMessages(history, request.messageId, request.scope) : [];
 	$: files = request ? scopeFiles(history, request.messageId, request.scope) : [];
 	$: chip = request
@@ -67,7 +70,7 @@
 		if (!target || busy) return;
 		const text = instruction.trim();
 		if (!text) {
-			error = tr('Tell Dana what to do');
+			error = tr('Tell {{name}} what to do', { name });
 			field?.focus();
 			return;
 		}
@@ -86,7 +89,7 @@
 				await goto(`/c/${delegation.dana_chat_id}`);
 			} else {
 				upsertDelegation(delegation);
-				toast.success(tr('Sent to Dana'));
+				toast.success(tr('Sent to {{name}}', { name }));
 			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
@@ -111,12 +114,12 @@
 
 <Sheet
 	bind:show
-	title={tr('Send to Dana')}
-	label={tr('Send to Dana')}
+	title={tr('Send to {{name}}', { name })}
+	label={tr('Send to {{name}}', { name })}
 	on:close={() => sendToDanaRequest.set(null)}
 >
 	<form class="flex flex-col gap-3 px-3 pb-1" on:submit|preventDefault={() => submit('send')}>
-		<div class="flex flex-wrap items-center gap-1.5" aria-label={tr('What Dana will receive')}>
+		<div class="flex flex-wrap items-center gap-1.5" aria-label={tr('What {{name}} will receive', { name })}>
 			<span
 				class="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-elevated px-2.5 py-1 text-xs"
 			>
@@ -134,7 +137,7 @@
 		</div>
 
 		<label class="flex flex-col gap-1.5">
-			<span class="text-sm font-medium">{tr('What should Dana do with this?')}</span>
+			<span class="text-sm font-medium">{tr('What should {{name}} do with this?', { name })}</span>
 			<textarea
 				bind:this={field}
 				bind:value={instruction}
@@ -174,7 +177,7 @@
 				on:click={() => submit('continue')}
 			>
 				{#if busy === 'continue'}<Spinner className="size-4" />{/if}
-				{tr('Continue with Dana')}
+				{tr('Continue with {{name}}', { name })}
 			</button>
 			<button
 				type="submit"
@@ -182,7 +185,7 @@
 				disabled={!!busy}
 			>
 				{#if busy === 'send'}<Spinner className="size-4" />{/if}
-				{tr('Send to Dana')}
+				{tr('Send to {{name}}', { name })}
 			</button>
 		</div>
 	</form>
