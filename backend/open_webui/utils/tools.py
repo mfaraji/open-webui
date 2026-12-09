@@ -53,6 +53,10 @@ from open_webui.tools.builtin import (
     calculate_timestamp,
     create_automation,
     create_calendar_event,
+    find_free_slots,  # Dana
+    list_my_tasks,  # Dana
+    propose_actions,  # Dana
+    update_my_task,  # Dana
     create_tasks,
     create_tool,
     delegate_task,
@@ -979,9 +983,17 @@ async def get_builtin_tools(
         )
 
     # Calendar tools - search/create/update/delete events
+    # Dana: with the 'dana' category on (off unless a model turns it on), tasks and calendar writes are only
+    # proposed, and applied after the user approves them on the card; the direct calendar writers are withheld.
+    dana_actions = is_builtin_tool_enabled('dana', False)
+    if dana_actions:
+        builtin_functions.extend([list_my_tasks, update_my_task, propose_actions])
+
     if is_builtin_tool_enabled('calendar') and config.get('calendar.enable') and await has_user_permission('calendar'):
         builtin_functions.extend(
-            [search_calendar_events, create_calendar_event, update_calendar_event, delete_calendar_event]
+            [search_calendar_events, find_free_slots]
+            if dana_actions
+            else [search_calendar_events, create_calendar_event, update_calendar_event, delete_calendar_event]
         )
 
     if (

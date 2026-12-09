@@ -13,6 +13,7 @@ def source_models():
     from open_webui.models.channels import Channel
     from open_webui.models.chat_messages import ChatMessage
     from open_webui.models.comments import Comment
+    from open_webui.models.dana import DanaProposal  # Dana
     from open_webui.models.messages import Message
     from open_webui.utils.comments import resource_models
 
@@ -25,6 +26,7 @@ def source_models():
         'channel': Channel,
         'chat_message': ChatMessage,
         'comment': Comment,
+        'dana_proposal': DanaProposal,  # Dana
         'message': Message,
     }
 
@@ -76,6 +78,8 @@ async def validate_source(event_type, resource_type, resource_id, object_type, o
             and obj.calendar_id == resource_id
             and not obj.is_cancelled
         )
+    elif event_type.startswith('dana.'):  # Dana: a proposal made in one of the recipient's chats
+        valid = object_type == 'dana_proposal' and resource_type == 'chat' and obj.chat_id == resource_id
     if not valid:
         raise ValueError('Notification object does not belong to resource')
 
@@ -227,6 +231,7 @@ async def visible_clause(user, db):
         ('chat_message', 'chat_id', ['chat.mentioned']),
         ('automation_run', 'automation_id', ['automation.run_failed']),
         ('calendar_event', 'calendar_id', ['calendar.alert']),
+        ('dana_proposal', 'chat_id', ['dana.approval_needed', 'dana.actions_done']),  # Dana
     ):
         model = models[kind]
         conditions = [model.id == Notification.object_id, getattr(model, parent_column) == Notification.resource_id]
@@ -238,6 +243,8 @@ async def visible_clause(user, db):
             ]
         if kind == 'calendar_event':
             conditions.append(model.is_cancelled.is_(False))
+        if kind == 'dana_proposal':
+            conditions.append(model.user_id == Notification.user_id)  # Dana: only ever the proposal's owner
         objects.append(
             and_(
                 Notification.event_type.in_(events),

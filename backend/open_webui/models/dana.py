@@ -1,0 +1,288 @@
+"""Dana: a person's own task list, and the proposals Dana makes before it changes anything.
+
+A proposal holds the tasks and calendar changes Dana suggested in a chat. Nothing is written until the
+user approves items on the proposal card; each item then records its own outcome, so a retry only
+re-runs the items that did not succeed.
+"""
+
+import logging
+import time
+from typing import Any, Optional
+from uuid import uuid4
+
+from open_webui.internal.db import Base, get_async_db_context
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import JSON, BigInteger, Column, Text, UniqueConstraint, delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+log = logging.getLogger(__name__)
+
+TASK_STATUSES = ('open', 'done', 'cancelled')
+MAX_TASKS_PER_USER = 5000
+APPLY_CLAIM_TTL = 5 * 60 * 1_000_000_000  # ns
+
+
+class DanaTask(Base):
+    __tablename__ = 'dana_task'
+
+    id = Column(Text, primary_key=True)
+    user_id = Column(Text, nullable=False, index=True)
+    title = Column(Text, nullable=False)
+    notes = Column(Text, nullable=True)
+    status = Column(Text, nullable=False, default='open')
+    due_at = Column(BigInteger, nullable=True)  # ns, like calendar_event.start_at
+    source_chat_id = Column(Text, nullable=True)
+    proposal_id = Column(Text, nullable=True)
+    # Set when a proposal created the task: the unique pair is what keeps a retried approval from duplicating it.
+    origin_key = Column(Text, nullable=True)
+    completed_at = Column(BigInteger, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+    __table_args__ = (UniqueConstraint('user_id', 'origin_key', name='uq_dana_task_origin'),)
+
+
+class DanaProposal(Base):
+    __tablename__ = 'dana_proposal'
+
+    id = Column(Text, primary_key=True)
+    user_id = Column(Text, nullable=False, index=True)
+    chat_id = Column(Text, nullable=True, index=True)
+    message_id = Column(Text, nullable=True)
+    title = Column(Text, nullable=False)
+    time_zone = Column(Text, nullable=True)
+    items = Column(JSON, nullable=False)
+    # pending: waiting for the user | applied: every approved item succeeded | partial: some failed | rejected
+    status = Column(Text, nullable=False, default='pending')
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+
+class DanaTaskModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    title: str
+    notes: Optional[str] = None
+    status: str
+    due_at: Optional[int] = None
+    source_chat_id: Optional[str] = None
+    proposal_id: Optional[str] = None
+    origin_key: Optional[str] = None
+    completed_at: Optional[int] = None
+    created_at: int
+    updated_at: int
+
+
+class DanaProposalModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    chat_id: Optional[str] = None
+    message_id: Optional[str] = None
+    title: str
+    time_zone: Optional[str] = None
+    items: list[dict[str, Any]]
+    status: str
+    created_at: int
+    updated_at: int
+
+
+def _now() -> int:
+    return time.time_ns()
+
+
+class DanaTasksTable:
+    async def create(
+        self,
+        user_id: str,
+        title: str,
+        *,
+        notes: Optional[str] = None,
+        due_at: Optional[int] = None,
+        source_chat_id: Optional[str] = None,
+        proposal_id: Optional[str] = None,
+        origin_key: Optional[str] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> Optional[DanaTaskModel]:
+        """Create a task. With origin_key, a second create for the same key returns the first task instead."""
+        now = _now()
+        row = DanaTask(
+            id=str(uuid4()),
+            user_id=user_id,
+            title=title.strip(),
+            notes=(notes or '').strip() or None,
+            status='open',
+            due_at=due_at,
+            source_chat_id=source_chat_id,
+            proposal_id=proposal_id,
+            origin_key=origin_key,
+            created_at=now,
+            updated_at=now,
+        )
+        async with get_async_db_context(db) as db:
+            try:
+                db.add(row)
+                await db.commit()
+            except IntegrityError:
+                await db.rollback()
+                if origin_key:
+                    return await self.get_by_origin(user_id, origin_key, db=db)
+                raise
+            return DanaTaskModel.model_validate(row)
+
+    async def get_by_origin(self, user_id: str, origin_key: str, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(
+                select(DanaTask).where(DanaTask.user_id == user_id, DanaTask.origin_key == origin_key)
+            )
+            return DanaTaskModel.model_validate(row) if row else None
+
+    async def get_by_user(
+        self, user_id: str, status: Optional[str] = None, limit: int = 500, db: Optional[AsyncSession] = None
+    ) -> list[DanaTaskModel]:
+        async with get_async_db_context(db) as db:
+            query = select(DanaTask).where(DanaTask.user_id == user_id)
+            if status:
+                query = query.where(DanaTask.status == status)
+            # Due tasks first (soonest first), then the newest undated ones.
+            query = query.order_by(DanaTask.due_at.is_(None), DanaTask.due_at, DanaTask.created_at.desc())
+            rows = (await db.scalars(query.limit(max(1, min(limit, MAX_TASKS_PER_USER))))).all()
+            return [DanaTaskModel.model_validate(row) for row in rows]
+
+    async def get_by_id_and_user(self, id: str, user_id: str, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaTask).where(DanaTask.id == id, DanaTask.user_id == user_id))
+            return DanaTaskModel.model_validate(row) if row else None
+
+    async def update_by_id_and_user(
+        self, id: str, user_id: str, changes: dict, db: Optional[AsyncSession] = None
+    ) -> Optional[DanaTaskModel]:
+        """Apply title/notes/status/due_at changes; a key present with None clears notes or due_at."""
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaTask).where(DanaTask.id == id, DanaTask.user_id == user_id))
+            if not row:
+                return None
+            if 'title' in changes and changes['title'] is not None:
+                title = str(changes['title']).strip()
+                if not title:
+                    raise ValueError('Title cannot be empty')
+                row.title = title
+            if 'notes' in changes:
+                row.notes = (changes['notes'] or '').strip() or None
+            if 'due_at' in changes:
+                row.due_at = changes['due_at']
+            if 'status' in changes and changes['status'] is not None:
+                if changes['status'] not in TASK_STATUSES:
+                    raise ValueError(f'Status must be one of {", ".join(TASK_STATUSES)}')
+                if changes['status'] != row.status:
+                    row.completed_at = _now() if changes['status'] == 'done' else None
+                row.status = changes['status']
+            row.updated_at = _now()
+            await db.commit()
+            return DanaTaskModel.model_validate(row)
+
+    async def delete_by_id_and_user(self, id: str, user_id: str, db: Optional[AsyncSession] = None) -> bool:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(delete(DanaTask).where(DanaTask.id == id, DanaTask.user_id == user_id))
+            await db.commit()
+            return result.rowcount > 0
+
+    async def count_by_user(self, user_id: str, db: Optional[AsyncSession] = None) -> int:
+        from sqlalchemy import func
+
+        async with get_async_db_context(db) as db:
+            return await db.scalar(select(func.count()).select_from(DanaTask).where(DanaTask.user_id == user_id))
+
+
+class DanaProposalsTable:
+    async def create(
+        self,
+        user_id: str,
+        title: str,
+        items: list[dict],
+        *,
+        chat_id: Optional[str] = None,
+        message_id: Optional[str] = None,
+        time_zone: Optional[str] = None,
+        id: Optional[str] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> DanaProposalModel:
+        now = _now()
+        row = DanaProposal(
+            id=id or str(uuid4()),
+            user_id=user_id,
+            chat_id=chat_id,
+            message_id=message_id,
+            title=title,
+            time_zone=time_zone,
+            items=items,
+            status='pending',
+            created_at=now,
+            updated_at=now,
+        )
+        async with get_async_db_context(db) as db:
+            db.add(row)
+            await db.commit()
+            return DanaProposalModel.model_validate(row)
+
+    async def get_by_id_and_user(self, id: str, user_id: str, db: Optional[AsyncSession] = None):
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaProposal).where(DanaProposal.id == id, DanaProposal.user_id == user_id))
+            return DanaProposalModel.model_validate(row) if row else None
+
+    async def get_by_user(
+        self, user_id: str, status: Optional[str] = None, limit: int = 50, db: Optional[AsyncSession] = None
+    ) -> list[DanaProposalModel]:
+        async with get_async_db_context(db) as db:
+            query = select(DanaProposal).where(DanaProposal.user_id == user_id)
+            if status:
+                query = query.where(DanaProposal.status == status)
+            rows = (
+                await db.scalars(query.order_by(DanaProposal.created_at.desc()).limit(max(1, min(limit, 200))))
+            ).all()
+            return [DanaProposalModel.model_validate(row) for row in rows]
+
+    async def claim(self, id: str, user_id: str, from_statuses: tuple, db: Optional[AsyncSession] = None) -> bool:
+        """Mark a proposal 'applying' so two devices approving at once cannot both write.
+
+        An 'applying' claim older than APPLY_CLAIM_TTL (a crashed worker) can be taken over.
+        """
+        from sqlalchemy import and_, or_, update
+
+        now = _now()
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                update(DanaProposal)
+                .where(
+                    DanaProposal.id == id,
+                    DanaProposal.user_id == user_id,
+                    or_(
+                        DanaProposal.status.in_(from_statuses),
+                        and_(DanaProposal.status == 'applying', DanaProposal.updated_at < now - APPLY_CLAIM_TTL),
+                    ),
+                )
+                .values(status='applying', updated_at=now)
+            )
+            await db.commit()
+            return result.rowcount == 1
+
+    async def save(
+        self, id: str, user_id: str, *, items: list[dict], status: str, db: Optional[AsyncSession] = None
+    ) -> Optional[DanaProposalModel]:
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaProposal).where(DanaProposal.id == id, DanaProposal.user_id == user_id))
+            if not row:
+                return None
+            row.items = items
+            row.status = status
+            row.updated_at = _now()
+            await db.commit()
+            return DanaProposalModel.model_validate(row)
+
+
+DanaTasks = DanaTasksTable()
+DanaProposals = DanaProposalsTable()

@@ -5416,3 +5416,197 @@ async def delete_calendar_event(
     except Exception as e:
         log.exception(f'delete_calendar_event error: {e}')
         return JSONCodec.dumps({'error': str(e)})
+
+
+# Dana: tasks, free time and proposals. Dana never writes tasks or calendar events directly: it proposes them,
+# the user approves items on the card in the chat, and only the approved items are applied.
+
+
+class DanaProposedItem(BaseModel):
+    kind: Literal['task', 'event_create', 'event_update', 'event_delete'] = Field(
+        ..., description='task: a to-do. event_create/event_update/event_delete: a calendar change.'
+    )
+    title: Optional[str] = Field(None, description='Task or event title (required for task and event_create).')
+    notes: Optional[str] = Field(None, description='Task notes, e.g. who asked and where it came from.')
+    due: Optional[str] = Field(None, description='Task due date or datetime in local time, e.g. "2026-12-14".')
+    event_id: Optional[str] = Field(None, description='Existing event id (event_update and event_delete).')
+    start: Optional[str] = Field(None, description='Event start in local time, e.g. "2026-12-14 10:00".')
+    end: Optional[str] = Field(None, description='Event end in local time (default: one hour after start).')
+    all_day: Optional[bool] = Field(None, description='All-day event.')
+    location: Optional[str] = None
+    description: Optional[str] = None
+    repeat: Optional[str] = Field(
+        None, description='RRULE, at most daily, e.g. "FREQ=WEEKLY;BYDAY=SA". "none" stops repeating (update).'
+    )
+    reminder_minutes: Optional[int] = Field(None, description='Notify this many minutes before; -1 for none.')
+
+
+async def list_my_tasks(
+    status: Optional[str] = 'open',
+    __user__: dict = None,
+) -> str:
+    """
+    List the user's own tasks (their to-do list in Dana).
+
+    :param status: open, done or cancelled (default: open). Use "all" for every task.
+    :return: JSON list of tasks with id, title, notes, status and due date in the user's local time
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    from open_webui.models.dana import DanaTasks
+    from open_webui.utils.dana_actions import local_text, user_tz
+
+    tz = user_tz(__user__.get('timezone'))
+    status = None if status in (None, '', 'all') else status
+    tasks = await DanaTasks.get_by_user(__user__['id'], status=status, limit=200)
+    return JSONCodec.dumps(
+        {
+            'time_zone': tz.key,
+            'tasks': [
+                {
+                    'id': t.id,
+                    'title': t.title,
+                    'notes': t.notes,
+                    'status': t.status,
+                    'due': local_text(t.due_at, tz),
+                }
+                for t in tasks
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+
+async def update_my_task(
+    task_id: str,
+    status: Optional[str] = None,
+    title: Optional[str] = None,
+    due: Optional[str] = None,
+    __user__: dict = None,
+) -> str:
+    """
+    Mark one of the user's existing tasks done or cancelled, rename it, or change its due date.
+    Only when the user asked for exactly this change. New tasks go through propose_actions.
+
+    :param task_id: The task id from list_my_tasks
+    :param status: open, done or cancelled (optional)
+    :param title: New title (optional)
+    :param due: New due date in local time, e.g. "2026-12-14", or "none" to clear it (optional)
+    :return: JSON with the updated task
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    from open_webui.models.dana import DanaTasks
+    from open_webui.utils.dana_actions import ProposalError, emit, local_text, parse_local, user_tz
+
+    tz = user_tz(__user__.get('timezone'))
+    changes = {}
+    if status:
+        changes['status'] = status
+    if title:
+        changes['title'] = title
+    if due:
+        try:
+            changes['due_at'] = None if str(due).lower() == 'none' else parse_local(due, tz, field='due', end_of_day=True)
+        except ProposalError as e:
+            return JSONCodec.dumps({'error': str(e)})
+    if not changes:
+        return JSONCodec.dumps({'error': 'Nothing to change'})
+    try:
+        task = await DanaTasks.update_by_id_and_user(task_id, __user__['id'], changes)
+    except ValueError as e:
+        return JSONCodec.dumps({'error': str(e)})
+    if not task:
+        return JSONCodec.dumps({'error': 'Task not found'})
+    await emit(__user__['id'], 'dana:tasks:changed')
+    return JSONCodec.dumps(
+        {'status': 'success', 'task': {'id': task.id, 'title': task.title, 'status': task.status, 'due': local_text(task.due_at, tz)}},
+        ensure_ascii=False,
+    )
+
+
+async def find_free_slots(
+    duration_minutes: int,
+    start: str,
+    end: str,
+    day_start: Optional[str] = '09:00',
+    day_end: Optional[str] = '18:00',
+    days: Optional[str] = None,
+    max_results: int = 10,
+    __user__: dict = None,
+) -> str:
+    """
+    Find free time in the user's calendar, in their time zone. Always use this before proposing a meeting time.
+
+    :param duration_minutes: How long the meeting or block needs to be
+    :param start: First day (or datetime) to search, local time, e.g. "2026-12-12"
+    :param end: Last day (or datetime) to search, local time, e.g. "2026-12-19"
+    :param day_start: Earliest start each day (default "09:00")
+    :param day_end: Latest end each day (default "18:00")
+    :param days: Only these weekdays, e.g. "SA,SU,MO,TU,WE" (optional; default every day)
+    :param max_results: How many free gaps to return (default 10)
+    :return: JSON list of free gaps with start, end and free_minutes; all-day events are listed but do not block
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    from open_webui.utils.dana_actions import ProposalError, free_slots
+
+    try:
+        result = await free_slots(
+            __user__['id'],
+            __user__.get('timezone'),
+            duration_minutes=duration_minutes,
+            start=start,
+            end=end,
+            day_start=day_start or '09:00',
+            day_end=day_end or '18:00',
+            days=days,
+            max_results=max_results,
+        )
+    except ProposalError as e:
+        return JSONCodec.dumps({'error': str(e)})
+    return JSONCodec.dumps(result, ensure_ascii=False)
+
+
+async def propose_actions(
+    title: str,
+    items: list[DanaProposedItem],
+    __user__: dict = None,
+    __chat_id__: str = None,
+    __message_id__: str = None,
+) -> str:
+    """
+    Propose tasks and calendar changes for the user to approve. NOTHING is saved by this call: the chat shows an
+    approval card where the user ticks the items they want, and only those are applied.
+    Put every change for one request in ONE call. Use find_free_slots before proposing meeting times, and
+    search_calendar_events to get event ids for updates or deletions.
+
+    :param title: Short heading for the card in the user's language, e.g. "Follow-ups from the meeting notes"
+    :param items: The proposed changes (at most 30)
+    :return: JSON with the proposal id and what the card shows; then tell the user, in their language, to review and approve it on the card. Do not repeat the list in detail and do not call this again for the same changes.
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    from open_webui.utils.dana_actions import ProposalError, after_create, create_proposal
+
+    try:
+        proposal = await create_proposal(
+            __user__['id'],
+            __user__.get('timezone'),
+            title,
+            items,
+            chat_id=__chat_id__,
+            message_id=__message_id__,
+        )
+    except ProposalError as e:
+        return JSONCodec.dumps({'error': f'Not proposed: {e}. Fix these items and call again.'})
+    await after_create(proposal)
+    return JSONCodec.dumps(
+        {
+            'status': 'waiting_for_approval',
+            'proposal_id': proposal.id,
+            'time_zone': proposal.time_zone,
+            'items': [{'id': i['id'], 'kind': i['kind'], **i['show']} for i in proposal.items],
+        },
+        ensure_ascii=False,
+    )
