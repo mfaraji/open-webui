@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, type Snippet } from 'svelte';
+	import { getContext, onDestroy, type Snippet } from 'svelte';
 
 	import {
 		WEBUI_NAME,
@@ -36,6 +36,7 @@
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { modelSheetOpen, pickedModels } from '$dana/lib/stores/chatChrome';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
+	import { danaAgent, danaAgentName, isDanaChat, openChatIsDana } from '$dana/lib/stores/agent';
 	import { getChatContext } from '$lib/components/chat/context';
 	import DanaHandoffHost from '$dana/components/chat/DanaHandoffHost.svelte';
 	import DanaSourceBanner from '$dana/components/chat/DanaSourceBanner.svelte';
@@ -70,8 +71,13 @@
 			? $i18n.t('{{count}} models', { count: $pickedModels.length })
 			: (() => {
 					const model = ($models ?? []).find((m) => m.id === $pickedModels[0]);
-					return model ? modelPickerName(model, $i18n.language) : $i18n.t('Select a model');
+					return model ? modelPickerName(model, $i18n.language, $danaAgentName) : $i18n.t('Select a model');
 				})();
+
+	// Tells the sidebar whether the open chat is Dana's (the primary conversation or a linked
+	// chat), so its tab follows the chat. Reset on leave.
+	$: openChatIsDana.set(!!chat?.id && isDanaChat(chat, $danaAgent?.primary_chat_id, history));
+	onDestroy(() => openChatIsDana.set(false));
 
 	let closedBannerIds = [];
 

@@ -3,7 +3,8 @@ import type { Socket } from 'socket.io-client';
 export type DanaEvent =
 	| { type: 'dana:proposal:changed'; data: { id?: string; chat_id?: string | null } }
 	| { type: 'dana:tasks:changed'; data: Record<string, never> }
-	| { type: 'dana:delegation:changed'; data: { id?: string; chat_id?: string | null } };
+	| { type: 'dana:delegation:changed'; data: { id?: string; chat_id?: string | null } }
+	| { type: 'dana:agent:changed'; data: Record<string, never> };
 
 type RawEvent = { data?: { type?: string; data?: Record<string, unknown> } };
 
@@ -21,7 +22,8 @@ export const listenDanaEvents = (
 		if (
 			type === 'dana:proposal:changed' ||
 			type === 'dana:tasks:changed' ||
-			type === 'dana:delegation:changed'
+			type === 'dana:delegation:changed' ||
+			type === 'dana:agent:changed'
 		) {
 			handler({ type, data: event?.data?.data ?? {} } as DanaEvent);
 		}

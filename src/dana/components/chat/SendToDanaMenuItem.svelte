@@ -7,6 +7,7 @@
 	import { isSavedChatId } from '$lib/utils/chatId';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { canSendToDana, linkedContext, type HistoryLike } from '$dana/lib/chat/handoff';
+	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import { requestSendToDana } from '$dana/lib/stores/delegations';
 
 	/** The `chat` object the menu was given. */
@@ -20,6 +21,7 @@
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
+	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: anchor = chat?.chat?.history?.currentId ?? null;
 	// Side chats have their own id; the sheet belongs to the main chat.
 	$: offered =
@@ -48,7 +50,7 @@
 		}}
 	>
 		<Icon name="handoff" size={14} strokeWidth={1.5} directional />
-		<div class="flex items-center">{$i18n.t('Send conversation to Dana')}</div>
+		<div class="flex items-center">{$i18n.t('Send conversation to {{name}}', { name })}</div>
 	</button>
 	<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 {/if}

@@ -94,7 +94,10 @@ export const refreshChatList = async (
 	loadingNextPage = false;
 
 	const [nextChats, nextPinnedChats] = await Promise.all([
-		getChatList(token, 1, false, false, get(chatListViewStore)) as Promise<ChatListItem[]>,
+		getChatList(token, 1, false, false, {
+			...get(chatListViewStore),
+			excludeDana: true // dana-hook
+		}) as Promise<ChatListItem[]>,
 		options.refreshPinned && !options.clearPinned
 			? (getPinnedChatList(token) as Promise<ChatListItem[]>)
 			: Promise.resolve(undefined as ChatListItem[] | undefined)
@@ -169,7 +172,7 @@ export const loadNextChatListPage = async (token: string = ''): Promise<ChatList
 			nextPage,
 			false,
 			false,
-			get(chatListViewStore)
+			{ ...get(chatListViewStore), excludeDana: true } // dana-hook
 		)) as ChatListItem[];
 
 		if (generation !== requestGeneration) {

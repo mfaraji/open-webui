@@ -85,6 +85,7 @@
 	import { WEBUI_BASE_URL, WEBUI_API_BASE_URL, PASTED_TEXT_CHARACTER_LIMIT } from '$lib/constants';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
+	import { danaAgentName } from '$dana/lib/stores/agent';
 	import { contentDirection, getActiveLocale, getLocaleDirection } from '$dana/lib/i18n/locale';
 
 	import { createNoteHandler } from '$lib/components/notes/utils';
@@ -757,7 +758,7 @@
 	$: showCommands =
 		['/', '#', '@', '$', ':'].includes(command?.charAt(0)) || '\\#' === command?.slice(0, 2);
 	let suggestions = null;
-	$: atSelectedModelName = modelPickerName(atSelectedModel, $i18n.language);
+	$: atSelectedModelName = modelPickerName(atSelectedModel, $i18n.language, $danaAgentName);
 
 	let showTools = false;
 	let showSkills = false;

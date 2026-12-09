@@ -1748,12 +1748,14 @@ class ChatTable:
         skip: int | None = None,
         limit: int | None = None,
         db: AsyncSession | None = None,
+        exclude_dana: bool = False,  # dana-hook
     ) -> list[ChatTitleIdResponse]:
         async with get_async_db_context(db) as session:
             stmt = select(
                 Chat.id, Chat.title, Chat.updated_at, Chat.created_at, Chat.last_read_at, Chat.archived
             ).filter_by(user_id=user_id)
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            if exclude_dana: stmt = stmt.where(Chat.id.not_in(__import__('open_webui.models.dana', fromlist=['_']).dana_chat_ids_select(user_id)))  # dana-hook
 
             if not include_folders:
                 stmt = stmt.filter_by(folder_id=None)

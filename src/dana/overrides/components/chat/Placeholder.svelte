@@ -13,6 +13,7 @@
 	import { updateFolderById } from '$lib/apis/folders';
 
 	import { hasConfiguredName, modelPickerName } from '$dana/lib/utils/modelNames';
+	import { danaAgentName } from '$dana/lib/stores/agent';
 	import { config, user, selectedFolder, recentChats, refreshRecentChats } from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
@@ -259,12 +260,12 @@
 					<div class="flex shrink-0 justify-center mb-3">
 						<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
 							{#each models as model, modelIdx}
-								<Tooltip content={modelPickerName(model, $i18n.language)} placement="top">
+								<Tooltip content={modelPickerName(model, $i18n.language, $danaAgentName)} placement="top">
 									<button
 										aria-hidden={models.length <= 1}
 										tabindex={models.length > 1 ? 0 : -1}
 										aria-label={$i18n.t('Get information on {{name}} in the UI', {
-											name: modelPickerName(model, $i18n.language)
+											name: modelPickerName(model, $i18n.language, $danaAgentName)
 										})}
 										on:click={() => {
 											selectedModelIdx = modelIdx;

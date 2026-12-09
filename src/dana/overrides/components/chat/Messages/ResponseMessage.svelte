@@ -84,6 +84,7 @@
 	import DelegationCards from '$dana/components/chat/DelegationCards.svelte';
 	import { canSendToDana } from '$dana/lib/chat/handoff';
 	import { delegations, requestSendToDana } from '$dana/lib/stores/delegations';
+	import { danaAgent, danaAgentName, displayAgentName } from '$dana/lib/stores/agent';
 
 	const { audioQueue, models, temporary } = getChatContext();
 
@@ -237,8 +238,8 @@
 	let model = null;
 	// The default assistant is Dana / دانا (follows the UI language); a custom assistant with a
 	// configured name keeps it. Attribution always comes from the model stored on this reply.
-	$: localizedModelName = assistantName(model, $i18n.language, (key) => $i18n.t(key));
-	$: modelDetails = modelWithId(model, message.model, $i18n.language);
+	$: localizedModelName = assistantName(model, $i18n.language, (key) => $i18n.t(key), $danaAgentName);
+	$: modelDetails = modelWithId(model, message.model, $i18n.language, $danaAgentName);
 	$: hasUsage =
 		Object.keys(message.usage ?? {}).some((key) => key !== 'incomplete') &&
 		$visibleControls['chat.usage'];
@@ -1427,7 +1428,7 @@
 									<!-- Send to Dana. Phones: the first action revealed by More (see .dana-send-to-dana). -->
 									<IconButton
 										size="sm"
-										label={$i18n.t('Send to Dana')}
+										label={$i18n.t('Send to {{name}}', { name: displayAgentName($danaAgent, (key) => $i18n.t(key)) })}
 										className="dana-secondary dana-send-to-dana {isLastMessage || ($settings?.highContrastMode ?? false)
 											? 'visible'
 											: 'hover-reveal'}"
