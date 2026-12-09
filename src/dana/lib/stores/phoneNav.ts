@@ -21,7 +21,7 @@ export const showsPhoneTabBar = (pathname: string | null | undefined): boolean =
 /** The tab to mark: the agent for its pages, Tasks and Dana's chats; Chat for everything else. */
 export const activePhoneTab = (
 	pathname: string | null | undefined,
-	options: { isDana?: boolean; primaryChatId?: string | null } = {}
+	options: { isDana?: boolean; primaryChatId?: string | null; channelChatIds?: Set<string> } = {}
 ): PhoneTab => {
 	const path = pathname ?? '';
 	if (path === '/tasks' || path.startsWith('/tasks/')) return 'agent';
@@ -29,6 +29,7 @@ export const activePhoneTab = (
 	if (path.startsWith('/c/') && path.length > 3) {
 		// The primary conversation is known before its chat has loaded.
 		if (options.primaryChatId && path === `/c/${options.primaryChatId}`) return 'agent';
+		if (options.channelChatIds?.has(path.slice(3))) return 'agent';
 		return options.isDana ? 'agent' : 'chat';
 	}
 	return 'chat';

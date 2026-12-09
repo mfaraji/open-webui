@@ -41,6 +41,7 @@ async def create_workflow(
     tools: Optional[list] = None,
     deliver: str = 'conversation',
     confirm_new: bool = False,
+    channel: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
     __metadata__: dict = None,
@@ -60,8 +61,9 @@ async def create_workflow(
     :param schedule: When to run, in the person's local time. Fields: type ("once", "hourly", "daily", "weekly" or "monthly"), at ("HH:MM", 24-hour), days (weekly; list of "sa","su","mo","tu","we","th","fr"), day_of_month (monthly), interval (every N units, default 1), start_date and end_date (Gregorian "YYYY-MM-DD"; convert Solar Hijri dates), count (number of runs). Examples: {"type":"daily","at":"08:00"}; {"type":"weekly","days":["sa","tu"],"at":"18:30"}; {"type":"once","start_date":"2026-12-20","at":"09:00"}; {"type":"hourly","interval":2}
     :param instructions: Optional details: sources to use, what to include or leave out, format, length
     :param tools: What a run may use; it gets nothing else. Any of "web_search", "calendar", "tasks", "memory", "notes", or an integration as "integration:<id>" (e.g. "integration:telegram-mcp"). Refused if the person's account may not use it; the error lists what is available. A run never changes anything outside Dana by itself: calendar and task changes, and integration calls that change something, wait for the person's approval on a card
-    :param deliver: Where each result goes: "conversation" (a card in the main conversation plus a phone notification, the default), "conversation_silent" (the card, no notification), "origin" (a card in this conversation plus a notification) or "notification" (a notification only). Use what the person asked for
+    :param deliver: Where each result goes: "conversation" (a card in the workflow's channel, or the main conversation when it has none, plus a phone notification; the default), "conversation_silent" (the card, no notification), "origin" (a card in this conversation plus a notification) or "notification" (a notification only). Use what the person asked for
     :param confirm_new: Set true only when the person confirmed they want a new one although a similar workflow exists
+    :param channel: Leave empty to keep it in the conversation you are in (this channel, or the main conversation). Give a channel name only when the person asks for the work to report in another channel, or "main" for the main conversation
     :return: The stored workflow (with schedule_text and next_runs_local), or duplicate_of with the existing one
     """
     metadata = __metadata__ or {}
@@ -77,6 +79,7 @@ async def create_workflow(
         deliver=deliver,
         confirm_new=confirm_new,
         chat_id=metadata.get('chat_id'),
+        channel=channel,
     )
 
 
@@ -113,6 +116,7 @@ async def update_workflow(
     schedule: Optional[dict] = None,
     tools: Optional[list] = None,
     deliver: Optional[str] = None,
+    channel: Optional[str] = None,
     __user__: dict = None,
 ) -> str:
     """
@@ -127,6 +131,7 @@ async def update_workflow(
     :param schedule: New schedule, e.g. {"type":"daily","at":"09:00"}
     :param tools: New list of what a run may use (same names as in create_workflow; replaces the old list)
     :param deliver: New destination for results (same values as in create_workflow)
+    :param channel: Move the workflow to this channel (by name), or "main" for the main conversation ("move my workout plan to Fitness"); its results report there from now on
     :return: The stored workflow after the change
     """
     return await _call(
@@ -139,6 +144,7 @@ async def update_workflow(
         schedule=schedule,
         tools=tools,
         deliver=deliver,
+        channel=channel,
     )
 
 
@@ -230,7 +236,9 @@ def tools_for(dana_category: bool) -> Optional[list]:
     from open_webui.utils import dana_context
 
     if dana_context.actor() == dana_context.AGENT:
-        return list(WORKFLOW_TOOLS)
+        from open_webui.tools.dana_channel_tools import CHANNEL_TOOLS
+
+        return list(WORKFLOW_TOOLS) + ([] if dana_context.run() else list(CHANNEL_TOOLS))
     if dana_category:
         return []
     return None

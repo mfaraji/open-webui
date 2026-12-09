@@ -55,9 +55,11 @@
 	import { writable } from 'svelte/store';
 	import { chatTimeGroup } from '$dana/lib/utils/persian';
 	import { getLocaleDirection } from '$dana/lib/i18n/locale';
-	import AgentPanel from '$dana/components/agent/AgentPanel.svelte';
+	import AgentSidebar from '$dana/components/agent/AgentSidebar.svelte';
 	import AgentShortcut from '$dana/components/agent/AgentShortcut.svelte';
-	import { agentGroupOpen, danaAgent, loadDanaAgent, watchDanaAgent } from '$dana/lib/stores/agent';
+	import { danaAgent, loadDanaAgent, openChatIsDana, watchDanaAgent } from '$dana/lib/stores/agent';
+	import { channelChatIds, loadChannels } from '$dana/lib/stores/channels';
+	import { activePhoneTab } from '$dana/lib/stores/phoneNav';
 
 	const i18n: any = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -421,6 +423,16 @@
 
 	// The agent's pinned shortcut and its collapsible group show only when the person has an agent.
 	$: agentAvailable = !!$danaAgent?.available;
+	// With the agent (its conversations, channels and pages) the sidebar shows the agent's navigation
+	// instead of Chat's history and New Chat; the same rule marks the phone's agent tab.
+	$: agentMode =
+		agentAvailable &&
+		activePhoneTab($page.url.pathname, {
+			isDana: $openChatIsDana,
+			primaryChatId: $danaAgent?.primary_chat_id,
+			channelChatIds: $channelChatIds
+		}) === 'agent';
+	$: if (agentAvailable) void loadChannels(localStorage.token);
 
 	// Notes, Workspace and Automations live in a secondary section; show its heading only when
 	// the user can actually see at least one of them (the access rules in isMenuItemVisible apply).
@@ -1584,7 +1596,7 @@
 					{/key}
 				{/if}
 
-				<div class="grid shrink-0 gap-2 border-b border-[var(--dana-border)] px-2 py-3" style:display={inboxOpened ? 'none' : undefined}>
+				<div class="grid shrink-0 gap-2 border-b border-[var(--dana-border)] px-2 py-3" style:display={inboxOpened || agentMode ? 'none' : undefined}>
 					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
 						<a
 							id="sidebar-new-chat-button"
@@ -1649,11 +1661,10 @@
 						}
 					}}
 				>
-					{#if agentAvailable && $agentGroupOpen}
-						<div id="dana-agent-group" class="pb-1">
-							<AgentPanel />
-						</div>
-					{/if}
+					{#if agentMode}
+						<!-- With the agent: its conversations and pages instead of the chat history. -->
+						<AgentSidebar />
+					{:else}
 					<div class="space-y-1.5">
 
 					{#if $visiblePinnedModels.length > 0}
@@ -2134,6 +2145,7 @@
 						</div>
 					</SidebarSection>
 					</div>
+					{/if}
 				</div>
 
 				<div class="px-1 pt-1 pb-1.5 sticky bottom-0 z-10 -mt-2 sidebar">
@@ -2192,7 +2204,7 @@
 					<div
 						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
 					></div>
-					<div class="pb-1" role="group" aria-label={$i18n.t('Tools')}>
+					<div class="pb-1" role="group" aria-label={$i18n.t('Tools')} hidden={agentMode}>
 						{#if hasVisiblePinnedItems}
 							<div
 								class="px-3 pt-1 pb-0.5 text-[0.6875rem] font-medium text-gray-500 dark:text-gray-400"

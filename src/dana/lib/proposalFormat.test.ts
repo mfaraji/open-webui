@@ -436,3 +436,18 @@ describe('integration actions', () => {
 		expect(lines[1].value.raw).toBe(true);
 	});
 });
+
+describe('channel deletion', () => {
+	const t = (key: string) => key;
+	it('names the kind and lists the ongoing work that moves to the main conversation', () => {
+		expect(kindLabel('channel_delete', t)).toBe('Delete channel');
+		const lines = buildDetails(
+			{ kind: 'channel_delete', show: { title: 'Fitness', workflows: ['Workout plan'] } },
+			t,
+			'en-US'
+		);
+		expect(lines.map((line) => line.label)).toEqual(['Moves to the main conversation']);
+		expect(lines[0].value.text).toBe('Workout plan');
+		expect(buildDetails({ kind: 'channel_delete', show: { title: 'Fitness' } }, t, 'en-US')).toEqual([]);
+	});
+});

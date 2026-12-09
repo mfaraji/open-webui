@@ -1,16 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 
 import type { DanaAgent } from '$dana/lib/apis/dana';
 import {
-	AGENT_GROUP_KEY,
-	agentGroupOpen,
 	danaAgent,
 	danaAgentName,
 	displayAgentName,
 	isAgentRoute,
-	isDanaChat,
-	readAgentGroupOpen
+	isDanaChat
 } from '$dana/lib/stores/agent';
 
 const t = (key: string) => (key === 'Dana' ? 'دانا' : key);
@@ -89,41 +86,5 @@ describe('isDanaChat', () => {
 	it('is false without a chat', () => {
 		expect(isDanaChat(null, 'p1')).toBe(false);
 		expect(isDanaChat(undefined, null)).toBe(false);
-	});
-});
-
-describe('agent group preference', () => {
-	let data: Record<string, string>;
-
-	beforeEach(() => {
-		data = {};
-		vi.stubGlobal('localStorage', {
-			getItem: (key: string) => data[key] ?? null,
-			setItem: (key: string, value: string) => {
-				data[key] = value;
-			}
-		});
-	});
-	afterEach(() => {
-		vi.unstubAllGlobals();
-	});
-
-	it('is open by default', () => {
-		expect(readAgentGroupOpen()).toBe(true);
-	});
-
-	it('is saved under dana-agent-group and read back', () => {
-		agentGroupOpen.set(false);
-		expect(AGENT_GROUP_KEY).toBe('dana-agent-group');
-		expect(data['dana-agent-group']).toBe('false');
-		expect(get(agentGroupOpen)).toBe(false);
-		expect(readAgentGroupOpen()).toBe(false);
-		agentGroupOpen.set(true);
-		expect(readAgentGroupOpen()).toBe(true);
-	});
-
-	it('treats a value it does not know as open', () => {
-		data['dana-agent-group'] = 'bogus';
-		expect(readAgentGroupOpen()).toBe(true);
 	});
 });

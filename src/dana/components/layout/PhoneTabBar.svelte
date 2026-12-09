@@ -14,6 +14,7 @@
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { openPrimaryConversation } from '$dana/lib/openPrimary';
 	import { danaAgent, displayAgentName, openChatIsDana } from '$dana/lib/stores/agent';
+	import { channelChatIds } from '$dana/lib/stores/channels';
 	import {
 		activePhoneTab,
 		chatTabTarget,
@@ -35,7 +36,8 @@
 		$mobile && !!$danaAgent?.available && showsPhoneTabBar(path) && !typing && !$showSidebar;
 	$: active = activePhoneTab(path, {
 		isDana: $openChatIsDana,
-		primaryChatId: $danaAgent?.primary_chat_id
+		primaryChatId: $danaAgent?.primary_chat_id,
+		channelChatIds: $channelChatIds
 	});
 
 	// The shell's bottom padding is tied to this class (see the style block).

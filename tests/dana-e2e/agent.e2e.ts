@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { PRIMARY, REGULAR, mockApp, workflow, type Options } from './fixtures';
+import { FITNESS, PRIMARY, REGULAR, channel, mockApp, workflow, type Options } from './fixtures';
 
 const SHOTS = join(__dirname, 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
@@ -13,6 +13,9 @@ const open = async (page: Page, path: string, options: Options = {}) => {
 	await page.goto(path);
 	return mock;
 };
+
+const regenerate = (page: Page) => page.locator('button.regenerate-response-button');
+const edit = (page: Page) => page.locator('button.edit-user-message-button');
 
 const sidebarVisible = (page: Page) =>
 	page.locator('a#sidebar-new-chat-button').isVisible();
@@ -33,51 +36,113 @@ test.describe('desktop sidebar', () => {
 		await expect(page.getByText('Three stories about energy prices')).toBeVisible();
 	});
 
-	test('the group lists the agent’s pages and the tab strip is gone', async ({ page }) => {
+	test('Chat keeps its history and New Chat; the agent has its own sidebar', async ({ page }) => {
 		await open(page, '/');
-		const group = page.locator('#dana-agent-group');
-		await expect(group).toBeVisible();
-		const links = group.locator('a[href^="/agent"], a[href="/tasks"]');
-		await expect(links).toHaveCount(4);
-		expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
+		// Regular Chat: unchanged, with the agent one click away.
+		await expect(page.locator('a#sidebar-new-chat-button')).toBeVisible();
+		await expect(page.locator('#dana-agent-shortcut')).toBeVisible();
+		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
+		await page.locator('#dana-agent-shortcut a').click();
+		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
+		// With the agent: main conversation, channels and its pages; no chat history, no New Chat.
+		const nav = page.locator('#dana-agent-sidebar');
+		await expect(nav).toBeVisible();
+		await expect(page.locator('a#sidebar-new-chat-button')).toBeHidden();
+		await expect(page.locator('#sidebar-search-button')).toBeHidden();
+		await expect(nav.locator('#dana-main-conversation')).toHaveAttribute('aria-current', 'page');
+		await expect(nav.getByRole('link', { name: 'Fitness' })).toHaveAttribute('href', `/c/${FITNESS}`);
+		const pages = nav.locator('a[href^="/agent"], a[href="/tasks"]');
+		expect(await pages.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
 			'/agent/work',
-			'/agent/memory',
 			'/tasks',
+			'/agent/memory',
 			'/agent/settings'
 		]);
-		await expect(group.getByText('Ongoing work')).toBeVisible();
-		await expect(group.getByText('Memory')).toBeVisible();
-		await expect(group.getByText('Tasks')).toBeVisible();
-		await expect(group.getByText('Settings')).toBeVisible();
-		// No Primary conversation row, and the other conversations follow.
-		await expect(group.getByText('Primary conversation')).toHaveCount(0);
-		await expect(group.getByText('Other conversations')).toBeVisible();
-		await expect(group.getByRole('link', { name: /Trip planning/ })).toBeVisible();
-		// The old Chat | agent tab strip is not there, and New Chat is.
-		// The old Chat/agent switch was a tablist inside the sidebar (the page tabs above a chat are upstream's).
-		await expect(page.locator('#dana-sidebar-panel, nav [role="tablist"]')).toHaveCount(0);
+		// "Chat" goes back to regular Chat.
+		await nav.locator('#dana-back-to-chat').click();
+		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
 		await expect(page.locator('a#sidebar-new-chat-button')).toBeVisible();
 	});
 
-	test('the group folds and remembers it', async ({ page }) => {
-		await open(page, '/');
-		const toggle = page.locator('#dana-agent-shortcut button');
+	test('a channel opens in one click, with its own name and history', async ({ page }) => {
+		await open(page, `/c/${PRIMARY}`);
+		await page.locator('#dana-agent-sidebar').getByRole('link', { name: 'Fitness' }).click();
+		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
+		await expect(page.getByText('Done: three sessions')).toBeVisible();
+		// The same agent experience as the main conversation: no model to pick, no regenerate or edit.
+		await expect(page.locator('#model-selector-model-button')).toHaveCount(0);
+		await expect(regenerate(page)).toHaveCount(0);
+		await expect(edit(page)).toHaveCount(0);
+		await expect(page.getByText('Three stories about energy prices')).toHaveCount(0);
+		await expect(page.locator('#dana-agent-sidebar').getByRole('link', { name: 'Fitness' })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+	});
+
+	test('create, rename, archive and delete a channel by hand', async ({ page }) => {
+		const mock = await open(page, `/c/${PRIMARY}`);
+		const nav = page.locator('#dana-agent-sidebar');
+		// Create: a name and nothing else to configure.
+		await nav.locator('#dana-new-channel').click();
+		await nav.locator('#dana-new-channel-name').fill('fitness');
+		await expect(nav.getByText('There is already a channel with this name')).toBeVisible();
+		await nav.locator('#dana-new-channel-name').fill('Travel');
+		await nav.getByRole('button', { name: 'Create' }).click();
+		await expect(page).toHaveURL(/\/c\/channel-chat-2$/);
+		await expect(nav.getByRole('link', { name: 'Travel' })).toBeVisible();
+		expect(mock.calls).toContain('POST /channels');
+		// Rename keeps the same conversation.
+		await nav.getByRole('button', { name: 'Manage Travel' }).click();
+		await nav.getByRole('button', { name: 'Rename' }).click();
+		await nav.getByRole('textbox', { name: 'Rename channel' }).fill('Trips');
+		await nav.getByRole('textbox', { name: 'Rename channel' }).press('Enter');
+		await expect(nav.getByRole('link', { name: 'Trips' })).toHaveAttribute('href', '/c/channel-chat-2');
+		// Archive moves it under Archived, from where it comes back.
+		await nav.getByRole('button', { name: 'Manage Trips' }).click();
+		await nav.getByRole('button', { name: 'Archive' }).click();
+		await expect(nav.getByRole('link', { name: 'Trips' })).toHaveCount(0);
+		await nav.getByRole('button', { name: 'Archived (1)' }).click();
+		await nav.getByRole('button', { name: 'Restore Trips' }).click();
+		await expect(nav.getByRole('link', { name: 'Trips' })).toBeVisible();
+		// Delete asks first, says the work is kept, and leaves the deleted channel for the main one.
+		await nav.getByRole('button', { name: 'Manage Fitness' }).click();
+		await nav.getByRole('button', { name: 'Delete' }).click();
+		await expect(page.getByText(/ongoing work \(1\) is kept and moves to the main conversation/)).toBeVisible();
+		await page.getByRole('button', { name: 'Delete' }).last().click();
+		await expect(nav.getByRole('link', { name: 'Fitness' })).toHaveCount(0);
+		expect(mock.calls).toContain('DELETE /channels/ch-fitness');
+		// The main conversation has no manage menu at all.
+		await expect(nav.getByRole('button', { name: /Manage Main conversation/ })).toHaveCount(0);
+	});
+
+	test('the Channels section folds and remembers it', async ({ page }) => {
+		await open(page, `/c/${PRIMARY}`);
+		const toggle = page.locator('#dana-agent-sidebar').getByRole('button', { name: 'Channels' });
 		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 		await toggle.click();
-		await expect(page.locator('#dana-agent-group')).toHaveCount(0);
-		expect(await page.evaluate(() => localStorage.getItem('dana-agent-group'))).toBe('false');
+		await expect(page.locator('#dana-channel-list')).toHaveCount(0);
+		expect(await page.evaluate(() => localStorage.getItem('dana-channels-open'))).toBe('false');
 		await page.reload();
-		await expect(page.locator('#dana-agent-shortcut button')).toHaveAttribute('aria-expanded', 'false');
-		await expect(page.locator('#dana-agent-group')).toHaveCount(0);
-		await page.locator('#dana-agent-shortcut button').click();
-		await expect(page.locator('#dana-agent-group')).toBeVisible();
+		await expect(page.locator('#dana-channel-list')).toHaveCount(0);
+	});
+
+	test('the desktop sidebar collapses and opens again in the agent', async ({ page }) => {
+		await open(page, `/c/${PRIMARY}`);
+		await expect(page.locator('#dana-agent-sidebar')).toBeVisible();
+		const shell = page.locator('div[role="navigation"][data-state]');
+		await page.getByRole('button', { name: 'Close Sidebar' }).first().click();
+		await expect(shell).toHaveAttribute('data-state', 'false');
+		await page.getByRole('button', { name: 'Open Sidebar' }).first().click();
+		await expect(shell).toHaveAttribute('data-state', 'true');
+		await expect(page.locator('#dana-agent-sidebar')).toBeVisible();
 	});
 
 	test('nothing agent-related shows when the agent is not available', async ({ page }) => {
 		await open(page, '/', { agentAvailable: false });
 		await expect(page.locator('a#sidebar-new-chat-button')).toBeVisible();
 		await expect(page.locator('#dana-agent-shortcut')).toHaveCount(0);
-		await expect(page.locator('#dana-agent-group')).toHaveCount(0);
+		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
 	});
 
 	test('/agent goes to the primary conversation and /agent/workflows to Ongoing work', async ({ page }) => {
@@ -176,27 +241,76 @@ test.describe('phone tab bar', () => {
 		expect(box!.width).toBeGreaterThanOrEqual(44);
 	});
 
-	test('a Dana chat has the assistant menu with the other pages', async ({ page }) => {
+	test('the drawer of a Dana chat is the agent’s: main, channels and pages', async ({ page }) => {
 		await open(page, `/c/${PRIMARY}`);
-		await page.locator('#dana-assistant-menu-button').click();
-		const sheet = page.getByRole('dialog', { name: 'Dana menu' });
-		await expect(sheet).toBeVisible();
-		for (const name of ['Ongoing work', 'Memory', 'Tasks', 'Settings', 'Other conversations'])
-			await expect(sheet.getByText(name, { exact: true })).toBeVisible();
-		await sheet.getByRole('link', { name: 'Ongoing work' }).click();
-		await expect(page).toHaveURL(/\/agent\/work$/);
-		// A regular chat has no such button.
-		await page.goto(`/c/${REGULAR}`);
-		await expect(page.locator('#new-chat-button')).toHaveCount(1);
 		await expect(page.locator('#dana-assistant-menu-button')).toHaveCount(0);
+		// No New Chat in the agent's bar.
+		await expect(page.locator('nav .dana-topbar-button[aria-label="New Chat"]')).toHaveCount(0);
+		await page.getByRole('button', { name: 'Open Sidebar' }).first().click();
+		const nav = page.locator('#dana-agent-sidebar');
+		await expect(nav).toBeVisible();
+		for (const name of ['Main conversation', 'Ongoing work', 'Tasks', 'Memory', 'Settings'])
+			await expect(nav.getByText(name, { exact: true })).toBeVisible();
+		await nav.getByRole('link', { name: 'Fitness' }).click();
+		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
+		// The drawer closes.
+		await expect(page.locator('div[role="navigation"][data-state]')).toHaveAttribute('data-state', 'false');
+		// The bar names the channel.
+		await expect(page.locator('.dana-topbar-title').first()).toContainText('# Fitness');
+		// The tab bar marks the agent in a channel too.
+		await expect(page.locator('#dana-phone-tab-agent')).toHaveAttribute('aria-selected', 'true');
+		// A regular chat keeps Chat's drawer.
+		await page.goto(`/c/${REGULAR}`);
+		await page.getByRole('button', { name: 'Open Sidebar' }).first().click();
+		await expect(page.locator('a#sidebar-new-chat-button')).toBeVisible();
+		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
+	});
+});
+
+test.describe('channels and delegation', () => {
+	test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', 'desktop layout'));
+
+	test('Send to Dana can report in a channel', async ({ page }) => {
+		const sent: any[] = [];
+		await mockApp(page);
+		await page.route('**/api/v1/dana/delegations', (route) => {
+			if (route.request().method() !== 'POST') return route.fulfill({ status: 200, json: [] });
+			const body = JSON.parse(route.request().postData()!);
+			sent.push(body);
+			return route.fulfill({
+				status: 200,
+				json: {
+					id: 'd9', ...body, source_title: 'Travel', message_count: 1, files: [], dana_chat_id: 'linked-9',
+					status: 'queued', proposal_id: null, summary: null, error: null, created_at: 0, updated_at: 0
+				}
+			});
+		});
+		await page.goto(`/c/${REGULAR}`);
+		await page.getByRole('button', { name: 'Send to Dana' }).last().click();
+		const sheet = page.getByRole('dialog', { name: 'Send to Dana' });
+		await expect(sheet).toBeVisible();
+		await sheet.locator('#send-to-dana-channel').selectOption({ label: '# Fitness' });
+		await sheet.getByRole('textbox').fill('Add this to my training plan');
+		await sheet.getByRole('button', { name: 'Send to Dana' }).click();
+		await expect.poll(() => sent.length).toBe(1);
+		expect(sent[0].channel_id).toBe('ch-fitness');
+		expect(sent[0].mode).toBe('send');
+		// The linked chat does not show up in the agent's sidebar.
+		await page.goto(`/c/${PRIMARY}`);
+		await expect(page.locator('#dana-agent-sidebar')).not.toContainText('linked-9');
 	});
 
-	test('Other conversations opens the drawer with the agent group', async ({ page }) => {
-		await open(page, `/c/${PRIMARY}`);
-		await page.locator('#dana-assistant-menu-button').click();
-		await page.getByRole('dialog', { name: 'Dana menu' }).getByText('Other conversations').click();
-		await expect(page.locator('#dana-agent-group')).toBeVisible();
-		await expect(page.locator('#dana-agent-group').getByRole('link', { name: /Trip planning/ })).toBeVisible();
+	test('ongoing work says which channel it reports in', async ({ page }) => {
+		await open(page, '/agent/work', {
+			workflows: [
+				workflow({ id: 'wf-workout', name: 'Workout plan', channel: { id: 'ch-fitness', name: 'Fitness', chat_id: FITNESS } }),
+				workflow()
+			]
+		});
+		const cards = page.locator('[data-reports-in]');
+		await expect(cards.first()).toContainText('# Fitness');
+		await expect(cards.first().getByRole('link', { name: '# Fitness' })).toHaveAttribute('href', `/c/${FITNESS}`);
+		await expect(cards.nth(1)).toContainText('Main conversation');
 	});
 });
 
@@ -305,16 +419,19 @@ test.describe('RTL (fa-IR)', () => {
 			expect(chatBox!.x).toBeGreaterThan(agentBox!.x);
 			await expect(page.locator('[data-workflow-result]')).toContainText('انجام شد');
 			await page.screenshot({ path: join(SHOTS, 'mobile-tabbar-fa.png') });
-			await page.locator('#dana-assistant-menu-button').click();
-			await expect(page.getByRole('dialog', { name: 'منوی دانا' })).toBeVisible();
-			await page.screenshot({ path: join(SHOTS, 'mobile-assistant-menu-fa.png') });
+			await page.getByRole('button', { name: 'باز کردن نوار کناری' }).first().click();
+			const nav = page.locator('#dana-agent-sidebar');
+			await expect(nav).toContainText('گفتگوی اصلی');
+			await expect(nav).toContainText('کانال‌ها');
+			await page.screenshot({ path: join(SHOTS, 'mobile-agent-drawer-fa.png') });
 		} else {
-			const shortcut = page.locator('#dana-agent-shortcut');
-			await expect(shortcut).toContainText('دانا');
-			await expect(page.locator('#dana-agent-group')).toContainText('کارهای در جریان');
-			const sidebar = await page.locator('#dana-agent-group').boundingBox();
+			const nav = page.locator('#dana-agent-sidebar');
+			await expect(nav).toContainText('گفتگوی اصلی');
+			await expect(nav).toContainText('کارهای در جریان');
+			await expect(nav.getByRole('link', { name: 'Fitness' })).toBeVisible();
+			const sidebar = await nav.boundingBox();
 			expect(sidebar!.x).toBeGreaterThan(640); // the sidebar is on the right
-			await page.screenshot({ path: join(SHOTS, 'desktop-sidebar-fa.png') });
+			await page.screenshot({ path: join(SHOTS, 'desktop-agent-sidebar-fa.png') });
 		}
 	});
 
@@ -343,8 +460,6 @@ test.describe('RTL (fa-IR)', () => {
 });
 
 test.describe('agent experience', () => {
-	const regenerate = (page: Page) => page.locator('button.regenerate-response-button');
-	const edit = (page: Page) => page.locator('button.edit-user-message-button');
 
 	test('the agent conversation has no model picker, regenerate or edit', async ({ page }) => {
 		await open(page, `/c/${PRIMARY}`);

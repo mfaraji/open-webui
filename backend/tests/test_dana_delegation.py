@@ -163,6 +163,7 @@ async def start_and_wait(app, user, chat, **kwargs):
         scope=kwargs.pop('scope', 'reply'),
         mode=kwargs.pop('mode', 'send'),
         instruction=kwargs.pop('instruction', 'Turn the follow-ups into tasks'),
+        channel_id=kwargs.pop('channel_id', None),
     )
     await asyncio.gather(*list(dana_delegation._running))
     return await DanaDelegations.get_by_id(delegation.id)
@@ -293,5 +294,32 @@ def test_a_run_cut_off_by_a_restart_is_marked_failed():
         await DanaDelegations.fail_stale(1)
         d = await DanaDelegations.get_by_id(d.id)
         assert d.status == 'failed' and d.error == 'interrupted'
+
+    run(go())
+
+
+def test_work_sent_for_a_channel_reports_there_and_its_chat_stays_linked(monkeypatch):
+    from open_webui.models.chat_messages import ChatMessages
+    from open_webui.utils import dana_channels
+
+    async def go():
+        user = await new_user()
+        chat = await new_source_chat(user.id)
+        app = FakeApp()
+        monkeypatch.setattr(dana_actions, '_app', lambda: app)
+        fitness = await dana_channels.create(app, None, user, 'Fitness')
+        d = await start_and_wait(app, user, chat, channel_id=fitness.id)
+        assert d.status == 'done' and d.context['channel_id'] == fitness.id
+        notes = [
+            m for m in (await ChatMessages.get_messages_map_by_chat_id(fitness.chat_id) or {}).values()
+            if (m.get('meta') or {}).get('dana', {}).get('delegation_note')
+        ]
+        assert len(notes) == 1
+        note = notes[0]['meta']['dana']['delegation_note']
+        assert note['delegation_id'] == d.id and note['dana_chat_id'] == d.dana_chat_id
+        # Another person's channel cannot be named.
+        other = await new_user()
+        with pytest.raises(LookupError):
+            await start_and_wait(app, other, await new_source_chat(other.id), channel_id=fitness.id)
 
     run(go())

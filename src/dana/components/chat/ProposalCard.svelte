@@ -53,7 +53,8 @@
 		event_create: 'calendar',
 		event_update: 'rename',
 		event_delete: 'trash',
-		integration_call: 'send'
+		integration_call: 'send',
+		channel_delete: 'trash'
 	} as const;
 
 	const take = (next: DanaProposal) => {
@@ -160,7 +161,7 @@
 	const viewLabel = (item: ProposalItem) =>
 		item.kind === 'task'
 			? tr('View in Tasks')
-			: item.kind === 'integration_call'
+			: item.kind === 'integration_call' || item.kind === 'channel_delete'
 				? tr('View ongoing work')
 				: tr('View in Calendar');
 </script>

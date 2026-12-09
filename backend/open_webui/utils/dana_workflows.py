@@ -221,6 +221,35 @@ def is_agent_workflow(automation, user_id: Optional[str] = None) -> bool:
     )
 
 
+async def _channel_names(user_id: str) -> dict:
+    from open_webui.models.dana import DanaChannels
+
+    return {row.id: {'id': row.id, 'name': row.name, 'chat_id': row.chat_id} for row in await DanaChannels.list(user_id)}
+
+
+async def channel_of(automation):
+    """The workflow's channel, or None (the main conversation): also None once that channel is gone."""
+    from open_webui.models.dana import DanaChannels
+
+    channel_id = workflow_meta(automation).get('channel_id')
+    return await DanaChannels.get(automation.user_id, channel_id) if channel_id else None
+
+
+async def _channel_for(user_id: str, ref: Optional[str], chat_id: Optional[str]) -> Optional[str]:
+    """The channel id to store: `ref` names one ("main" for none); without it, the channel of the
+    conversation the workflow is being set up in, if that is a channel."""
+    from open_webui.utils import dana_channels
+
+    if ref is not None and str(ref).strip():
+        try:
+            row = await dana_channels.resolve(user_id, ref)
+        except LookupError as e:
+            raise WorkflowError(str(e))
+        return row.id if row else None
+    row = await dana_channels.of_chat(user_id, chat_id)
+    return row.id if row else None
+
+
 async def get_workflow(user_id: str, id: str):
     from open_webui.models.automations import Automations
 
@@ -281,6 +310,7 @@ async def views(rows, tz: Optional[str] = None) -> list[dict]:
     from open_webui.models.dana import DanaWorkflowExecutions
 
     latest = await AutomationRuns.get_latest_batch([row.id for row in rows])
+    channel_names = await _channel_names(rows[0].user_id) if rows else {}
     running = {row.id: await DanaWorkflowExecutions.get_running(row.id) for row in rows}
     run_by_id = {run.id: view for run, view in zip(latest.values(), await _run_views(list(latest.values())))}
     out = []
@@ -301,6 +331,7 @@ async def views(rows, tz: Optional[str] = None) -> list[dict]:
                 'next_run_at': _seconds(row.next_run_at) if row.is_active else None,
                 'next_run_local': _local_iso(row.next_run_at, tz) if row.is_active else None,
                 'tools': meta.get('tools') or [],
+                'channel': channel_names.get(meta.get('channel_id')),
                 'deliver': destination_of(row),
                 'deliver_text': DESTINATION_TEXT[destination_of(row)],
                 'running': bool(running.get(row.id)),
@@ -395,8 +426,10 @@ async def create(
     deliver: str = 'conversation',
     confirm_new: bool = False,
     chat_id: Optional[str] = None,
+    channel: Optional[str] = None,
 ) -> dict:
-    """Make an agent workflow; only the agent itself may (it must be acting in this request)."""
+    """Make an agent workflow; only the agent itself may (it must be acting in this request). It belongs to
+    `channel` if named, else to the channel it is set up in, else to the main conversation."""
     from open_webui.models.automations import AutomationData, AutomationForm, Automations
     from open_webui.utils.automations import schedule_next_run
     from open_webui.utils.dana_context import AGENT as AGENT_ACTOR, actor
@@ -414,6 +447,7 @@ async def create(
     await validate_rrule(rrule, tz=user.timezone)
     tools = await check_tools(user, tools)
     deliver = clean_destination(deliver)
+    channel_id = await _channel_for(user_id, channel, chat_id)
     if not confirm_new:
         duplicate = await find_duplicate(user_id, name, objective, rrule)
         if duplicate is not None:
@@ -429,6 +463,7 @@ async def create(
             'tools': tools,
             'deliver': deliver,
             'created_in_chat': chat_id,
+            'channel_id': channel_id,
         },
     }
     form = AutomationForm(
@@ -491,6 +526,7 @@ async def update(
     schedule: Optional[dict] = None,
     tools: Optional[list] = None,
     deliver: Optional[str] = None,
+    channel: Optional[str] = None,
 ) -> dict:
     from open_webui.utils.recurrence import validate_rrule
 
@@ -507,6 +543,8 @@ async def update(
         wf['tools'] = await check_tools(user, tools)
     if deliver is not None:
         wf['deliver'] = clean_destination(deliver)
+    if channel is not None and str(channel).strip():
+        wf['channel_id'] = await _channel_for(user_id, channel, None)
     rrule = None
     if schedule is not None:
         wf['schedule'] = clean_schedule(schedule)
@@ -568,6 +606,17 @@ async def stop(user_id: str, id: str) -> dict:
         automation = await _save(automation, meta=meta, is_active=False, tz=user.timezone)
         await _emit(user_id)
     return await describe(automation, user.timezone)
+
+
+async def set_channel(user_id: str, id: str, channel_id: Optional[str]) -> None:
+    """Point a workflow at a channel (None: the main conversation); nothing else changes."""
+    automation = await _require(user_id, id)
+    meta = dict(automation.meta or {})
+    wf = workflow_meta(automation)
+    wf['channel_id'] = channel_id
+    meta[META_KEY] = wf
+    await _save(automation, meta=meta, tz=(await _user(user_id)).timezone)
+    await _emit(user_id)
 
 
 async def run_now(app, user_id: str, id: str, key: Optional[str] = None) -> dict:
@@ -1123,8 +1172,8 @@ async def call_integration(user_id: str, server_id: str, tool: str, arguments: d
 
 DESTINATIONS = ('conversation', 'conversation_silent', 'origin', 'notification')
 DESTINATION_TEXT = {
-    'conversation': 'a result card in your main conversation with the agent, and a phone notification',
-    'conversation_silent': 'a result card in your main conversation with the agent, without a notification',
+    'conversation': 'a result card in its channel (the main conversation if it has none), and a phone notification',
+    'conversation_silent': 'a result card in its channel (the main conversation if it has none), without a notification',
     'origin': 'a result card in the conversation where it was set up, and a phone notification',
     'notification': 'a phone notification only; the full result stays in the run',
 }
@@ -1209,70 +1258,35 @@ async def _card_chat(app, user, automation, destination: str) -> str:
         origin = workflow_meta(automation).get('created_in_chat')
         if origin and await is_agent_chat(user.id, origin):
             return origin
+    channel = await channel_of(automation)
+    if channel is not None:
+        return channel.chat_id
     return await ensure_primary(app, None, user)
 
 
 async def post_card(app, user, automation, run, summary: str, chat_id: Optional[str] = None) -> tuple[str, str]:
-    """Append the result card at the end of an agent conversation (the main one by default), once per run;
-    returns (chat_id, message_id)."""
-    from open_webui.models.chat_messages import ChatMessages
-    from open_webui.models.chats import Chats
-    from open_webui.utils.subagents import _parent_locks
+    """Append the result card at the end of an agent conversation (its channel, else the main one), once per
+    run; returns (chat_id, message_id)."""
+    from open_webui.utils.dana_channels import post_note
 
     chat_id = chat_id or await _card_chat(app, user, automation, 'conversation')
-    await _wait_for_quiet(app, chat_id)
-    message_id = card_message_id(run.id)
-    async with _parent_locks.setdefault(chat_id, asyncio.Lock()):
-        async with Chats._chat_transaction(chat_id) as (session, chat):
-            if not chat or chat.user_id != user.id:
-                raise LookupError('The conversation is gone')
-            messages = await ChatMessages.get_messages_map_by_chat_id(chat_id, db=session) or {}
-            if message_id in messages:
-                return chat_id, message_id  # posted by an earlier attempt
-            current_id = chat.current_message_id
-            parent_id = Chats._last_descendant_id(messages, current_id) if current_id in messages else None
-            now = int(time.time())
-            message = {
-                'id': message_id,
-                'parentId': parent_id,
-                'childrenIds': [],
-                'role': 'assistant',
-                'content': summary,
-                'done': True,
-                'model': DANA_MODEL_ID,
-                'timestamp': now,
-                'meta': {
-                    'dana': {
-                        'workflow_result': {
-                            'automation_id': automation.id,
-                            'name': automation.name,
-                            'run_id': run.id,
-                            'run_chat_id': run.chat_id,
-                            'status': run.status,
-                            'error': run.error,
-                        }
-                    }
-                },
+    return await post_note(
+        app,
+        user,
+        chat_id,
+        card_message_id(run.id),
+        summary,
+        {
+            'workflow_result': {
+                'automation_id': automation.id,
+                'name': automation.name,
+                'run_id': run.id,
+                'run_chat_id': run.chat_id,
+                'status': run.status,
+                'error': run.error,
             }
-            chat.current_message_id = message_id
-            chat.updated_at = now
-            await ChatMessages.upsert_message(message_id, chat_id, user.id, message, db=session)
-            if parent_id:
-                parent = messages[parent_id]
-                parent.setdefault('childrenIds', []).append(message_id)
-                await ChatMessages.upsert_message(parent_id, chat_id, parent.get('user_id') or user.id, parent, db=session)
-    try:
-        from open_webui.socket.main import sio
-
-        for event_type in ('chat:list', 'chat:reload'):
-            await sio.emit(
-                'events',
-                {'chat_id': chat_id, 'message_id': message_id, 'data': {'type': event_type}},
-                room=f'user:{user.id}',
-            )
-    except Exception:
-        log.debug('Could not tell the app about the workflow result', exc_info=True)
-    return chat_id, message_id
+        },
+    )
 
 
 def _push_text(user, automation, run, summary: str) -> tuple[str, str]:
