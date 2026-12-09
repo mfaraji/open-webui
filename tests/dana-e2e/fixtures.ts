@@ -8,6 +8,8 @@ const appConfig = JSON.parse(readFileSync(join(__dirname, 'app-config.json'), 'u
 export const PRIMARY = 'primary-chat-1';
 export const REGULAR = 'regular-chat-1';
 export const FITNESS = 'channel-chat-fitness';
+/** The chat a Send to Dana ran in: the agent's, reached from its hand-off card, never listed. */
+export const WORK = 'work-chat-1';
 const NOW = Math.floor(Date.now() / 1000);
 
 export type Workflow = Record<string, any>;
@@ -41,6 +43,10 @@ export type Options = {
 	agentName?: string;
 	workflows?: Workflow[];
 	channels?: Channel[];
+	/** Chat's history, as the server lists it: only regular chats (the agent's are filtered out there). */
+	history?: boolean;
+	/** Milliseconds before chat bodies arrive, to see what shows before a deep-linked chat has loaded. */
+	slowChats?: number;
 };
 
 export type Channel = Record<string, any>;
@@ -284,6 +290,35 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 		)
 	);
 	await page.route('**/api/v1/chats/*/**', (route) => json(route, {}));
+
+	// Work sent to the agent: its chat, slow when asked, so the sidebar must not wait for it.
+	await page.route(`**/api/v1/chats/${WORK}`, async (route) => {
+		if (options.slowChats) await new Promise((resolve) => setTimeout(resolve, options.slowChats));
+		return json(
+			route,
+			chatBody(WORK, 'Plan the trip', [
+				{ id: 'w1', role: 'user', content: 'Book the train for Isfahan', models: ['dana'] },
+				{ id: 'w2', role: 'assistant', model: 'dana', content: 'Train options for Friday are ready.' }
+			])
+		);
+	});
+	// Which experience a chat opens in, as the server classifies it.
+	await page.route(
+		(url) => /^\/api\/v1\/dana\/chats\/[^/]+\/experience$/.test(url.pathname),
+		(route) => {
+			const id = new URL(route.request().url()).pathname.split('/')[5];
+			mock.calls.push(`GET /dana/chats/${id}/experience`);
+			const agent = id === PRIMARY || id === WORK || mock.channels.some((c) => c.chat_id === id);
+			return json(route, { experience: agent ? 'agent' : 'chat' });
+		}
+	);
+	if (options.history) {
+		const listed = [{ id: REGULAR, title: 'Travel', updated_at: NOW, created_at: NOW - 3600, last_read_at: NOW }];
+		await page.route(
+			(url) => url.pathname === '/api/v1/chats/' || url.pathname === '/api/v1/chats/list',
+			(route) => json(route, new URL(route.request().url()).searchParams.get('page') === '1' ? listed : [])
+		);
+	}
 
 	// Workflows: stateful, so a pause shows up in the next list.
 	await page.route((url) => url.pathname.startsWith('/api/v1/dana/workflows'), (route) => {

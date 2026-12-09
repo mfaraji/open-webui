@@ -536,30 +536,35 @@ class DanaAgentsTable:
             return await db.scalar(select(DanaAgent.primary_chat_id).where(DanaAgent.user_id == user_id))
 
 
-def dana_chat_ids_select(user_id: str):
-    """The user's Dana chats as a subquery: the primary one, its channels, the ones made by Send/Continue
-    with Dana and the ones the agent's workflows ran in."""
+def dana_chat_ids_select(user_id: str | None):
+    """The personal agent's conversations as a subquery: the main one, its channels, the ones made by Send
+    or Continue with the agent and the ones its workflows ran in. These belong to the agent experience and
+    never to Chat. `user_id=None` covers every account (for queries that reach other people's chats)."""
     from open_webui.models.automations import Automation, AutomationRun
     from open_webui.utils.dana_scope import AGENT, SCOPE_KEY
-    from sqlalchemy import union
+    from sqlalchemy import true, union
 
+    mine = lambda column: column == user_id if user_id is not None else true()
     return union(
-        select(DanaAgent.primary_chat_id).where(
-            DanaAgent.user_id == user_id, DanaAgent.primary_chat_id.is_not(None)
-        ),
-        select(DanaDelegation.dana_chat_id).where(
-            DanaDelegation.user_id == user_id, DanaDelegation.dana_chat_id.is_not(None)
-        ),
-        select(DanaChannel.chat_id).where(DanaChannel.user_id == user_id),
+        select(DanaAgent.primary_chat_id).where(mine(DanaAgent.user_id), DanaAgent.primary_chat_id.is_not(None)),
+        select(DanaDelegation.dana_chat_id).where(mine(DanaDelegation.user_id), DanaDelegation.dana_chat_id.is_not(None)),
+        select(DanaChannel.chat_id).where(mine(DanaChannel.user_id)),
         # Chats that the agent's workflows ran in.
         select(AutomationRun.chat_id)
         .join(Automation, Automation.id == AutomationRun.automation_id)
         .where(
-            Automation.user_id == user_id,
+            mine(Automation.user_id),
             AutomationRun.chat_id.is_not(None),
             Automation.meta[SCOPE_KEY].as_string() == AGENT,
         ),
     )
+
+
+def chat_only(user_id: str | None):
+    """Filter for Chat's lists and search: a chat that is not one of the agent's conversations."""
+    from open_webui.models.chats import Chat
+
+    return Chat.id.not_in(dana_chat_ids_select(user_id))
 
 
 DanaAgents = DanaAgentsTable()

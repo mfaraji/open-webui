@@ -12,11 +12,10 @@
 	import { page } from '$app/stores';
 	import { mobile, showSidebar } from '$lib/stores';
 	import Icon from '$dana/components/ui/Icon.svelte';
-	import { openPrimaryConversation } from '$dana/lib/openPrimary';
-	import { danaAgent, displayAgentName, openChatIsDana } from '$dana/lib/stores/agent';
-	import { channelChatIds } from '$dana/lib/stores/channels';
+	import { openAgentExperience } from '$dana/lib/openPrimary';
+	import { activeExperience } from '$dana/lib/stores/activeExperience';
+	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import {
-		activePhoneTab,
 		chatTabTarget,
 		isTextEntry,
 		lastRegularChat,
@@ -34,11 +33,7 @@
 	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: visible =
 		$mobile && !!$danaAgent?.available && showsPhoneTabBar(path) && !typing && !$showSidebar;
-	$: active = activePhoneTab(path, {
-		isDana: $openChatIsDana,
-		primaryChatId: $danaAgent?.primary_chat_id,
-		channelChatIds: $channelChatIds
-	});
+	$: active = $activeExperience;
 
 	// The shell's bottom padding is tied to this class (see the style block).
 	$: if (typeof document !== 'undefined') {
@@ -79,7 +74,7 @@
 		if (opening) return;
 		opening = true;
 		try {
-			await openPrimaryConversation();
+			await openAgentExperience();
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : String(error));
 		} finally {

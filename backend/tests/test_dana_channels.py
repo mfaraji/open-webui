@@ -54,7 +54,7 @@ def test_a_channel_is_one_more_conversation_with_the_same_agent():
         assert chat.chat['meta']['dana'] == {'channel': True}
         # It is the agent's conversation (so the agent may act in it) and stays out of Chat's list.
         assert await dana_context.is_agent_chat(user.id, fitness.chat_id)
-        listed = await Chats.get_chat_title_id_list_by_user_id(user.id, exclude_dana=True)
+        listed = await Chats.get_chat_title_id_list_by_user_id(user.id)
         assert fitness.chat_id not in {c.id for c in listed} and main not in {c.id for c in listed}
         # Names are unique (case and a leading # ignored) and the main conversation's names are taken.
         for bad in ('fitness', '#FITNESS', 'main', '', 'x' * 61, 'a{b}'):

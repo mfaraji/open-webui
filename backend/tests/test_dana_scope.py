@@ -190,7 +190,7 @@ def test_chats_the_agents_workflows_ran_in_stay_out_of_the_chat_tab():
         await AutomationRuns.insert(workflow.id, 'success', chat_id=chats[0].id)
         await AutomationRuns.insert(chat_automation.id, 'success', chat_id=chats[1].id)
 
-        listed = {c.id for c in await Chats.get_chat_title_id_list_by_user_id(user.id, exclude_dana=True)}
+        listed = {c.id for c in await Chats.get_chat_title_id_list_by_user_id(user.id)}
         assert listed == {chats[1].id, chats[2].id}
 
     run(go())

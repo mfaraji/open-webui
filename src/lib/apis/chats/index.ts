@@ -208,7 +208,6 @@ export const getChatList = async (
 		sortBy?: 'updated_at' | 'created_at';
 		status?: 'active' | 'archived' | 'all';
 		limit?: number;
-		excludeDana?: boolean; // dana-hook
 	} = {}
 ) => {
 	let error = null;
@@ -217,8 +216,6 @@ export const getChatList = async (
 	if (page !== null) {
 		searchParams.append('page', `${page}`);
 	}
-
-	if (view.excludeDana) searchParams.append('exclude_dana', 'true'); // dana-hook
 
 	if (view.limit) {
 		searchParams.append('limit', `${view.limit}`);
