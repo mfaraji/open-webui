@@ -63,6 +63,18 @@ class SystemData(NotificationData):
     message: str = Field(min_length=1, max_length=2000)
 
 
+# Dana: proposals waiting for approval, and what happened when they were applied.
+class DanaApprovalData(NotificationData):
+    title: str = Field(max_length=200)
+    count: int
+
+
+class DanaDoneData(NotificationData):
+    title: str = Field(max_length=200)
+    done: int
+    failed: int
+
+
 DATA_TYPES = {
     'comment.created': NotificationData,
     'comment.replied': NotificationData,
@@ -73,6 +85,8 @@ DATA_TYPES = {
     'calendar.alert': ReminderData,
     'automation.run_failed': NotificationData,
     'system.announcement': SystemData,
+    'dana.approval_needed': DanaApprovalData,  # Dana
+    'dana.actions_done': DanaDoneData,  # Dana
 }
 
 

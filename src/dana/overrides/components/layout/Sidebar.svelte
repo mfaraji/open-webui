@@ -115,6 +115,7 @@
 	import PinnedModelList from '$lib/components/layout/Sidebar/PinnedModelList.svelte';
 	import PinnedNoteList from '$lib/components/layout/Sidebar/PinnedNoteList.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
+	import TasksIcon from '$dana/components/icons/TasksIcon.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CodeIcon from '$lib/components/layout/Sidebar/icons/Code.svelte';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
@@ -135,7 +136,7 @@
 	import MoreHorizontalIcon from '$lib/components/layout/Sidebar/icons/MoreHorizontal.svelte';
 	import MobileSwipePanel from '$lib/components/common/MobileSwipePanel.svelte';
 
-	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace', 'automations'];
+	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace', 'automations', 'tasks'];
 
 	let scrollTop = 0;
 
@@ -372,6 +373,8 @@
 					$config?.features?.enable_calendar &&
 					($user?.role === 'admin' || $user?.permissions?.features?.calendar)
 				);
+			case 'tasks':
+				return true;
 			case 'playground':
 				return $user?.role === 'admin';
 			default:
@@ -385,6 +388,7 @@
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
 			calendar: { label: $i18n.t('Calendar'), href: '/calendar', iconType: 'calendar' },
+			tasks: { label: $i18n.t('Tasks'), href: '/tasks', iconType: 'tasks' },
 			playground: { label: $i18n.t('Playground'), href: '/playground', iconType: 'playground' }
 		};
 		return items[id];
@@ -394,6 +398,7 @@
 		notes: '/notes',
 		workspace: '/workspace',
 		calendar: '/calendar',
+		tasks: '/tasks',
 		automations: '/automations',
 		playground: '/playground'
 	};
@@ -1395,6 +1400,8 @@
 												<ClockIcon className="size-4" strokeWidth="1.5" />
 											{:else if itemId === 'calendar'}
 												<CalendarIcon className="size-4" strokeWidth="1.5" />
+											{:else if itemId === 'tasks'}
+												<TasksIcon className="size-4" strokeWidth="1.5" />
 											{:else if itemId === 'playground'}
 												<CodeIcon className="size-4" strokeWidth="1.5" />
 											{/if}
@@ -2189,6 +2196,8 @@
 													<ClockIcon className="size-4" strokeWidth="1.5" />
 												{:else if itemId === 'calendar'}
 													<CalendarIcon className="size-4" strokeWidth="1.5" />
+												{:else if itemId === 'tasks'}
+													<TasksIcon className="size-4" strokeWidth="1.5" />
 												{:else if itemId === 'playground'}
 													<CodeIcon className="size-4" strokeWidth="1.5" />
 												{/if}

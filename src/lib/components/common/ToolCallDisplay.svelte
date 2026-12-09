@@ -27,6 +27,8 @@
 	} from '$lib/components/chat/Messages/agentViews';
 	import { toolCallLabel } from '$lib/components/chat/Messages/builtinToolLabels';
 	import { settings } from '$lib/stores';
+	import ProposalCard from '$dana/components/chat/ProposalCard.svelte'; // dana-hook
+	import { PROPOSAL_TOOL_NAME, parseProposalId } from '$dana/lib/proposalFormat'; // dana-hook
 
 	export let id: string = '';
 	export let attributes: {
@@ -169,6 +171,8 @@
 	$: isActive = isPreparing || isExecuting;
 	$: isError = attributes?.status === 'failed' || (isDone && isToolResultError(result));
 	$: toolName = view ? agentViewName(view) : attributes.name;
+	$: danaProposalId = // dana-hook: approval card for propose_actions; an error result keeps the plain display
+		isDone && !isError && attributes?.name === PROPOSAL_TOOL_NAME ? parseProposalId(result) : null;
 	// Literal keys so the i18n parser picks them up.
 	const viewText = (kind: AgentView['kind'], done: boolean, NAME: string) => {
 		switch (kind) {
@@ -514,6 +518,8 @@
 			</div>
 		{/if}
 	{/if}
+
+	{#if danaProposalId}<ProposalCard proposalId={danaProposalId} />{/if} <!-- dana-hook: approval card -->
 
 	<!-- Files display (images etc.) when done -->
 	{#if isDone}

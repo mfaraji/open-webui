@@ -77,8 +77,15 @@
 	import OutputEditView from '$lib/components/chat/Messages/OutputEditView.svelte';
 	import { getOutputText, replaceOutputMessageText, type OutputItem } from '$lib/components/chat/Messages/structuredOutput';
 	import { getChatContext } from '$lib/components/chat/context';
+	import { chatId as openChatId } from '$lib/stores';
+	import { isSavedChatId } from '$lib/utils/chatId';
+	import IconButton from '$dana/components/common/IconButton.svelte';
+	import Icon from '$dana/components/ui/Icon.svelte';
+	import DelegationCards from '$dana/components/chat/DelegationCards.svelte';
+	import { canSendToDana } from '$dana/lib/chat/handoff';
+	import { delegations, requestSendToDana } from '$dana/lib/stores/delegations';
 
-	const { audioQueue, models } = getChatContext();
+	const { audioQueue, models, temporary } = getChatContext();
 
 	interface MessageType {
 		user_id?: string;
@@ -272,6 +279,21 @@
 
 	let edit = false;
 	let moreOpen = false;
+
+	// Send to Dana: saved chats only, never on Dana's own replies or inside a hand-off chat.
+	$: canSendReply =
+		message.done &&
+		!readOnly &&
+		chatId === $openChatId &&
+		canSendToDana({
+			chatId,
+			saved: isSavedChatId(chatId),
+			temporary: !!$temporary,
+			models: $models,
+			history,
+			messageId: message.id,
+			linked: $delegations.some((item) => item.dana_chat_id === chatId)
+		});
 	let editButtonElement: HTMLButtonElement;
 	let editedContent = '';
 	let editedOutput: any[] | null = null;
@@ -1401,6 +1423,20 @@
 									</Tooltip>
 								{/if}
 
+								{#if canSendReply}
+									<!-- Send to Dana. Phones: the first action revealed by More (see .dana-send-to-dana). -->
+									<IconButton
+										size="sm"
+										label={$i18n.t('Send to Dana')}
+										className="dana-secondary dana-send-to-dana {isLastMessage || ($settings?.highContrastMode ?? false)
+											? 'visible'
+											: 'hover-reveal'}"
+										on:click={() => requestSendToDana({ chatId, messageId: message.id, scope: 'reply' })}
+									>
+										<Icon name="handoff" size={16} strokeWidth={1.6} directional />
+									</IconButton>
+								{/if}
+
 								{#if $user && message.done && forkHandler && ($user?.role === 'admin' || ($user?.permissions?.chat?.import ?? true)) && $visibleControls['chat.fork']}
 									<Tooltip content={$i18n.t('Fork chat')} placement="bottom">
 										<button
@@ -1846,6 +1882,8 @@
 							/>
 						{/key}
 					{/if}
+
+					{#if chatId}<DelegationCards {chatId} messageId={message.id} />{/if}
 
 					{#if (isLastMessage || (canBranch && ($settings?.keepFollowUpPrompts ?? false))) && message.done && !readOnly && (message?.followUps ?? []).length > 0}
 						<div class="my-2.5" in:fade={{ duration: 100 }}>
