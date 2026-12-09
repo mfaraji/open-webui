@@ -1,5 +1,4 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
-import type { AutomationResponse } from '$lib/apis/automations';
 
 const BASE_URL = `${WEBUI_API_BASE_URL}/dana`;
 
@@ -300,13 +299,87 @@ export const setAgentAdminConfig = async (
 		})
 	);
 
-/** The agent's workflows: automations with the agent scope (the Automations page lists only Chat's). */
+export type WorkflowStatus = 'active' | 'paused' | 'ended';
+export type WorkflowFilter = WorkflowStatus | 'all';
+
+/** The structured schedule the server builds the repeat rule from (times are in the person's timezone). */
+export type WorkflowSchedule = {
+	type: 'once' | 'hourly' | 'daily' | 'weekly' | 'monthly';
+	/** `HH:MM`. */
+	at?: string;
+	/** `mo`, `tu`, `we`, `th`, `fr`, `sa`, `su`. */
+	days?: string[];
+	day_of_month?: number;
+	interval?: number;
+	/** `YYYY-MM-DD`. */
+	start_date?: string;
+	end_date?: string;
+	count?: number;
+};
+
+export type WorkflowDelivery = {
+	card_status: 'posted' | 'failed' | null;
+	push_status: 'sent' | 'failed' | 'no_device' | 'skipped' | null;
+};
+
+export type WorkflowRun = {
+	id: string;
+	status: 'success' | 'error';
+	error: string | null;
+	chat_id: string | null;
+	/** Seconds since the epoch. */
+	created_at: number;
+	summary: string;
+	delivery: WorkflowDelivery | null;
+};
+
+/** One of the agent's ongoing workflows. Times are seconds since the epoch. */
+export type AgentWorkflow = {
+	id: string;
+	name: string;
+	objective: string;
+	status: WorkflowStatus;
+	failing: boolean;
+	schedule: WorkflowSchedule | null;
+	rrule: string;
+	next_run_at: number | null;
+	last_run: WorkflowRun | null;
+	created_at: number;
+	updated_at: number;
+};
+
+export type WorkflowAction = 'pause' | 'resume' | 'run' | 'stop';
+
 export const listAgentWorkflows = async (
 	token: string,
-	page = 1
-): Promise<{ items: AutomationResponse[]; total: number }> =>
+	status: WorkflowFilter = 'all'
+): Promise<AgentWorkflow[]> =>
 	parse(
-		await fetch(`${WEBUI_API_BASE_URL}/automations/list?scope=agent&view=mine&page=${page}`, {
+		await fetch(`${BASE_URL}/workflows?status=${encodeURIComponent(status)}`, {
+			headers: headers(token)
+		})
+	);
+
+export const listWorkflowRuns = async (
+	token: string,
+	id: string,
+	limit = 10
+): Promise<WorkflowRun[]> =>
+	parse(
+		await fetch(`${BASE_URL}/workflows/${encodeURIComponent(id)}/runs?limit=${limit}`, {
+			headers: headers(token)
+		})
+	);
+
+/** Pause, resume, stop or start a run of one workflow; answers with the workflow (a run happens in the background). */
+export const actOnWorkflow = async (
+	token: string,
+	id: string,
+	action: WorkflowAction
+): Promise<AgentWorkflow> =>
+	parse(
+		await fetch(`${BASE_URL}/workflows/${encodeURIComponent(id)}/${action}`, {
+			method: 'POST',
 			headers: headers(token)
 		})
 	);

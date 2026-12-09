@@ -108,6 +108,7 @@ async def get_accessible_automation(id: str, user, permission: str, db: AsyncSes
             status_code=status.HTTP_404_NOT_FOUND,
             detail=ERROR_MESSAGES.NOT_FOUND,
         )
+    __import__('open_webui.utils.dana_scope', fromlist=['_']).refuse_agent(automation)  # dana-hook: Chat routes only
     return automation
 
 
@@ -230,7 +231,7 @@ async def get_automation_items(
     folder_id: Optional[str] = None,
     page: Optional[int] = 1,
     view: Literal['all', 'mine', 'shared'] = 'all',
-    scope: Literal['chat', 'agent', 'all'] = 'chat',  # dana-hook: each tab lists its own
+    scope: Literal['chat'] = 'chat',  # dana-hook: Chat automations only; the agent's are under /dana/workflows
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -333,6 +334,7 @@ async def create_new_automation(
         form_data.data.target.chat_id = None
         form_data.data.target.thread_id = None
     await check_automation_triggers(form_data, user, db, is_create=True)
+    __import__('open_webui.utils.dana_scope', fromlist=['_']).check_create(form_data)  # dana-hook
 
     tz = user.timezone
     next_run_at = await schedule_next_run(form_data.data.model_dump(), tz=tz)
@@ -492,6 +494,7 @@ async def regenerate_automation_token(
     await check_automations_permission(request, user)
     automation = await Automations.get_by_id(id, db=db)
     check_automation_access(automation, user)
+    __import__('open_webui.utils.dana_scope', fromlist=['_']).refuse_agent(automation)  # dana-hook
     if not await can_use_automation_webhooks(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.UNAUTHORIZED)
     updated = await Automations.regenerate_webhook_token(id, db=db)

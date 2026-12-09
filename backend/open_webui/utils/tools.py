@@ -979,7 +979,9 @@ async def get_builtin_tools(
         and await has_user_permission('automations')
     ):
         builtin_functions.extend(
-            [create_automation, update_automation, list_automations, toggle_automation, delete_automation]
+            __import__('open_webui.tools.dana_workflow_tools', fromlist=['_']).WORKFLOW_TOOLS  # dana-hook: the agent's own workflow tools
+            if is_builtin_tool_enabled('dana', False)  # dana-hook
+            else [create_automation, update_automation, list_automations, toggle_automation, delete_automation]
         )
 
     # Calendar tools - search/create/update/delete events

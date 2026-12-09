@@ -82,6 +82,8 @@
 	import IconButton from '$dana/components/common/IconButton.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import DelegationCards from '$dana/components/chat/DelegationCards.svelte';
+	import WorkflowResultCard from '$dana/components/chat/WorkflowResultCard.svelte';
+	import { workflowResultOf } from '$dana/lib/agentWork';
 	import { canSendToDana } from '$dana/lib/chat/handoff';
 	import { delegations, requestSendToDana } from '$dana/lib/stores/delegations';
 	import { danaAgent, danaAgentName, displayAgentName } from '$dana/lib/stores/agent';
@@ -995,6 +997,14 @@
 									</div>
 								</div>
 							</div>
+						{/if}
+
+						{#if !edit}
+							{@const workflowResult = workflowResultOf(message)}
+							{#if workflowResult}<WorkflowResultCard
+									result={workflowResult}
+									timestamp={message.timestamp}
+								/>{/if}
 						{/if}
 
 						<div

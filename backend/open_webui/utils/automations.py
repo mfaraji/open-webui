@@ -836,6 +836,7 @@ async def _record_run(
 ):
     """Insert a run record into automation_run."""
     async with get_async_db() as db:
-        await AutomationRuns.insert(
+        run = await AutomationRuns.insert(  # dana-hook: keep the run (was a bare await)
             automation_id, status, chat_id=chat_id, error=error, request=request, event_actor=actor, db=db
         )
+    __import__('open_webui.utils.dana_workflows', fromlist=['_']).after_run(request.app, automation_id, run)  # dana-hook: agent results

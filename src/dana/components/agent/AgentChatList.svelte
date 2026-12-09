@@ -102,7 +102,7 @@
 		id="dana-agent-chats-heading"
 		class="px-3 pt-2 pb-1 text-[0.6875rem] font-medium text-gray-500 dark:text-gray-400"
 	>
-		{tr('{{name}}’s chats', { name })}
+		{tr('Other conversations')}
 	</h2>
 
 	{#if !loaded}

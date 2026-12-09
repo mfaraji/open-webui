@@ -437,3 +437,60 @@ async def set_chat_memory(id: str, form: ChatMemoryForm, user: UserModel = Depen
         raise HTTPException(404, 'Not found')
     await dana_actions.emit(user.id, 'dana:chat:memory', {'chat_id': id, 'off': off})
     return {'chat_id': id, 'off': off}
+
+
+# The agent's workflows, for the Ongoing work page. Made and changed by talking to the agent; here the
+# person can see them and pause, resume, run or stop them. Another user's id gets the same 404 as a missing one.
+
+
+async def _workflow_call(fn, *args):
+    from open_webui.utils import dana_workflows
+
+    try:
+        return await fn(*args)
+    except LookupError:
+        raise HTTPException(404, 'Not found')
+    except dana_workflows.WorkflowError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get('/workflows')
+async def list_workflows(
+    request: Request,
+    status: Literal['active', 'paused', 'ended', 'all'] = 'all',
+    user: UserModel = Depends(get_verified_user),
+):
+    from open_webui.routers.automations import check_automations_permission
+    from open_webui.utils import dana_workflows
+
+    await check_automations_permission(request, user)
+    rows = await dana_workflows.list_rows(user.id, status)
+    return await dana_workflows.views(rows, user.timezone)
+
+
+@router.get('/workflows/{id}/runs')
+async def list_workflow_runs(id: str, request: Request, limit: int = 10, user: UserModel = Depends(get_verified_user)):
+    from open_webui.routers.automations import check_automations_permission
+    from open_webui.utils import dana_workflows
+
+    await check_automations_permission(request, user)
+    if await dana_workflows.get_workflow(user.id, id) is None:
+        raise HTTPException(404, 'Not found')
+    return await dana_workflows.run_views(id, limit)
+
+
+@router.post('/workflows/{id}/{action}')
+async def act_on_workflow(
+    id: str,
+    action: Literal['pause', 'resume', 'run', 'stop'],
+    request: Request,
+    user: UserModel = Depends(get_verified_user),
+):
+    from open_webui.routers.automations import check_automations_permission
+    from open_webui.utils import dana_workflows
+
+    await check_automations_permission(request, user)
+    if action == 'run':
+        return await _workflow_call(dana_workflows.run_now, request.app, user.id, id)
+    fn = {'pause': dana_workflows.pause, 'resume': dana_workflows.resume, 'stop': dana_workflows.stop}[action]
+    return await _workflow_call(fn, user.id, id)
