@@ -1486,6 +1486,7 @@ async def generate_chat_completion(
 
     # Check model info and override the payload
     if model_info:
+        model_info = await __import__('open_webui.utils.dana_agent', fromlist=['_']).personalize(request, user, model_info, metadata)  # dana-hook
         if model_info.base_model_id:
             base_model_id = (
                 request.base_model_id if hasattr(request, 'base_model_id') else model_info.base_model_id

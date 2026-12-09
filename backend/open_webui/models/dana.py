@@ -83,6 +83,37 @@ class DanaDelegation(Base):
     updated_at = Column(BigInteger, nullable=False)
 
 
+class DanaAgent(Base):
+    """A person's own agent: the name, model and personality they chose. The engine stays the shared 'dana'
+    preset; these settings are applied to each request, so renaming or switching models keeps every chat."""
+
+    __tablename__ = 'dana_agent'
+
+    id = Column(Text, primary_key=True)
+    user_id = Column(Text, nullable=False, unique=True, index=True)
+    name = Column(Text, nullable=True)
+    base_model_id = Column(Text, nullable=True)  # null: the preset's own base model
+    personality = Column(Text, nullable=True)
+    instructions = Column(Text, nullable=True)
+    primary_chat_id = Column(Text, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+
+class DanaAgentModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    name: Optional[str] = None
+    base_model_id: Optional[str] = None
+    personality: Optional[str] = None
+    instructions: Optional[str] = None
+    primary_chat_id: Optional[str] = None
+    created_at: int
+    updated_at: int
+
+
 class DanaTaskModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -446,6 +477,80 @@ class DanaDelegationsTable:
             return result.rowcount
 
 
+AGENT_FIELDS = ('name', 'base_model_id', 'personality', 'instructions')
+AGENT_LIMITS = {'name': 40, 'personality': 2000, 'instructions': 4000}
+
+
+class DanaAgentsTable:
+    async def get(self, user_id: str, db: Optional[AsyncSession] = None) -> Optional[DanaAgentModel]:
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaAgent).where(DanaAgent.user_id == user_id))
+            return DanaAgentModel.model_validate(row) if row else None
+
+    async def get_or_create(self, user_id: str, db: Optional[AsyncSession] = None) -> DanaAgentModel:
+        existing = await self.get(user_id, db=db)
+        if existing:
+            return existing
+        now = _now()
+        try:
+            async with get_async_db_context(db) as db:
+                row = DanaAgent(id=str(uuid4()), user_id=user_id, created_at=now, updated_at=now)
+                db.add(row)
+                await db.commit()
+                return DanaAgentModel.model_validate(row)
+        except IntegrityError:
+            # Another request created it first.
+            return await self.get(user_id)
+
+    async def update(self, user_id: str, changes: dict, db: Optional[AsyncSession] = None) -> DanaAgentModel:
+        await self.get_or_create(user_id, db=db)
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(select(DanaAgent).where(DanaAgent.user_id == user_id))
+            for key, value in changes.items():
+                if key not in AGENT_FIELDS:
+                    raise ValueError(f'Cannot change {key}')
+                if isinstance(value, str):
+                    value = value.strip() or None
+                if value is not None and key in AGENT_LIMITS and len(value) > AGENT_LIMITS[key]:
+                    raise ValueError(f'{key} is longer than {AGENT_LIMITS[key]} characters')
+                setattr(row, key, value)
+            row.updated_at = _now()
+            await db.commit()
+            return DanaAgentModel.model_validate(row)
+
+    async def set_primary(
+        self, user_id: str, chat_id: Optional[str], expected: Optional[str], db: Optional[AsyncSession] = None
+    ) -> Optional[str]:
+        """Point the agent at a new primary chat only if nobody else changed it meanwhile; returns the winner."""
+        from sqlalchemy import update
+
+        await self.get_or_create(user_id, db=db)
+        current = DanaAgent.primary_chat_id
+        async with get_async_db_context(db) as db:
+            await db.execute(
+                update(DanaAgent)
+                .where(DanaAgent.user_id == user_id, current.is_(None) if expected is None else current == expected)
+                .values(primary_chat_id=chat_id, updated_at=_now())
+            )
+            await db.commit()
+            return await db.scalar(select(DanaAgent.primary_chat_id).where(DanaAgent.user_id == user_id))
+
+
+def dana_chat_ids_select(user_id: str):
+    """The user's Dana chats, the primary one and the ones made by Send/Continue with Dana, as a subquery."""
+    from sqlalchemy import union
+
+    return union(
+        select(DanaAgent.primary_chat_id).where(
+            DanaAgent.user_id == user_id, DanaAgent.primary_chat_id.is_not(None)
+        ),
+        select(DanaDelegation.dana_chat_id).where(
+            DanaDelegation.user_id == user_id, DanaDelegation.dana_chat_id.is_not(None)
+        ),
+    )
+
+
+DanaAgents = DanaAgentsTable()
 DanaTasks = DanaTasksTable()
 DanaProposals = DanaProposalsTable()
 DanaDelegations = DanaDelegationsTable()

@@ -8,7 +8,9 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from open_webui.models.dana import (
+    AGENT_LIMITS,
     TASK_STATUSES,
+    DanaAgents,
     DanaDelegationModel,
     DanaDelegations,
     DanaProposalModel,
@@ -17,8 +19,8 @@ from open_webui.models.dana import (
     DanaTasks,
 )
 from open_webui.models.users import UserModel
-from open_webui.utils import dana_actions, dana_delegation
-from open_webui.utils.auth import get_verified_user
+from open_webui.utils import dana_actions, dana_agent, dana_delegation
+from open_webui.utils.auth import get_admin_user, get_verified_user
 from pydantic import BaseModel, Field
 
 router = APIRouter()
@@ -197,3 +199,146 @@ async def retry_delegation(request: Request, id: str, user: UserModel = Depends(
     except (LookupError, dana_delegation.DelegationError) as e:
         _delegation_error(e)
     return _view(delegation)
+
+
+# The person's own agent
+
+
+class AgentModelView(BaseModel):
+    id: str
+    name: str
+
+
+class AgentView(BaseModel):
+    available: bool
+    name: Optional[str] = None
+    base_model_id: Optional[str] = None
+    effective_base_model_id: Optional[str] = None
+    default_base_model_id: Optional[str] = None
+    personality: Optional[str] = None
+    instructions: Optional[str] = None
+    primary_chat_id: Optional[str] = None
+    models: list[AgentModelView] = []
+    limits: dict[str, int] = AGENT_LIMITS
+
+
+class AgentForm(BaseModel):
+    # A key that is sent is set; null or "" clears it (a cleared model means the default).
+    name: Optional[str] = Field(default=None, max_length=AGENT_LIMITS['name'])
+    base_model_id: Optional[str] = None
+    personality: Optional[str] = Field(default=None, max_length=AGENT_LIMITS['personality'])
+    instructions: Optional[str] = Field(default=None, max_length=AGENT_LIMITS['instructions'])
+
+
+async def _agent_available(request: Request, user) -> bool:
+    try:
+        await dana_delegation._dana_model(request.app, request, user)
+        return True
+    except dana_delegation.DelegationError:
+        return False
+
+
+async def _agent_view(request: Request, user) -> AgentView:
+    if not await _agent_available(request, user):
+        return AgentView(available=False)
+    agent = await DanaAgents.get_or_create(user.id)
+    return AgentView(
+        available=True,
+        name=agent.name,
+        base_model_id=agent.base_model_id,
+        effective_base_model_id=await dana_agent.effective_base(request.app, user, agent),
+        default_base_model_id=dana_agent._preset_base(request.app),
+        personality=agent.personality,
+        instructions=agent.instructions,
+        primary_chat_id=await dana_agent.get_primary(user),
+        models=await dana_agent.allowed_models(request.app, user),
+    )
+
+
+@router.get('/agent', response_model=AgentView)
+async def get_agent(request: Request, user: UserModel = Depends(get_verified_user)):
+    return await _agent_view(request, user)
+
+
+@router.put('/agent', response_model=AgentView)
+async def update_agent(request: Request, form: AgentForm, user: UserModel = Depends(get_verified_user)):
+    if not await _agent_available(request, user):
+        raise HTTPException(404, 'Not found')
+    changes = form.model_dump(exclude_unset=True)
+    model_id = (changes.get('base_model_id') or '').strip() or None
+    if 'base_model_id' in changes:
+        if model_id == dana_agent._preset_base(request.app):
+            model_id = None
+        if model_id and model_id not in {m['id'] for m in await dana_agent.allowed_models(request.app, user)}:
+            raise HTTPException(400, 'This model is not available for your agent')
+        changes['base_model_id'] = model_id
+    try:
+        await DanaAgents.update(user.id, changes)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    await dana_actions.emit(user.id, 'dana:agent:changed')
+    return await _agent_view(request, user)
+
+
+@router.get('/agent/primary')
+async def get_primary_chat(user: UserModel = Depends(get_verified_user)):
+    chat_id = await dana_agent.get_primary(user)
+    if not chat_id:
+        raise HTTPException(404, 'Not found')
+    return {'chat_id': chat_id}
+
+
+@router.post('/agent/primary')
+async def ensure_primary_chat(request: Request, user: UserModel = Depends(get_verified_user)):
+    try:
+        chat_id = await dana_agent.ensure_primary(request.app, request, user)
+    except dana_delegation.DelegationError as e:
+        raise HTTPException(400, str(e))
+    return {'chat_id': chat_id}
+
+
+@router.get('/agent/chats')
+async def list_agent_chats(page: int = 1, user: UserModel = Depends(get_verified_user)):
+    return await dana_agent.list_agent_chats(user.id, page)
+
+
+class AgentConfigForm(BaseModel):
+    allowed_models: list[str] = Field(default_factory=list, max_length=50)
+
+
+async def _agent_config(request: Request, user) -> dict:
+    from open_webui.models.config import Config
+    from open_webui.utils.models import get_all_models
+
+    if not getattr(request.app.state, 'MODELS', None):
+        await get_all_models(request, user=user)
+    models = request.app.state.MODELS or {}
+    allowed = list(await Config.get(dana_agent.ALLOWED_MODELS_KEY, []) or [])
+    candidates = [
+        {'id': model_id, 'name': model.get('name') or model_id, 'compatible': dana_agent.compatible(request.app, model_id)}
+        for model_id, model in models.items()
+        if model_id != dana_delegation.DANA_MODEL_ID and not model.get('preset')
+    ]
+    candidates.sort(key=lambda m: (not m['compatible'], m['name'].lower()))
+    return {
+        'allowed_models': allowed,
+        'default_base_model_id': dana_agent._preset_base(request.app),
+        'candidates': candidates,
+    }
+
+
+@router.get('/admin/agent-config')
+async def get_agent_config(request: Request, user: UserModel = Depends(get_admin_user)):
+    return await _agent_config(request, user)
+
+
+@router.put('/admin/agent-config')
+async def set_agent_config(request: Request, form: AgentConfigForm, user: UserModel = Depends(get_admin_user)):
+    from open_webui.models.config import Config
+
+    ids = list(dict.fromkeys(i.strip() for i in form.allowed_models if i and i.strip()))
+    bad = [i for i in ids if not dana_agent.compatible(request.app, i)]
+    if bad:
+        raise HTTPException(400, f'These models cannot run the agent: {", ".join(bad)}')
+    await Config.upsert({dana_agent.ALLOWED_MODELS_KEY: ids})
+    return await _agent_config(request, user)

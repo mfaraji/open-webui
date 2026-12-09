@@ -375,6 +375,7 @@ async def get_session_user_chat_list(
     sort_by: str = 'updated_at',
     sort_dir: str = 'desc',
     status: Literal['active', 'archived', 'all'] = 'active',
+    exclude_dana: bool = False,  # dana-hook: the Chat tab leaves out Dana's own chats
     db: AsyncSession = Depends(get_async_session),
 ):
     try:
@@ -392,6 +393,7 @@ async def get_session_user_chat_list(
                 skip=skip,
                 limit=limit,
                 status=status,
+                exclude_dana=exclude_dana,  # dana-hook
                 db=db,
             )
         else:
@@ -402,6 +404,7 @@ async def get_session_user_chat_list(
                 sort_by=sort_by,
                 sort_dir=sort_dir,
                 status=status,
+                exclude_dana=exclude_dana,  # dana-hook
                 db=db,
             )
         return await add_active_state_to_chat_list(request, chats, db=db)
