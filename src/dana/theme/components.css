@@ -630,6 +630,10 @@ body > .dana-sheet-scrim {
 	.buttons.dana-more-open {
 		flex-wrap: wrap;
 	}
+	/* Send to Dana is the first of the actions that More reveals. */
+	.buttons.dana-more-open .dana-send-to-dana {
+		order: -1;
+	}
 }
 
 /* ---------- + sheet: camera/files tiles ---------- */

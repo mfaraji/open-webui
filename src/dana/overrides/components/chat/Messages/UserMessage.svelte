@@ -33,6 +33,8 @@
 	import ChatMessageRow from '$lib/components/chat/Messages/ChatMessageRow.svelte';
 	import TimerRow from '$lib/components/chat/Messages/TimerRow.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
+	import { splitDanaContext } from '$dana/lib/chat/danaContext';
+	import Icon from '$dana/components/ui/Icon.svelte';
 
 	const { models } = getChatContext();
 
@@ -96,6 +98,12 @@
 			}
 		}
 	}
+	// A linked Dana chat starts with the instruction plus a context block; only the instruction is
+	// shown, the block sits behind a chip. The stored content is never changed.
+	$: danaSplit = splitDanaContext(message?.content);
+	$: danaContext = danaSplit.context;
+	$: shownContent = danaContext ? danaSplit.instruction : (message?.content ?? '');
+
 	const copyToClipboard = async (text) => {
 		const res = await _copyToClipboard(text);
 		if (res) {
@@ -105,7 +113,7 @@
 
 	const editMessageHandler = async () => {
 		edit = true;
-		editedContent = message?.content ?? '';
+		editedContent = shownContent;
 		editedFiles = [...(message.files ?? [])];
 
 		await tick();
@@ -128,7 +136,9 @@
 			return;
 		}
 
-		editMessage(message.id, { content: editedContent, files: editedFiles }, submit);
+		// Editing the instruction of a Dana hand-off keeps its context block.
+		const content = danaContext ? `${editedContent}\n\n${danaContext.raw}` : editedContent;
+		editMessage(message.id, { content, files: editedFiles }, submit);
 
 		edit = false;
 		editedContent = '';
@@ -396,7 +406,7 @@
 									}`
 								: 'w-full border-s-2 border-[var(--dana-primary)] ps-3'}"
 						>
-							{#if message.content}
+							{#if shownContent}
 								{#if $settings?.renderMarkdownInUserMessages ?? true}
 									<div
 										class="markdown-prose"
@@ -412,7 +422,7 @@
 									>
 										<Markdown
 											id={`${chatId}-${message.id}`}
-											content={message.content}
+											content={shownContent}
 											{editCodeBlock}
 											{topPadding}
 										/>
@@ -431,9 +441,34 @@
 										}}
 										dir={contentDirection($settings?.chatDirection)}
 									>
-										{message.content}
+										{shownContent}
 									</div>
 								{/if}
+							{/if}
+							{#if danaContext}
+								<details class="dana-context group mt-2 text-xs {shownContent ? 'border-t border-border pt-2' : ''}">
+									<summary
+										class="inline-flex max-w-full cursor-pointer select-none items-center gap-1 rounded-full text-muted transition hover:text-content focus-visible:outline-2 focus-visible:outline-(--dana-focus)"
+									>
+										<span class="truncate" dir="auto"
+											>{$i18n.t('Context from “{{title}}”', {
+												title: danaContext.source || $i18n.t('New Chat')
+											})}</span
+										>
+										<Icon
+											name="chevron-down"
+											size={14}
+											class="shrink-0 transition-transform group-open:rotate-180"
+										/>
+									</summary>
+									<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+									<!-- A scrollable box must be reachable by keyboard. -->
+									<pre
+										class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-surface p-2 font-sans text-xs leading-5 [overflow-wrap:anywhere]"
+										dir="auto"
+										tabindex="0"
+										aria-label={$i18n.t('Context from “{{title}}”', { title: danaContext.source })}>{danaContext.transcript}</pre>
+								</details>
 							{/if}
 						</div>
 					</div>

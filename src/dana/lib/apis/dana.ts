@@ -150,3 +150,67 @@ export const rejectDanaProposal = async (token: string, id: string): Promise<Dan
 			headers: headers(token)
 		})
 	);
+
+export type DelegationScope = 'reply' | 'conversation';
+export type DelegationMode = 'send' | 'continue';
+export type DelegationStatus = 'queued' | 'running' | 'needs_approval' | 'done' | 'failed';
+
+export type Delegation = {
+	id: string;
+	source_chat_id: string;
+	source_message_id: string;
+	scope: DelegationScope;
+	mode: DelegationMode;
+	instruction: string;
+	source_title: string;
+	message_count: number;
+	files: { id: string; name: string }[];
+	dana_chat_id: string | null;
+	status: DelegationStatus;
+	proposal_id: string | null;
+	summary: string | null;
+	error: string | null;
+	/** Nanoseconds since the epoch. */
+	created_at: number;
+	updated_at: number;
+};
+
+export type DelegationRequest = {
+	source_chat_id: string;
+	source_message_id: string;
+	scope: DelegationScope;
+	mode: DelegationMode;
+	instruction: string;
+};
+
+export const createDelegation = async (
+	token: string,
+	body: DelegationRequest
+): Promise<Delegation> =>
+	parse(
+		await fetch(`${BASE_URL}/delegations`, {
+			method: 'POST',
+			headers: headers(token, true),
+			body: JSON.stringify(body)
+		})
+	);
+
+/** The delegations of a source chat (oldest first), or the one a linked Dana chat came from. */
+export const listDelegations = async (token: string, chatId: string): Promise<Delegation[]> =>
+	parse(
+		await fetch(`${BASE_URL}/delegations?chat_id=${encodeURIComponent(chatId)}`, {
+			headers: headers(token)
+		})
+	);
+
+export const getDelegation = async (token: string, id: string): Promise<Delegation> =>
+	parse(await fetch(`${BASE_URL}/delegations/${encodeURIComponent(id)}`, { headers: headers(token) }));
+
+/** Only for a failed delegation. Returns the new delegation. */
+export const retryDelegation = async (token: string, id: string): Promise<Delegation> =>
+	parse(
+		await fetch(`${BASE_URL}/delegations/${encodeURIComponent(id)}/retry`, {
+			method: 'POST',
+			headers: headers(token)
+		})
+	);

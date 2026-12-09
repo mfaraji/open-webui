@@ -37,6 +37,8 @@
 	import { modelSheetOpen, pickedModels } from '$dana/lib/stores/chatChrome';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
 	import { getChatContext } from '$lib/components/chat/context';
+	import DanaHandoffHost from '$dana/components/chat/DanaHandoffHost.svelte';
+	import DanaSourceBanner from '$dana/components/chat/DanaSourceBanner.svelte';
 
 	const i18n: any = getContext('i18n');
 
@@ -166,6 +168,9 @@
 	{@render chatMenu?.()}
 {/snippet}
 
+<!-- Send to Dana: keeps this chat's hand-offs current and hosts the sheet. -->
+<DanaHandoffHost {history} />
+
 <button
 	id="new-chat-button"
 	class="hidden"
@@ -266,6 +271,12 @@
 			</div>
 		</div>
 	</div>
+
+	{#if !tabbed}
+		<div class="pointer-events-none flex w-full justify-center">
+			<DanaSourceBanner {history} meta={chat?.meta} />
+		</div>
+	{/if}
 
 	{#if !tabbed && $temporaryChat && isTemporaryChatId($chatId)}
 		<div class=" w-full z-30 text-center">
