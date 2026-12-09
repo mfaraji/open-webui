@@ -20,6 +20,9 @@ log = logging.getLogger(__name__)
 MAX_ITEMS = 30
 NS = 1_000_000_000
 KINDS = ('task', 'event_create', 'event_update', 'event_delete')
+# Made only by the server (a workflow run asking to change something through an external integration), never
+# by propose_actions: the model cannot hand the person an arbitrary integration call to approve.
+INTEGRATION_CALL = 'integration_call'
 # Item states: proposed (waiting) | done | failed | skipped (not approved)
 RETRYABLE = ('proposed', 'failed')
 
@@ -293,7 +296,65 @@ async def create_proposal(
     )
 
 
+async def create_integration_proposal(
+    user_id: str,
+    timezone: Optional[str],
+    *,
+    server_id: str,
+    server_name: str,
+    tool: str,
+    arguments: dict,
+    workflow_name: str,
+    chat_id: Optional[str] = None,
+    message_id: Optional[str] = None,
+) -> DanaProposalModel:
+    """An approval card for one call that would change something through an external integration (send a
+    message, edit a document...). Nothing is sent until the person approves it; the call is then made with
+    exactly these arguments, after checking again that they may still use the integration."""
+    from uuid import uuid4
+
+    from open_webui.utils.json_codec import JSONCodec
+
+    tz = user_tz(timezone)
+    proposal_id = str(uuid4())
+    shown = JSONCodec.dumps(arguments, ensure_ascii=False)
+    item = {
+        'id': item_id(proposal_id, 0),
+        'kind': INTEGRATION_CALL,
+        'apply': {'server_id': server_id, 'tool': tool, 'arguments': arguments},
+        'show': {
+            'title': f'{server_name}: {tool}',
+            'integration': server_name,
+            'tool': tool,
+            'details': shown if len(shown) <= 2000 else shown[:2000] + ' …',
+            'workflow': workflow_name,
+        },
+        'status': 'proposed',
+        'result': None,
+        'error': None,
+    }
+    return await DanaProposals.create(
+        user_id,
+        f'{workflow_name}: {server_name}'[:200],
+        [item],
+        chat_id=chat_id,
+        message_id=message_id,
+        time_zone=tz.key,
+        id=proposal_id,
+    )
+
+
+async def _apply_integration_call(user_id: str, values: dict) -> dict:
+    from open_webui.utils.dana_workflows import call_integration
+
+    result = await call_integration(user_id, values['server_id'], values['tool'], values.get('arguments') or {})
+    return {'output': result}
+
+
 async def _apply_item(user_id: str, proposal: DanaProposalModel, item: dict) -> dict:
+    if item['kind'] == INTEGRATION_CALL:
+        return await _apply_integration_call(user_id, item['apply'])
+
     from open_webui.models.calendar import (
         CalendarEventForm,
         CalendarEventUpdateForm,

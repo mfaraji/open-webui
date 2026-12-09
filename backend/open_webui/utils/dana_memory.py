@@ -8,8 +8,9 @@ What a request may see is its *scope*, bound once per model call right after `ch
 builds its metadata, and inherited by the chat task, its tool calls and the memory review it starts:
 
 - OWNER: no model is involved (the person's own pages and API calls): every memory.
-- AGENT: a call on the 'dana' engine: every memory.
-- CHAT: a call on any other model: shared memories only.
+- AGENT: a call where the person's agent verifiably acts (see utils/dana_context.py): every memory.
+- CHAT: any other model call, including the 'dana' engine outside the agent's own conversations: shared
+  memories only.
 - OFF: a conversation with memory switched off: nothing, and nothing may be written.
 
 The rule is applied where memories are read and written (`models/memories.py`), so recall, the
@@ -136,10 +137,11 @@ async def bind(metadata: Optional[dict], form_data: Optional[dict] = None) -> st
     """Bind the memory scope of this model call; never raises (an error binds CHAT, the narrow one)."""
     scope = CHAT
     try:
+        from open_webui.utils import dana_context
+
         metadata = metadata or {}
-        model = metadata.get('model')
-        model_id = metadata.get('model_id') or (model.get('id') if isinstance(model, dict) else None)
-        scope = AGENT if model_id == DANA_MODEL_ID else CHAT
+        # Settled by dana_context.bind from verified ownership, not from the model id.
+        scope = AGENT if dana_context.actor() == dana_context.AGENT else CHAT
         if await memory_off(metadata.get('chat_id')):
             scope = OFF
             for holder in (metadata, form_data):

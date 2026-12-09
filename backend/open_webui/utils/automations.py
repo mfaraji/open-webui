@@ -133,6 +133,7 @@ async def scheduler_worker_loop(app) -> None:
                         log.info('Claimed %s due automation(s)', len(batch))
                     for automation in batch:
                         asyncio.create_task(execute_automation(app, automation))
+                    __import__('open_webui.utils.dana_workflows', fromlist=['_']).maybe_recover(app)  # dana-hook: finish interrupted runs and deliveries
                 except Exception:
                     log.exception('Scheduler: automation error')
 
@@ -403,6 +404,8 @@ _run_semaphore: asyncio.Semaphore | None = None
 
 async def execute_automation(app, automation: AutomationModel, variables: Optional[dict] = None) -> None:
     global _run_semaphore
+    if await __import__('open_webui.utils.dana_workflows', fromlist=['_']).claim_scheduled(app, automation, variables):  # dana-hook: one run at a time
+        return  # dana-hook
     max_concurrent = await Config.get('automations.max_concurrent')
     if not max_concurrent:
         return await _execute_automation(app, automation, variables)
@@ -514,6 +517,7 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
             error = 'Failed to create chat'
             await _record_run(request, automation.id, 'error', error=error, actor=user)
             return
+        await __import__('open_webui.utils.dana_workflows', fromlist=['_']).attach_chat(automation.id, chat.id)  # dana-hook: verify the run's chat
 
         # Notify frontend to refresh chat list
         from open_webui.socket.main import sio
@@ -839,4 +843,4 @@ async def _record_run(
         run = await AutomationRuns.insert(  # dana-hook: keep the run (was a bare await)
             automation_id, status, chat_id=chat_id, error=error, request=request, event_actor=actor, db=db
         )
-    __import__('open_webui.utils.dana_workflows', fromlist=['_']).after_run(request.app, automation_id, run)  # dana-hook: agent results
+    await __import__('open_webui.utils.dana_workflows', fromlist=['_']).after_run(request.app, automation_id, run)  # dana-hook: agent results

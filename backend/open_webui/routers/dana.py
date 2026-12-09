@@ -479,6 +479,15 @@ async def list_workflow_runs(id: str, request: Request, limit: int = 10, user: U
     return await dana_workflows.run_views(id, limit)
 
 
+@router.get('/workflows/{id}/history')
+async def workflow_history(id: str, request: Request, limit: int = 5, user: UserModel = Depends(get_verified_user)):
+    from open_webui.routers.automations import check_automations_permission
+    from open_webui.utils import dana_workflows
+
+    await check_automations_permission(request, user)
+    return await _workflow_call(dana_workflows.history, user.id, id, limit)
+
+
 @router.post('/workflows/{id}/{action}')
 async def act_on_workflow(
     id: str,
@@ -491,6 +500,8 @@ async def act_on_workflow(
 
     await check_automations_permission(request, user)
     if action == 'run':
-        return await _workflow_call(dana_workflows.run_now, request.app, user.id, id)
+        # A repeated request with the same Idempotency-Key (a double tap, a retry) never starts a second run.
+        key = (request.headers.get('idempotency-key') or '').strip()[:100] or None
+        return await _workflow_call(dana_workflows.run_now, request.app, user.id, id, key)
     fn = {'pause': dana_workflows.pause, 'resume': dana_workflows.resume, 'stop': dana_workflows.stop}[action]
     return await _workflow_call(fn, user.id, id)

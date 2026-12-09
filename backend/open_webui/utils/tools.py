@@ -978,16 +978,16 @@ async def get_builtin_tools(
         and config.get('automations.enable')
         and await has_user_permission('automations')
     ):
+        dana_tools = __import__('open_webui.tools.dana_workflow_tools', fromlist=['_']).tools_for(is_builtin_tool_enabled('dana', False))  # dana-hook: by verified actor
         builtin_functions.extend(
-            __import__('open_webui.tools.dana_workflow_tools', fromlist=['_']).WORKFLOW_TOOLS  # dana-hook: the agent's own workflow tools
-            if is_builtin_tool_enabled('dana', False)  # dana-hook
+            dana_tools if dana_tools is not None  # dana-hook
             else [create_automation, update_automation, list_automations, toggle_automation, delete_automation]
         )
 
     # Calendar tools - search/create/update/delete events
     # Dana: with the 'dana' category on (off unless a model turns it on), tasks and calendar writes are only
     # proposed, and applied after the user approves them on the card; the direct calendar writers are withheld.
-    dana_actions = is_builtin_tool_enabled('dana', False)
+    dana_actions = is_builtin_tool_enabled('dana', False) or __import__('open_webui.utils.dana_context', fromlist=['_']).actor() == 'agent'  # dana-hook: the agent always proposes
     if dana_actions:
         builtin_functions.extend([list_my_tasks, update_my_task, propose_actions])
 
