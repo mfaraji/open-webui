@@ -147,23 +147,36 @@ async def bind(metadata: Optional[dict], form_data: Optional[dict] = None) -> st
         raise HTTPException(status_code=403, detail=AGENT_ONLY_MESSAGE)
     await dana_memory.bind(metadata, form_data)
     if run_ is not None:
-        try:
-            from open_webui.utils import dana_workflows
+        # Fail closed: a run whose tool plan cannot be prepared does not run (with default tools or any).
+        from fastapi import HTTPException
+        from open_webui.utils import dana_workflows
 
+        try:
             await dana_workflows.prepare_run(run_, metadata, form_data)
-        except Exception:
+        except Exception as e:
             log.exception('Could not prepare the tools of workflow run %s', run_.automation_id)
+            raise HTTPException(status_code=409, detail=f'{dana_workflows.RUN_PLAN_ERROR}: {e}')
     return value
 
 
 def check_engine(form_data: Optional[dict]) -> None:
-    """Hook in `generate_chat_completion`, which every model call passes through: the 'dana' engine runs only
-    where the agent verifiably acts (bound by `bind` above, and inherited by everything a call starts). Task
-    calls (titles, tags) on it are allowed: they carry their own prompt, no tools and no memory."""
+    """Hook in `generate_chat_completion`: the 'dana' engine runs only where the agent verifiably acts (bound
+    by `bind` above, and inherited by everything a call starts, background title or tag tasks included).
+    Nothing in the request can claim an exception: no metadata flag (`task` or otherwise) is trusted.
+    When the agent acts, the response policy is applied (utils/dana_experience.py)."""
     form_data = form_data or {}
-    if form_data.get('model') != DANA_MODEL_ID or actor() == AGENT:
+    if form_data.get('model') != DANA_MODEL_ID:
         return
-    if (form_data.get('metadata') or {}).get('task'):
+    require_agent()
+    from open_webui.utils import dana_experience
+
+    dana_experience.apply_response_policy(form_data)
+
+
+def require_agent() -> None:
+    """403 unless the agent verifiably acts. Also called where any route loads the 'dana' model row
+    (`dana_agent.personalize`), so direct provider routes such as /openai/chat/completions are covered."""
+    if actor() == AGENT:
         return
     from fastapi import HTTPException
 

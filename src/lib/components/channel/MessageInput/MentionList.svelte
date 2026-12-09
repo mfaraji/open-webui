@@ -174,6 +174,7 @@
 				_models = [
 					...$baseModels
 						.filter((m) => !('owner_id' in m && m.owner_id))
+						.filter((m) => !m?.info?.meta?.hidden) // dana-hook: hidden models (the agent engine) are never mentioned
 						.map((m) => ({ type: 'model', id: m.id, label: m.name, data: m }))
 				];
 			}

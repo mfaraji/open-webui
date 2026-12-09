@@ -508,3 +508,160 @@ def test_history_explains_what_happened():
         assert 'error' in missing
 
     run(go())
+
+
+# Fail closed: a verified run without a valid tool plan does not run
+
+
+def test_a_run_without_a_valid_tool_plan_does_not_run(integrations):
+    async def go():
+        user = await new_user()
+        made = await make_workflow(user, tools=['tasks'])
+        run_chat = await run_chat_for(user)
+        claimed, _ = await DanaWorkflowExecutions.claim(made['id'], user.id, 'manual', f'k-{uuid.uuid4()}')
+        await DanaWorkflowExecutions.update(claimed.id, chat_id=run_chat.id)
+        session = {'user_id': user.id, 'model_id': 'dana', 'chat_id': run_chat.id, 'session_id': f'automation:{made["id"]}'}
+
+        async def bind(metadata, form_data):
+            await dana_context.bind(metadata, form_data)
+            return metadata
+
+        # A valid plan binds and is recorded for the tool guard.
+        ok = await in_task(lambda: bind(dict(session), {'features': {}}))
+        assert ok['dana_run']['automation_id'] == made['id']
+
+        # Plans that cannot be trusted: no tool list, a malformed one, a deleted workflow.
+        automation = await Automations.get_by_id(made['id'])
+        good = automation.meta[dana_workflows.META_KEY]
+        for broken in (
+            {k: v for k, v in good.items() if k != 'tools'},
+            {**good, 'tools': 'tasks'},
+            {**good, 'tools': ['tasks', None]},
+        ):
+            with pytest.raises(dana_workflows.RunPlanError):
+                dana_workflows.stored_tools(types.SimpleNamespace(meta={dana_workflows.META_KEY: broken}))
+        with pytest.raises(dana_workflows.RunPlanError):
+            dana_workflows.stored_tools(None)
+
+        # The real path: the stored workflow loses its tool list, and binding its run is refused (409).
+        from open_webui.internal.db import get_async_db_context
+        from open_webui.models.automations import Automation
+
+        async with get_async_db_context() as db:
+            row = await db.get(Automation, made['id'])
+            row.meta = {**row.meta, dana_workflows.META_KEY: {k: v for k, v in good.items() if k != 'tools'}}
+            await db.commit()
+        with pytest.raises(HTTPException) as e:
+            await in_task(lambda: bind(dict(session), {'features': {}}))
+        assert e.value.status_code == 409 and 'no stored tool list' in e.value.detail
+
+        # Whatever the reason, binding the run is refused (409): it never falls back to default tools.
+        async def failing(*args, **kwargs):
+            raise dana_workflows.RunPlanError('the stored tool list is malformed')
+
+        original = dana_workflows.prepare_run
+        dana_workflows.prepare_run = failing
+        try:
+            with pytest.raises(HTTPException) as e:
+                await in_task(lambda: bind(dict(session), {'features': {}}))
+            assert e.value.status_code == 409 and dana_workflows.RUN_PLAN_ERROR in e.value.detail
+        finally:
+            dana_workflows.prepare_run = original
+
+        # And the tool guard, reached in a run without a prepared plan, removes every tool and stops.
+        tools = {'list_my_tasks': {'type': 'builtin'}, 'search_web': {'type': 'builtin'}, 'x': {'type': 'mcp'}}
+        with acting_as(AGENT, Run(made['id'], claimed.id, user.id)):
+            for metadata in ({}, {'dana_run': {'automation_id': 'someone-else'}}):
+                left = dict(tools)
+                with pytest.raises(dana_workflows.RunPlanError):
+                    await dana_workflows.guard_run_tools(None, user, left, metadata)
+                assert left == {}
+
+    run(go())
+
+
+# The engine boundary: nothing in a request can claim an exception
+
+
+def test_forged_metadata_never_opens_the_engine(monkeypatch):
+    from open_webui.utils import dana_experience
+    from open_webui.utils.chat import generate_chat_completion
+
+    async def go():
+        user = await new_user()
+        request = fake_request()
+        for metadata in ({'task': 'title_generation'}, {'task': 'genui_presentation'}, {'task': True, 'dana_run': {}}):
+            form = {'model': 'dana', 'messages': [{'role': 'user', 'content': 'hi'}], 'stream': False, 'metadata': metadata}
+            with acting_as(CHAT):
+                with pytest.raises(HTTPException) as e:
+                    await generate_chat_completion(request, form_data=form, user=user)
+                assert e.value.status_code == 403
+            with pytest.raises(HTTPException) as e:
+                dana_context.check_engine(form)  # no actor bound at all
+            assert e.value.status_code == 403
+
+        # Where any route loads the engine's row (e.g. /openai/chat/completions with a client body).
+        row = types.SimpleNamespace(id='dana')
+        with acting_as(CHAT):
+            with pytest.raises(HTTPException) as e:
+                await dana_agent.personalize(request, user, row, {'task': 'title_generation'})
+            assert e.value.status_code == 403
+        other = types.SimpleNamespace(id='gemini')
+        assert await dana_agent.personalize(request, user, other, {}) is other
+
+        # In the agent's context the call goes on, with the response policy appended once.
+        form = {'model': 'dana', 'messages': [{'role': 'system', 'content': 'Preset.'}, {'role': 'user', 'content': 'hi'}]}
+        with acting_as(AGENT):
+            dana_context.check_engine(form)
+            dana_context.check_engine(form)  # a tool loop passes again
+        system = form['messages'][0]['content']
+        assert system.startswith('Preset.') and system.count(dana_experience.POLICY_MARK) == 1
+        # Chat models never get it.
+        chat_form = {'model': 'gemini', 'messages': [{'role': 'user', 'content': 'hi'}]}
+        with acting_as(CHAT):
+            dana_context.check_engine(chat_form)
+        assert chat_form['messages'] == [{'role': 'user', 'content': 'hi'}]
+
+    run(go())
+
+
+def test_an_approved_integration_call_is_done_only_when_the_integration_did_it(monkeypatch):
+    def text(value):
+        return [{'type': 'text', 'text': json.dumps(value)}]
+
+    async def go():
+        user = await new_user()
+        scripts = {
+            # Asks for its own confirmation first: the card approval confirms it once, then it is done.
+            'confirm': [text({'status': 'confirmation_required', 'confirmation_token': 'tok-1'}), text({'status': 'sent', 'message_id': 7})],
+            # Keeps asking: failed, nothing claimed.
+            'stubborn': [text({'status': 'confirmation_required', 'confirmation_token': 'tok-1'})] * 2,
+            # Reports an error: failed with its message.
+            'error': [text({'status': 'error', 'error': 'Destination is not verified'})],
+            # Plain success.
+            'plain': [text({'status': 'sent'})],
+        }
+        for name, replies in scripts.items():
+            calls = []
+
+            async def call_integration(user_id, server_id, tool, arguments, replies=replies, calls=calls):
+                calls.append(arguments)
+                return replies[len(calls) - 1]
+
+            monkeypatch.setattr(dana_workflows, 'call_integration', call_integration)
+            proposal = await dana_actions.create_integration_proposal(
+                user.id, 'UTC', server_id='telegram-mcp', server_name='Telegram', tool='telegram_send_message',
+                arguments={'destination': 'kaseb', 'text': 'hi'}, workflow_name='Test', chat_id=None, message_id=None,
+            )
+            applied = await dana_actions.apply_proposal(user.id, proposal.id, None)
+            item = applied.items[0]
+            if name in ('confirm', 'plain'):
+                assert item['status'] == 'done', (name, item)
+            else:
+                assert item['status'] == 'failed' and item['error'], (name, item)
+            if name == 'confirm':
+                assert calls == [{'destination': 'kaseb', 'text': 'hi'}, {'destination': 'kaseb', 'text': 'hi', 'confirmation_token': 'tok-1'}]
+            if name == 'error':
+                assert 'not verified' in item['error'] and len(calls) == 1
+
+    run(go())

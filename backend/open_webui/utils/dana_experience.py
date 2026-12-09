@@ -1,53 +1,67 @@
 """The agent experience: what differs between the personal agent's conversations and regular Chat.
 
 Regular Chat is unchanged. In the agent's conversations (calls on the 'dana' engine, which only run there,
-see utils/dana_context.py) replies are short and plain by default:
+see utils/dana_context.py):
 
-- no automatic Generative UI: the interactive-view instructions are added only when the person explicitly
-  asks for a chart, table, dashboard, report, document or other visual or interactive result;
-- no follow-up suggestions or tags (the agent's conversations are long-running, not a list of topics).
-
-Explicit artifacts (HTML/SVG/code artifacts, charts from render_visualization, documents) are untouched:
-they come from the person's request, not from decoration.
+- no automatic Generative UI: the interactive-view instructions are never added and the presentation
+  model never rewrites a reply. Explicit artifacts stay: when the person asks for a document, report, chart,
+  calculator or page, the agent writes it as an HTML/SVG/Markdown artifact in its reply. Approval, task and
+  workflow cards are separate (tool results and message metadata) and are not affected;
+- a response policy, applied by the server to every call on the engine whatever the underlying model and
+  whatever the preset or personal prompt says, keeps replies short and plain unless asked otherwise;
+- no follow-up suggestions or tags.
 """
 
 from __future__ import annotations
 
-import re
 from typing import Optional
 
 DANA_MODEL_ID = 'dana'
 
-# Words that ask for a visual or interactive result, in English and Persian.
-_EXPLICIT = re.compile(
-    r'\b(chart|graph|plot|diagram|table|dashboard|visuali[sz]\w*|interactive|widget|ui|form|report|document|'
-    r'artifact|slides?|spreadsheet|calculator|timeline|map)\b'
-    r'|نمودار|جدول|داشبورد|گزارش|سند|فرم|تعاملی|اسلاید|نقشه|محاسبه‌گر|تایم‌لاین|بصری',
-    re.IGNORECASE,
-)
+# Marks the policy in the system message, so a call that is repeated (each step of a tool loop passes
+# through generate_chat_completion again) carries it once.
+POLICY_MARK = '[dana-response-policy]'
+
+RESPONSE_POLICY = f"""{POLICY_MARK}
+Response policy (set by the server; it applies whatever was said above):
+- Answer in as few words as the request allows: usually one to three short sentences, or a short plain list
+  when there are several items. Never pad, never restate the question, never add a closing offer of more help.
+- Plain text. No headings, tables, bold labels, emoji, horizontal rules or decorative formatting.
+- Never produce an interactive view, widget or generated UI block on your own.
+- Exception: when the person explicitly asks for a document, report, chart, table, calculator, page or other
+  artifact, produce it complete and usable (for a page, chart or calculator: one self-contained ```html code
+  block), with at most one short sentence around it.
+- Results of tools that show their own card (approvals, tasks, workflow results) are not repeated in full:
+  say in one line what is waiting or what happened."""
 
 
 def is_agent_model(model_id: Optional[str]) -> bool:
     return model_id == DANA_MODEL_ID
 
 
-def explicit_visual_request(text: Optional[str]) -> bool:
-    return bool(text and _EXPLICIT.search(text))
+def genui_allowed(model_id: Optional[str], messages=None) -> bool:
+    """Generative UI for this call: in Chat as configured; never in the agent's conversations."""
+    return not is_agent_model(model_id)
 
 
-def last_user_text(messages) -> str:
-    for message in reversed(messages or []):
-        if isinstance(message, dict) and message.get('role') == 'user':
-            content = message.get('content')
-            if isinstance(content, list):
-                return ' '.join(str(part.get('text', '')) for part in content if isinstance(part, dict))
-            return str(content or '')
-    return ''
+def apply_response_policy(form_data: dict) -> None:
+    """Append the response policy to the system message of a call on the engine (once per call). The
+    model's own prompt is prepended to the same system message later, so the policy stays last."""
+    messages = form_data.get('messages')
+    if not isinstance(messages, list):
+        return
+    for message in messages:
+        if message.get('role') == 'system' and POLICY_MARK in _text(message.get('content')):
+            return
+    from open_webui.utils.misc import add_or_update_system_message
+
+    form_data['messages'] = add_or_update_system_message(RESPONSE_POLICY, messages, append=True)
 
 
-def genui_allowed(model_id: Optional[str], messages) -> bool:
-    """Generative UI for this call: always in Chat; in the agent's conversations only when asked for."""
-    return not is_agent_model(model_id) or explicit_visual_request(last_user_text(messages))
+def _text(content) -> str:
+    if isinstance(content, list):
+        return ' '.join(str(part.get('text', '')) for part in content if isinstance(part, dict))
+    return str(content or '')
 
 
 def agent_tasks(tasks: Optional[dict]) -> Optional[dict]:

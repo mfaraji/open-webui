@@ -262,6 +262,13 @@ def state():
 # The scenario, in order: each step builds on the one before.
 
 
+def _engine_answered(data) -> bool:
+    """A task route answering 200 is only acceptable when the engine did not run (it used the task model, or
+    the feature is off and nothing was generated)."""
+    text = json.dumps(data) if not isinstance(data, str) else data
+    return 'dana' in text and 'choices' in text
+
+
 def test_01_the_agent_engine_is_not_a_chat_model(people, state):
     sara, _ = people
     _, models = sara.get('/api/models', expect=200)
@@ -276,6 +283,22 @@ def test_01_the_agent_engine_is_not_a_chat_model(people, state):
     state['regular_chat'] = chat['id']
     status, _ = sara.post('/api/chat/completions', {'model': 'dana', 'messages': [{'role': 'user', 'content': 'hi'}], 'stream': False})
     assert status == 403
+    # Client-supplied metadata claiming an internal task opens nothing, on any route that can run a model.
+    forged = {'task': 'title_generation'}
+    hi = [{'role': 'user', 'content': 'hi'}]
+    for path, body in (
+        ('/api/chat/completions', {'model': 'dana', 'messages': hi, 'stream': False, 'metadata': forged}),
+        ('/api/chat/completions', {'model': 'dana', 'messages': hi, 'stream': True, 'chat_id': chat['id'], 'id': str(uuid.uuid4()),
+                                   'session_id': f'live-{uuid.uuid4()}', 'metadata': forged}),
+        ('/openai/chat/completions', {'model': 'dana', 'messages': hi, 'stream': False, 'metadata': forged}),
+        ('/api/v1/tasks/title/completions', {'model': 'dana', 'messages': hi, 'chat_id': chat['id']}),
+        ('/api/v1/tasks/queries/completions', {'model': 'dana', 'messages': hi, 'type': 'web_search', 'chat_id': chat['id']}),
+        ('/api/v1/tasks/emoji/completions', {'model': 'dana', 'prompt': 'hi'}),
+    ):
+        status, data = sara.post(path, body)
+        print('BYPASS', path, status, str(data)[:160])
+        assert status != 200 or not _engine_answered(data), (path, status, data)
+
 
 
 def test_02_a_recurring_request_becomes_one_workflow(people, primary, state):
@@ -303,6 +326,23 @@ def test_03_a_one_off_question_makes_no_workflow(people, primary, state):
     reply = text_of(message)
     assert reply and len(reply) < 700 and '```' not in reply and '<' not in reply, reply
     assert [w['id'] for w in sara.workflows()] == [state['workflow']]
+
+
+def test_03b_an_explicit_artifact_request_gets_a_usable_artifact(people, primary):
+    sara, _ = people
+    message = sara.ask(
+        primary[0],
+        'Build me a small tip calculator I can use right here: bill amount, tip percent, and the total.',
+    )
+    reply = text_of(message)
+    # A self-contained HTML artifact (rendered by the chat's artifact view), not a generated-UI block.
+    assert '```html' in reply, reply[:500]
+    block = reply.split('```html', 1)[1].split('```', 1)[0]
+    assert '<input' in block and ('<script' in block or 'oninput' in block or 'addEventListener' in block), block[:500]
+    assert '```genui' not in reply
+    # Around the artifact the reply stays short.
+    outside = reply.replace('```html' + block + '```', '')
+    assert len(outside.strip()) < 400, outside
 
 
 def test_04_changing_it_in_conversation_keeps_the_same_workflow(people, primary, state):

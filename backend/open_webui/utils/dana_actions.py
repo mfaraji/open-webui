@@ -6,6 +6,7 @@ outcome, so retrying a partly failed proposal re-runs only the failed items, and
 origin_key so even a crashed apply cannot create one twice.
 """
 
+import json
 import hashlib
 import logging
 import time
@@ -344,10 +345,57 @@ async def create_integration_proposal(
     )
 
 
+def _result_payloads(result) -> list:
+    """The structured parts of an MCP tool result: JSON objects found in its text parts, and dict parts."""
+    parts = result if isinstance(result, list) else [result]
+    found = []
+    for part in parts:
+        if isinstance(part, dict) and part.get('type') == 'text':
+            try:
+                value = json.loads(part.get('text') or '')
+            except (TypeError, ValueError):
+                continue
+            if isinstance(value, dict):
+                found.append(value)
+        elif isinstance(part, dict):
+            found.append(part)
+    return found
+
+
+def _confirmation_token(result) -> Optional[str]:
+    for payload in _result_payloads(result):
+        token = payload.get('confirmation_token')
+        if isinstance(token, str) and token and 'confirm' in json.dumps(payload).lower():
+            return token
+    return None
+
+
+def _result_error(result) -> Optional[str]:
+    for payload in _result_payloads(result):
+        if payload.get('isError') is True or str(payload.get('status') or '').lower() in ('error', 'failed'):
+            return str(payload.get('error') or payload.get('message') or payload.get('detail') or 'the integration reported an error')[:300]
+        if payload.get('error') and not payload.get('ok', False):
+            return str(payload.get('error'))[:300]
+    return None
+
+
 async def _apply_integration_call(user_id: str, values: dict) -> dict:
+    """One approved call. Done only when the integration says it did it: an error, or a call that still
+    waits for its own confirmation, is a failure (never shown as done). Some integrations ask to confirm
+    with a token first; the person's approval on the card is that explicit yes for exactly these arguments,
+    so the call is repeated once with the token."""
     from open_webui.utils.dana_workflows import call_integration
 
-    result = await call_integration(user_id, values['server_id'], values['tool'], values.get('arguments') or {})
+    arguments = dict(values.get('arguments') or {})
+    result = await call_integration(user_id, values['server_id'], values['tool'], arguments)
+    token = _confirmation_token(result)
+    if token and not arguments.get('confirmation_token'):
+        result = await call_integration(user_id, values['server_id'], values['tool'], {**arguments, 'confirmation_token': token})
+        if _confirmation_token(result):
+            raise ProposalError('The integration still asks for confirmation; nothing was done')
+    error = _result_error(result)
+    if error:
+        raise ProposalError(error)
     return {'output': result}
 
 

@@ -950,14 +950,40 @@ async def allowed_tools(user, stored: list) -> tuple[set[str], dict[str, dict], 
     return builtins, integrations, refused
 
 
+RUN_PLAN_ERROR = 'This workflow run has no valid tool permission plan, so it did not run'
+
+
+class RunPlanError(Exception):
+    pass
+
+
+def stored_tools(automation) -> list[str]:
+    """The workflow's tool list as stored, or RunPlanError: a run never guesses its permissions."""
+    if automation is None:
+        raise RunPlanError('the workflow no longer exists')
+    meta = workflow_meta(automation)
+    if not isinstance(meta, dict) or 'tools' not in meta:
+        raise RunPlanError('the workflow has no stored tool list')
+    tools = meta.get('tools')
+    if not isinstance(tools, list) or not all(isinstance(name, str) and name for name in tools):
+        raise RunPlanError('the stored tool list is malformed')
+    return tools
+
+
 async def prepare_run(run_, metadata: dict, form_data: Optional[dict]) -> None:
     """Called by dana_context.bind for a verified run, before the pipeline picks tools: turn on exactly the
-    features and integrations the workflow lists (and may still use), and note them for `guard_run_tools`."""
+    features and integrations the workflow lists (and may still use), and note them for `guard_run_tools`.
+    Fails closed: any problem raises, and the caller refuses the run."""
     from open_webui.models.automations import Automations
 
+    if not isinstance(metadata, dict) or not isinstance(form_data, dict):
+        raise RunPlanError('no request to prepare')
     automation = await Automations.get_by_id(run_.automation_id)
+    tools = stored_tools(automation)
+    if automation.user_id != run_.user_id:
+        raise RunPlanError('the workflow belongs to someone else')
     user = await _user(run_.user_id)
-    builtins, integrations, refused = await allowed_tools(user, workflow_meta(automation).get('tools') or [])
+    builtins, integrations, refused = await allowed_tools(user, tools)
     tool_ids = [f'server:mcp:{server_id}' for server_id in integrations]
     for holder in (metadata, form_data):
         if not isinstance(holder, dict):
@@ -1033,9 +1059,13 @@ async def guard_run_tools(request, user, tools_dict: dict, metadata: dict) -> No
     from open_webui.utils import dana_context
 
     run_ = dana_context.run()
-    plan = (metadata or {}).get('dana_run')
-    if run_ is None or not plan:
+    if run_ is None:
         return
+    plan = (metadata or {}).get('dana_run')
+    if not isinstance(plan, dict) or plan.get('automation_id') != run_.automation_id:
+        # A verified run without its prepared plan never gets the default tools: it gets none, and stops.
+        tools_dict.clear()
+        raise RunPlanError('the run reached its tools without a prepared permission plan')
     builtins = set(plan.get('builtins') or [])
     connections = {c['info']['id']: c for c in await _integrations()}
     integrations = [server_id for server_id in plan.get('integrations') or [] if server_id in connections]

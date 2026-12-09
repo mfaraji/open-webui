@@ -133,6 +133,11 @@ def render_system(system: Optional[str], agent: Optional[DanaAgentModel]) -> str
 async def personalize(request, user, model_info, metadata: Optional[dict] = None):
     """Called where a completion loads its model row: returns the 'dana' row with this person's base model
     and prompt. Anything else, and channel chats (shared with others), pass through unchanged."""
+    if model_info and model_info.id == DANA_MODEL_ID:
+        # Any route that runs the engine (the chat pipeline, /openai/chat/completions, ...) loads its row here.
+        from open_webui.utils.dana_context import require_agent
+
+        require_agent()
     try:
         if not model_info or model_info.id != DANA_MODEL_ID or not user or not getattr(user, 'id', None):
             return model_info
