@@ -1038,6 +1038,7 @@ async def add_memory(
     content: str,
     type: str = 'user',
     path: Optional[str] = None,
+    visibility: Optional[str] = None,  # dana-hook
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
@@ -1051,6 +1052,7 @@ async def add_memory(
     :param content: The memory content to store
     :param type: Use "user" for facts/preferences about the user, or "context" for other durable context
     :param path: Optional stable memory address for grouping related memories
+    :param visibility: "shared" (default; also used in regular chats) or "agent_only" (kept private to the personal agent; only the personal agent may use it)
     :return: Confirmation that the memory was stored
     """
     if __request__ is None:
@@ -1061,7 +1063,7 @@ async def add_memory(
 
         memory = await _add_memory(
             __request__,
-            AddMemoryForm(content=content, type=Memories.normalize_memory_type(type), path=path),
+            AddMemoryForm(content=content, type=Memories.normalize_memory_type(type), path=path, visibility=visibility or None),  # dana-hook
             user,
         )
 
@@ -1092,6 +1094,7 @@ async def update_memory(
 
     Operation shapes:
     - {"action": "add", "content": "...", "type": "user"|"context", "path": "..."}
+    Add and replace also take an optional "visibility": "shared" or "agent_only" (personal agent only).
     - {"action": "replace", "id": "...", "content": "...", "type": "user"|"context", "path": "..."}
     - {"action": "move", "id": "...", "path": "..."}
     - {"action": "remove", "id": "..."}
@@ -1120,6 +1123,7 @@ async def replace_memory_content(
     content: str,
     type: Optional[str] = None,
     path: Optional[str] = None,
+    visibility: Optional[str] = None,  # dana-hook
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
@@ -1130,6 +1134,7 @@ async def replace_memory_content(
     :param content: The new content for the memory
     :param type: Optional "user" or "context" type for the updated memory
     :param path: Optional stable memory address for grouping related memories
+    :param visibility: Optional "shared" or "agent_only" (only the personal agent may use agent_only)
     :return: Confirmation that the memory was updated
     """
     if __request__ is None:
@@ -1145,6 +1150,7 @@ async def replace_memory_content(
                 content=content,
                 type=Memories.normalize_memory_type(type) if type else None,
                 path=path,
+                visibility=visibility or None,  # dana-hook
             ),
             user=user,
         )

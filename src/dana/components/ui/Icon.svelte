@@ -11,6 +11,10 @@
 	let className = '';
 	export { className as class };
 
+	// Two hemispheres with a centre line and folds.
+	const brain =
+		'<path d="M12 5.8A3 3 0 0 0 6.8 4.6A3.2 3.2 0 0 0 4.8 8.3A3.2 3.2 0 0 0 4.8 13.7A3.2 3.2 0 0 0 7.4 18.6A3 3 0 0 0 12 18.6"/><path d="M12 5.8A3 3 0 0 1 17.2 4.6A3.2 3.2 0 0 1 19.2 8.3A3.2 3.2 0 0 1 19.2 13.7A3.2 3.2 0 0 1 16.6 18.6A3 3 0 0 1 12 18.6"/><path d="M12 5.8v12.8M8.6 10.2c1.2 0 2.2.5 3.4 1.2M15.4 10.2c-1.2 0-2.2.5-3.4 1.2"/>';
+
 	const icons = {
 		menu: '<path d="M4 8h16M4 16h10"/>',
 		compose:
@@ -59,12 +63,17 @@
 		workspace:
 			'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/>',
 		sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+		chat: '<path d="M12 4a8 8 0 0 0-7 11.9L4 20l4.2-1A8 8 0 1 0 12 4Z"/>',
 		'chat-dotted': '<path d="M12 4a8 8 0 0 0-7 11.9L4 20l4.2-1A8 8 0 1 0 12 4Z" stroke-dasharray="3 3"/>',
 		calendar:
 			'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
 		tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
 		alert: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/>',
-		handoff: '<path d="m15 4 5 5-5 5"/><path d="M20 9H10a6 6 0 0 0-6 6v5"/>'
+		handoff: '<path d="m15 4 5 5-5 5"/><path d="M20 9H10a6 6 0 0 0-6 6v5"/>',
+		pause: '<path d="M9 5v14M15 5v14"/>',
+		play: '<path d="M8 5.5v13l10.5-6.5Z"/>',
+		memory: brain,
+		'memory-off': `${brain}<path d="M4 4l16 16"/>`
 	};
 </script>
 

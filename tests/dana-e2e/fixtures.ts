@@ -1,0 +1,276 @@
+// @ts-nocheck -- compiled by the Playwright runner image, whose @playwright/test types are not installed in the app.
+import type { Page, Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const appConfig = JSON.parse(readFileSync(join(__dirname, 'app-config.json'), 'utf8'));
+
+export const PRIMARY = 'primary-chat-1';
+export const REGULAR = 'regular-chat-1';
+const NOW = Math.floor(Date.now() / 1000);
+
+export type Workflow = Record<string, any>;
+
+export const workflow = (patch: Workflow = {}): Workflow => ({
+	id: 'wf-digest',
+	name: 'Morning digest',
+	objective: 'A short news digest every morning',
+	status: 'active',
+	failing: false,
+	schedule: { type: 'daily', at: '08:00' },
+	rrule: 'FREQ=DAILY;BYHOUR=8;BYMINUTE=0',
+	next_run_at: NOW + 3600 * 5,
+	last_run: {
+		id: 'run-1',
+		status: 'success',
+		error: null,
+		chat_id: 'run-chat-1',
+		created_at: NOW - 3600 * 19,
+		summary: 'Three stories about energy prices and a new metro line.',
+		delivery: { card_status: 'posted', push_status: 'sent' }
+	},
+	created_at: NOW - 86400 * 3,
+	updated_at: NOW - 3600,
+	...patch
+});
+
+export type Options = {
+	locale?: string;
+	agentAvailable?: boolean;
+	agentName?: string;
+	workflows?: Workflow[];
+};
+
+export type Mock = {
+	/** Every request the app made to the mocked workflow routes: `METHOD path`. */
+	calls: string[];
+	/** Requests no mock handled. */
+	unmatched: string[];
+	workflows: Workflow[];
+};
+
+const chatBody = (id: string, title: string, messages: any[]) => {
+	const map: Record<string, any> = {};
+	messages.forEach((m, i) => {
+		map[m.id] = {
+			parentId: i === 0 ? null : messages[i - 1].id,
+			childrenIds: i < messages.length - 1 ? [messages[i + 1].id] : [],
+			done: true,
+			timestamp: NOW - 600 + i,
+			...m
+		};
+	});
+	return {
+		id,
+		user_id: 'u1',
+		title,
+		chat: {
+			title,
+			models: ['dana'],
+			history: { messages: map, currentId: messages[messages.length - 1].id },
+			messages: [],
+			tags: [],
+			timestamp: NOW * 1000
+		},
+		updated_at: NOW,
+		created_at: NOW - 3600,
+		share_id: null,
+		archived: false,
+		pinned: false,
+		meta: {},
+		folder_id: null
+	};
+};
+
+/** Mocks every /api request, signs in, and returns the log the tests assert on. */
+export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> => {
+	const { locale = 'en-US', agentAvailable = true, agentName = 'Dana' } = options;
+	const mock: Mock = {
+		calls: [],
+		unmatched: [],
+		workflows: options.workflows ?? [workflow()]
+	};
+
+	await page.addInitScript(
+		({ locale }) => {
+			localStorage.setItem('token', 'test-token');
+			localStorage.setItem('locale', locale);
+			localStorage.setItem('localeChoice', 'explicit');
+			localStorage.setItem('localeDefaultMigrated', '1');
+			// A fresh browser: keep the changelog, tour and PWA prompts out of the way.
+			localStorage.setItem('version', '0.13.5');
+			// Desktop starts with the sidebar open, as after a first visit.
+			localStorage.setItem('sidebar', 'true');
+			sessionStorage.clear();
+		},
+		{ locale }
+	);
+
+	const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, json: body });
+
+	// Anything not handled below: record it and answer 404, as genui-e2e does.
+	await page.route('**/api/**', (route) => {
+		const url = new URL(route.request().url());
+		mock.unmatched.push(`${route.request().method()} ${url.pathname}`);
+		return json(route, { detail: 'mocked' }, 404);
+	});
+
+	await page.route('**/api/config', (route) => json(route, appConfig));
+	await page.route('**/api/version/updates', (route) => json(route, { current: '0.13.5', latest: '0.13.5' }));
+	await page.route('**/api/v1/auths/', (route) =>
+		json(route, {
+			id: 'u1',
+			email: 'sara@example.com',
+			name: 'Sara',
+			role: 'user',
+			profile_image_url: '/user.png',
+			token: 'test-token',
+			token_type: 'Bearer',
+			permissions: { chat: { delete: true, temporary: true }, features: {}, workspace: {} }
+		})
+	);
+	await page.route('**/api/models**', (route) =>
+		json(route, {
+			data: [
+				{ id: 'dana', name: 'Dana', object: 'model', owned_by: 'openai', info: { meta: {} }, tags: [] },
+				{ id: 'gpt-mini', name: 'GPT Mini', object: 'model', owned_by: 'openai', info: { meta: {} }, tags: [] }
+			]
+		})
+	);
+	for (const empty of [
+		'**/api/v1/chats/?**',
+		'**/api/v1/chats/',
+		'**/api/v1/chats/pinned',
+		'**/api/v1/chats/all/tags',
+		'**/api/v1/chats/folder/**',
+		'**/api/v1/folders/',
+		'**/api/v1/tools/',
+		'**/api/v1/skills/',
+		'**/api/v1/functions/',
+		'**/api/v1/configs/banners',
+		'**/api/v1/channels/',
+		'**/api/v1/notes/**',
+		'**/api/v1/machines/**',
+		'**/api/v1/prompts/**',
+		'**/api/v1/memories/**',
+		'**/api/v1/dana/tasks**',
+		'**/api/v1/notifications/**'
+	])
+		await page.route(empty, (route) => json(route, []));
+	// The same lists asked for with a query string ("/tools/?"), which the globs above do not match.
+	const emptyPaths = ['/api/v1/tools/', '/api/v1/skills/', '/api/v1/folders/active', '/api/v1/folders/shared'];
+	await page.route(
+		(url) => emptyPaths.includes(url.pathname),
+		(route) => json(route, [])
+	);
+	await page.route('**/api/v1/auths/update/timezone', (route) => json(route, { status: true }));
+	await page.route('**/api/v1/users/user/settings', (route) => json(route, { ui: {} }));
+
+	await page.route('**/api/v1/dana/agent', (route) =>
+		json(route, {
+			available: agentAvailable,
+			name: agentName,
+			personality: '',
+			instructions: '',
+			base_model_id: null,
+			default_base_model_id: 'gpt-mini',
+			models: [],
+			limits: { name: 60, personality: 500, instructions: 2000 },
+			primary_chat_id: agentAvailable ? PRIMARY : null
+		})
+	);
+	await page.route('**/api/v1/dana/agent/primary', (route) => {
+		mock.calls.push(`${route.request().method()} /dana/agent/primary`);
+		return json(route, { chat_id: PRIMARY });
+	});
+	await page.route('**/api/v1/dana/agent/chats**', (route) =>
+		json(route, [
+			{
+				id: 'agent-chat-1',
+				title: 'Trip planning',
+				updated_at: NOW - 7200,
+				delegation_id: 'd1',
+				status: 'done',
+				source_chat_id: REGULAR,
+				source_title: 'Travel'
+			}
+		])
+	);
+
+	await page.route(`**/api/v1/chats/${PRIMARY}`, (route) =>
+		json(
+			route,
+			chatBody(PRIMARY, 'Dana', [
+				{ id: 'm1', role: 'user', content: 'Hello', models: ['dana'] },
+				{
+					id: 'm2',
+					role: 'assistant',
+					model: 'dana',
+					content: 'Three stories about energy prices and a new metro line.',
+					meta: {
+						dana: {
+							workflow_result: {
+								automation_id: 'wf-digest',
+								name: 'Morning digest',
+								run_id: 'run-1',
+								run_chat_id: 'run-chat-1',
+								status: 'success',
+								error: null
+							}
+						}
+					}
+				}
+			])
+		)
+	);
+	await page.route(`**/api/v1/chats/${REGULAR}`, (route) =>
+		json(
+			route,
+			chatBody(REGULAR, 'Travel', [
+				{ id: 'r1', role: 'user', content: 'Where should I go in May?', models: ['gpt-mini'] },
+				{ id: 'r2', role: 'assistant', model: 'gpt-mini', content: 'Try Isfahan in May.' }
+			])
+		)
+	);
+	await page.route('**/api/v1/chats/*/**', (route) => json(route, {}));
+
+	// Workflows: stateful, so a pause shows up in the next list.
+	await page.route((url) => url.pathname.startsWith('/api/v1/dana/workflows'), (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const path = url.pathname.replace('/api/v1/dana', '');
+		mock.calls.push(`${request.method()} ${path}${url.search}`);
+		const match = /^\/workflows\/([^/]+)\/(pause|resume|run|stop|runs)$/.exec(path);
+		if (!match) {
+			const status = url.searchParams.get('status') ?? 'all';
+			return json(route, mock.workflows.filter((w) => status === 'all' || w.status === status));
+		}
+		const [, id, action] = match;
+		const target = mock.workflows.find((w) => w.id === id);
+		if (!target) return json(route, { detail: 'Not found' }, 404);
+		if (action === 'runs')
+			return json(route, [
+				target.last_run,
+				{
+					id: 'run-0',
+					status: 'error',
+					error: 'The news site did not answer.',
+					chat_id: 'run-chat-0',
+					created_at: NOW - 3600 * 43,
+					summary: '',
+					delivery: { card_status: 'posted', push_status: 'failed' }
+				}
+			]);
+		if (action === 'pause') target.status = 'paused';
+		if (action === 'resume') target.status = 'active';
+		if (action === 'stop') target.status = 'ended';
+		return json(route, target);
+	});
+
+	return mock;
+};
+
+/** Waits for the shell and the agent to load. */
+export const ready = async (page: Page) => {
+	await page.waitForFunction(() => !!document.querySelector('#sidebar-new-chat-button, #sidebar-toggle-button'));
+};

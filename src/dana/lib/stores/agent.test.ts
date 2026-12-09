@@ -3,15 +3,14 @@ import { get } from 'svelte/store';
 
 import type { DanaAgent } from '$dana/lib/apis/dana';
 import {
-	SIDEBAR_TAB_KEY,
+	AGENT_GROUP_KEY,
+	agentGroupOpen,
 	danaAgent,
 	danaAgentName,
 	displayAgentName,
+	isAgentRoute,
 	isDanaChat,
-	readSidebarTab,
-	sidebarTab,
-	tabAfterKey,
-	tabForRoute
+	readAgentGroupOpen
 } from '$dana/lib/stores/agent';
 
 const t = (key: string) => (key === 'Dana' ? 'دانا' : key);
@@ -41,27 +40,20 @@ describe('danaAgentName', () => {
 	});
 });
 
-describe('tabForRoute', () => {
-	it('puts Tasks and the agent pages on the agent tab', () => {
-		expect(tabForRoute('/tasks')).toBe('agent');
-		expect(tabForRoute('/agent')).toBe('agent');
-		expect(tabForRoute('/agent/settings')).toBe('agent');
+describe('isAgentRoute', () => {
+	it('is true for Tasks and the agent pages', () => {
+		expect(isAgentRoute('/tasks')).toBe(true);
+		expect(isAgentRoute('/agent')).toBe(true);
+		expect(isAgentRoute('/agent/work')).toBe(true);
+		expect(isAgentRoute('/agent/settings')).toBe(true);
 	});
 
-	it('decides a chat by whether it is Dana’s', () => {
-		expect(tabForRoute('/c/abc', { isDana: true })).toBe('agent');
-		expect(tabForRoute('/c/abc', { isDana: false })).toBe('chat');
-		expect(tabForRoute('/c/abc')).toBe('chat');
-	});
-
-	it('says nothing about other pages, so the saved choice stays', () => {
-		expect(tabForRoute('/')).toBeNull();
-		expect(tabForRoute('/notes')).toBeNull();
-		expect(tabForRoute('/workspace/models')).toBeNull();
-		expect(tabForRoute('/agentic')).toBeNull();
-		expect(tabForRoute('/tasksx')).toBeNull();
-		expect(tabForRoute('/c/')).toBeNull();
-		expect(tabForRoute(undefined)).toBeNull();
+	it('is false for chats and other pages', () => {
+		expect(isAgentRoute('/')).toBe(false);
+		expect(isAgentRoute('/c/abc')).toBe(false);
+		expect(isAgentRoute('/agentic')).toBe(false);
+		expect(isAgentRoute('/tasksx')).toBe(false);
+		expect(isAgentRoute(undefined)).toBe(false);
 	});
 });
 
@@ -100,7 +92,7 @@ describe('isDanaChat', () => {
 	});
 });
 
-describe('sidebar tab preference', () => {
+describe('agent group preference', () => {
 	let data: Record<string, string>;
 
 	beforeEach(() => {
@@ -116,42 +108,22 @@ describe('sidebar tab preference', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('defaults to chat', () => {
-		expect(readSidebarTab()).toBe('chat');
+	it('is open by default', () => {
+		expect(readAgentGroupOpen()).toBe(true);
 	});
 
-	it('is saved under dana-sidebar-tab and read back', () => {
-		sidebarTab.set('agent');
-		expect(SIDEBAR_TAB_KEY).toBe('dana-sidebar-tab');
-		expect(data['dana-sidebar-tab']).toBe('agent');
-		expect(get(sidebarTab)).toBe('agent');
-		expect(readSidebarTab()).toBe('agent');
-		sidebarTab.set('chat');
-		expect(readSidebarTab()).toBe('chat');
+	it('is saved under dana-agent-group and read back', () => {
+		agentGroupOpen.set(false);
+		expect(AGENT_GROUP_KEY).toBe('dana-agent-group');
+		expect(data['dana-agent-group']).toBe('false');
+		expect(get(agentGroupOpen)).toBe(false);
+		expect(readAgentGroupOpen()).toBe(false);
+		agentGroupOpen.set(true);
+		expect(readAgentGroupOpen()).toBe(true);
 	});
 
-	it('ignores a stored value it does not know', () => {
-		data['dana-sidebar-tab'] = 'bogus';
-		expect(readSidebarTab()).toBe('chat');
-	});
-});
-
-describe('tabAfterKey', () => {
-	it('moves with the arrow keys in left-to-right text', () => {
-		expect(tabAfterKey('chat', 'ArrowRight', false)).toBe('agent');
-		expect(tabAfterKey('agent', 'ArrowLeft', false)).toBe('chat');
-		expect(tabAfterKey('agent', 'ArrowRight', false)).toBe('agent');
-	});
-
-	it('mirrors the arrows in right-to-left text', () => {
-		expect(tabAfterKey('chat', 'ArrowLeft', true)).toBe('agent');
-		expect(tabAfterKey('agent', 'ArrowRight', true)).toBe('chat');
-		expect(tabAfterKey('chat', 'ArrowRight', true)).toBe('chat');
-	});
-
-	it('jumps with Home and End and ignores other keys', () => {
-		expect(tabAfterKey('agent', 'Home', true)).toBe('chat');
-		expect(tabAfterKey('chat', 'End', false)).toBe('agent');
-		expect(tabAfterKey('chat', 'Enter', false)).toBeNull();
+	it('treats a value it does not know as open', () => {
+		data['dana-agent-group'] = 'bogus';
+		expect(readAgentGroupOpen()).toBe(true);
 	});
 });

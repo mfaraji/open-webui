@@ -86,6 +86,7 @@
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
 	import { danaAgentName } from '$dana/lib/stores/agent';
+	import { composerPrefill, takeComposerPrefill } from '$dana/lib/stores/composerPrefill';
 	import { contentDirection, getActiveLocale, getLocaleDirection } from '$dana/lib/i18n/locale';
 
 	import { createNoteHandler } from '$lib/components/notes/utils';
@@ -553,6 +554,25 @@
 			focus();
 		}
 	};
+
+	// "Change with …" on the Ongoing work page asks for text in this chat's composer. It waits a
+	// beat so a draft restored by the chat's own load does not overwrite it.
+	let applyingPrefill = false;
+	const applyPrefill = async () => {
+		if (applyingPrefill) return;
+		applyingPrefill = true;
+		try {
+			await tick();
+			await new Promise((resolve) => setTimeout(resolve, 80));
+			const text = takeComposerPrefill(chatId);
+			if (text === null) return;
+			setText(text);
+			focus();
+		} finally {
+			applyingPrefill = false;
+		}
+	};
+	$: if ($composerPrefill && chatInputElement && chatId && $composerPrefill.chatId === chatId) void applyPrefill();
 
 	export const setTextHandler = async (text?: string, cb?: (text: string) => void) => {
 		const chatInput = document.getElementById(inputId);

@@ -59,6 +59,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
+	import PhoneTabBar from '$dana/components/layout/PhoneTabBar.svelte'; // dana-hook: phone Chat | agent tab bar
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
 
 	const i18n = getContext('i18n');
@@ -544,6 +545,7 @@
 				{/if}
 			{/if}
 		</div>
+		<PhoneTabBar /><!-- dana-hook -->
 	</div>
 {/if}
 

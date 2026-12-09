@@ -40,6 +40,9 @@
 	import { getChatContext } from '$lib/components/chat/context';
 	import DanaHandoffHost from '$dana/components/chat/DanaHandoffHost.svelte';
 	import DanaSourceBanner from '$dana/components/chat/DanaSourceBanner.svelte';
+	import ChatMemoryChip from '$dana/components/chat/ChatMemoryChip.svelte';
+	import AssistantMenu from '$dana/components/agent/AssistantMenu.svelte';
+	import { lastRegularChat } from '$dana/lib/stores/phoneNav';
 
 	const i18n: any = getContext('i18n');
 
@@ -77,6 +80,15 @@
 	// Tells the sidebar whether the open chat is Dana's (the primary conversation or a linked
 	// chat), so its tab follows the chat. Reset on leave.
 	$: openChatIsDana.set(!!chat?.id && isDanaChat(chat, $danaAgent?.primary_chat_id, history));
+	// The phone tab bar's Chat tab returns to the last chat that is not Dana's. Only recorded once
+	// the agent is known, so the primary conversation is never mistaken for a regular chat.
+	$: if (
+		chat?.id &&
+		$danaAgent &&
+		!$temporaryChat &&
+		!isDanaChat(chat, $danaAgent.primary_chat_id, history)
+	)
+		lastRegularChat.set(`/c/${chat.id}`);
 	onDestroy(() => openChatIsDana.set(false));
 
 	let closedBannerIds = [];
@@ -171,6 +183,8 @@
 	{/if}
 
 	{#if !tabbed}{@render chatStatus?.()}{/if}
+	{#if $mobile && $openChatIsDana}<AssistantMenu />{/if}
+	<ChatMemoryChip chatId={chat?.id} />
 	{@render chatMenu?.()}
 {/snippet}
 

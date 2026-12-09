@@ -1,0 +1,20 @@
+import { goto } from '$app/navigation';
+import { mobile, showSidebar } from '$lib/stores';
+import { get } from 'svelte/store';
+
+import { ensurePrimaryChat } from '$dana/lib/apis/dana';
+import { prefillComposer } from '$dana/lib/stores/composerPrefill';
+
+/**
+ * Opens the agent's primary conversation (creating or repairing it first) and returns its chat id.
+ * `prefill` puts text in its composer; on phones the drawer is closed first.
+ */
+export const openPrimaryConversation = async (
+	options: { prefill?: string; closeDrawer?: boolean; replaceState?: boolean } = {}
+): Promise<string> => {
+	const { chat_id } = await ensurePrimaryChat(localStorage.token);
+	if (options.prefill) prefillComposer(chat_id, options.prefill);
+	if (options.closeDrawer !== false && get(mobile)) showSidebar.set(false);
+	await goto(`/c/${chat_id}`, { replaceState: options.replaceState });
+	return chat_id;
+};

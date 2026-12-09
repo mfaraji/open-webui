@@ -1,6 +1,7 @@
 /**
- * The person's own Dana agent: its name, model and instructions (loaded from the server), which
- * sidebar tab they use, and whether the open chat is one of Dana's. The helpers below are pure.
+ * The person's own Dana agent: its name, model and instructions (loaded from the server), whether
+ * the sidebar's agent group is open, and whether the open chat is one of Dana's. The helpers
+ * below are pure.
  */
 import { derived, writable } from 'svelte/store';
 import type { Socket } from 'socket.io-client';
@@ -8,9 +9,8 @@ import { getDanaAgent, type DanaAgent } from '$dana/lib/apis/dana';
 import { listenDanaEvents } from '$dana/lib/danaEvents';
 import { splitDanaContext } from '$dana/lib/chat/danaContext';
 
-export type SidebarTab = 'chat' | 'agent';
-
-export const SIDEBAR_TAB_KEY = 'dana-sidebar-tab';
+/** localStorage key for the sidebar's collapsible agent group (`'true'` / `'false'`). */
+export const AGENT_GROUP_KEY = 'dana-agent-group';
 
 /** `null` until the first successful load: the agent UI stays hidden. */
 export const danaAgent = writable<DanaAgent | null>(null);
@@ -31,30 +31,15 @@ export const displayAgentName = (
 	t: Translate
 ): string => agent?.name?.trim() || t('Dana');
 
-/** Which sidebar tab a page belongs to; null when it says nothing (keep the saved choice). */
-export const tabForRoute = (
-	pathname: string | null | undefined,
-	options: { isDana?: boolean } = {}
-): SidebarTab | null => {
+/** Pages that belong to the agent: its own pages and Tasks. The primary chat is not a route. */
+export const isAgentRoute = (pathname: string | null | undefined): boolean => {
 	const path = pathname ?? '';
-	if (path === '/tasks' || path.startsWith('/tasks/')) return 'agent';
-	if (path === '/agent' || path.startsWith('/agent/')) return 'agent';
-	if (path.startsWith('/c/') && path.length > 3) return options.isDana ? 'agent' : 'chat';
-	return null;
-};
-
-/**
- * The tab a key press on the tab strip moves to (arrow keys follow the reading direction, so in
- * RTL the first tab is on the right and ArrowLeft goes forward). Null for other keys.
- */
-export const tabAfterKey = (current: SidebarTab, key: string, rtl: boolean): SidebarTab | null => {
-	const order: SidebarTab[] = ['chat', 'agent'];
-	if (key === 'Home') return order[0];
-	if (key === 'End') return order[order.length - 1];
-	if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
-	const forward = key === (rtl ? 'ArrowLeft' : 'ArrowRight');
-	const index = order.indexOf(current) + (forward ? 1 : -1);
-	return order[Math.min(order.length - 1, Math.max(0, index))];
+	return (
+		path === '/tasks' ||
+		path.startsWith('/tasks/') ||
+		path === '/agent' ||
+		path.startsWith('/agent/')
+	);
 };
 
 type ChatLike = {
@@ -92,30 +77,27 @@ const storage = () => {
 	}
 };
 
-export const readSidebarTab = (): SidebarTab => {
+/** Whether the agent group in the sidebar is open: the saved choice, open by default. */
+export const readAgentGroupOpen = (): boolean => {
 	try {
-		return storage()?.getItem(SIDEBAR_TAB_KEY) === 'agent' ? 'agent' : 'chat';
+		return storage()?.getItem(AGENT_GROUP_KEY) !== 'false';
 	} catch {
-		return 'chat';
+		return true;
 	}
 };
 
-const writeSidebarTab = (tab: SidebarTab) => {
-	try {
-		storage()?.setItem(SIDEBAR_TAB_KEY, tab);
-	} catch {
-		// Private mode: the choice only lasts for this visit.
-	}
-};
-
-/** The tab the person last chose; persisted. */
-export const sidebarTab = (() => {
-	const store = writable<SidebarTab>(readSidebarTab());
+/** The agent group's open state; persisted. */
+export const agentGroupOpen = (() => {
+	const store = writable<boolean>(readAgentGroupOpen());
 	return {
 		subscribe: store.subscribe,
-		set: (tab: SidebarTab) => {
-			writeSidebarTab(tab);
-			store.set(tab === 'agent' ? 'agent' : 'chat');
+		set: (open: boolean) => {
+			try {
+				storage()?.setItem(AGENT_GROUP_KEY, open ? 'true' : 'false');
+			} catch {
+				// Private mode: the choice only lasts for this visit.
+			}
+			store.set(open);
 		}
 	};
 })();

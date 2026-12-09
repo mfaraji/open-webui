@@ -20,6 +20,7 @@
 	import Search from '$lib/components/icons/Search.svelte';
 	import Trash from '$lib/components/icons/Trash.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
+	import DanaMemoryVisibility from '$dana/components/memory/DanaMemoryVisibility.svelte'; // dana-hook
 
 	const dispatch = createEventDispatcher();
 
@@ -249,6 +250,7 @@
 											{memory.content}
 										</div>
 										<div class="flex shrink-0 items-center justify-end gap-2">
+											<DanaMemoryVisibility {memory} on:change={loadMemories} /> <!-- dana-hook: memory visibility -->
 											<button
 												type="button"
 												class="{actionButtonClass} hover:underline"

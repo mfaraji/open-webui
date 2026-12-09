@@ -565,3 +565,85 @@ DanaAgents = DanaAgentsTable()
 DanaTasks = DanaTasksTable()
 DanaProposals = DanaProposalsTable()
 DanaDelegations = DanaDelegationsTable()
+
+
+class DanaWorkflowDelivery(Base):
+    """How one run of an agent workflow reached the person, kept apart from whether the run itself worked:
+    the result card in the agent's conversation, and the phone notification."""
+
+    __tablename__ = 'dana_workflow_delivery'
+
+    id = Column(Text, primary_key=True)
+    run_id = Column(Text, nullable=False, unique=True, index=True)
+    automation_id = Column(Text, nullable=False, index=True)
+    user_id = Column(Text, nullable=False, index=True)
+    card_chat_id = Column(Text, nullable=True)
+    card_message_id = Column(Text, nullable=True)
+    card_status = Column(Text, nullable=True)  # posted | failed
+    push_status = Column(Text, nullable=True)  # sent | failed | no_device | skipped
+    summary = Column(Text, nullable=True)  # the start of the run's answer, or its error
+    error = Column(Text, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+
+class DanaWorkflowDeliveryModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    run_id: str
+    automation_id: str
+    user_id: str
+    card_chat_id: Optional[str] = None
+    card_message_id: Optional[str] = None
+    card_status: Optional[str] = None
+    push_status: Optional[str] = None
+    summary: Optional[str] = None
+    error: Optional[str] = None
+    created_at: int
+    updated_at: int
+
+
+class DanaWorkflowDeliveriesTable:
+    async def claim(self, run_id: str, automation_id: str, user_id: str) -> Optional[DanaWorkflowDeliveryModel]:
+        """Start delivering a run once; None when it is already being (or was) delivered."""
+        now = int(time.time())
+        async with get_async_db_context() as db:
+            row = DanaWorkflowDelivery(
+                id=str(uuid4()),
+                run_id=run_id,
+                automation_id=automation_id,
+                user_id=user_id,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(row)
+            try:
+                await db.commit()
+            except IntegrityError:
+                await db.rollback()
+                return None
+            return DanaWorkflowDeliveryModel.model_validate(row)
+
+    async def update(self, id: str, **fields) -> Optional[DanaWorkflowDeliveryModel]:
+        async with get_async_db_context() as db:
+            row = await db.get(DanaWorkflowDelivery, id)
+            if not row:
+                return None
+            for key, value in fields.items():
+                setattr(row, key, value)
+            row.updated_at = int(time.time())
+            await db.commit()
+            return DanaWorkflowDeliveryModel.model_validate(row)
+
+    async def get_by_run_ids(self, run_ids: list[str]) -> dict[str, DanaWorkflowDeliveryModel]:
+        if not run_ids:
+            return {}
+        async with get_async_db_context() as db:
+            rows = (
+                await db.execute(select(DanaWorkflowDelivery).where(DanaWorkflowDelivery.run_id.in_(run_ids)))
+            ).scalars()
+            return {row.run_id: DanaWorkflowDeliveryModel.model_validate(row) for row in rows}
+
+
+DanaWorkflowDeliveries = DanaWorkflowDeliveriesTable()

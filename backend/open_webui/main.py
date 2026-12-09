@@ -1796,6 +1796,7 @@ async def chat_completion(
 
         request.state.metadata = metadata
         form_data['metadata'] = metadata
+        await __import__('open_webui.utils.dana_context', fromlist=['_']).bind(metadata, form_data)  # dana-hook
 
     except HTTPException:
         raise

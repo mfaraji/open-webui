@@ -2,7 +2,7 @@
 
 Chat automations are the ones people make on the Automations page or from a regular chat. Agent
 workflows belong to the agent: they run on the 'dana' engine (with the person's own agent settings),
-are made from a Dana conversation or the agent tab, and are listed only there. Both run on the same
+are made only by the agent itself (see utils/dana_context.py), and are listed only in the agent's pages. Both run on the same
 scheduler and tables; the scope is stored as `meta.dana_scope`, and a row without it is a Chat
 automation, which is what every automation made before this existed stays.
 """
@@ -23,16 +23,46 @@ def _with_scope(meta: Optional[dict], scope: str) -> dict:
     return {**(meta or {}), SCOPE_KEY: scope}
 
 
-def on_create(form):
-    """Settle the scope of a new automation: the one asked for, else agent when it runs on Dana.
+AGENT_ONLY_MESSAGE = "Agent workflows are created by talking to your assistant"
 
-    An agent workflow always runs on the agent, whatever model the form named."""
-    requested = (form.meta or {}).get(SCOPE_KEY)
-    scope = requested if requested in SCOPES else (AGENT if form.data.model_id == DANA_MODEL_ID else CHAT)
-    form.meta = _with_scope(form.meta, scope)
-    if scope == AGENT:
+
+def asks_for_agent(form) -> bool:
+    return (form.meta or {}).get(SCOPE_KEY) == AGENT or form.data.model_id == DANA_MODEL_ID
+
+
+def on_create(form):
+    """Settle the scope of a new automation from who is acting, never from the form.
+
+    Only the agent itself (a tool call in its conversation, or one of its own runs) makes agent workflows,
+    and they always run on the agent. Anyone else makes a Chat automation, and a form that asks for the
+    agent's scope or engine is refused."""
+    from open_webui.utils.dana_context import AGENT as AGENT_ACTOR, actor
+
+    if actor() == AGENT_ACTOR:
+        form.meta = _with_scope(form.meta, AGENT)
         form.data.model_id = DANA_MODEL_ID
+        return form
+    if asks_for_agent(form):
+        raise ValueError(AGENT_ONLY_MESSAGE)
+    form.meta = _with_scope(form.meta, CHAT)
     return form
+
+
+def check_create(form) -> None:
+    """For the generic create route: refuse a form that asks to be an agent workflow."""
+    from fastapi import HTTPException
+    from open_webui.utils.dana_context import AGENT as AGENT_ACTOR, actor
+
+    if actor() != AGENT_ACTOR and asks_for_agent(form):
+        raise HTTPException(status_code=400, detail=AGENT_ONLY_MESSAGE)
+
+
+def refuse_agent(automation) -> None:
+    """The generic automation routes manage Chat automations only: an agent workflow looks missing there."""
+    from fastapi import HTTPException
+
+    if automation is not None and scope_of(automation.meta) == AGENT:
+        raise HTTPException(status_code=404, detail='Not found')
 
 
 def on_update(row, meta: Optional[dict]) -> None:
@@ -56,13 +86,12 @@ def filter_scope(stmt, scope: Optional[str]):
     return stmt.where(or_(Automation.meta.is_(None), stored.is_(None), stored != AGENT))
 
 
-def tool_scope(metadata: Optional[dict]) -> str:
-    """Chat tools manage the automations of the place they are called from: Dana's conversations manage
-    the agent's workflows, every other chat manages Chat automations."""
-    metadata = metadata or {}
-    model = metadata.get('model')
-    model_id = metadata.get('model_id') or (model.get('id') if isinstance(model, dict) else None)
-    return AGENT if model_id == DANA_MODEL_ID else CHAT
+def tool_scope(metadata: Optional[dict] = None) -> str:
+    """Chat tools manage the automations of whoever is acting: the agent's workflows when the agent calls
+    them, Chat automations otherwise. Settled by the server for this call, not by what the tool is told."""
+    from open_webui.utils.dana_context import AGENT as AGENT_ACTOR, actor
+
+    return AGENT if actor() == AGENT_ACTOR else CHAT
 
 
 def tool_refusal(automation, metadata: Optional[dict]) -> Optional[str]:
