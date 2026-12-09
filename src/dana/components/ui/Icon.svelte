@@ -59,7 +59,11 @@
 		workspace:
 			'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/>',
 		sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
-		'chat-dotted': '<path d="M12 4a8 8 0 0 0-7 11.9L4 20l4.2-1A8 8 0 1 0 12 4Z" stroke-dasharray="3 3"/>'
+		'chat-dotted': '<path d="M12 4a8 8 0 0 0-7 11.9L4 20l4.2-1A8 8 0 1 0 12 4Z" stroke-dasharray="3 3"/>',
+		calendar:
+			'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+		tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
+		alert: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/>'
 	};
 </script>
 

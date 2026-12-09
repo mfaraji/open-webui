@@ -97,6 +97,11 @@
 			description: $i18n.t('settings.admin.models.builtinTools.subagents.description'),
 			enabled: $config?.features?.enable_subagents
 		},
+		// dana-hook: propose tasks and calendar changes for approval (off unless a model turns it on)
+		dana: {
+			label: $i18n.t('settings.admin.models.builtinTools.dana.label'),
+			description: $i18n.t('settings.admin.models.builtinTools.dana.description')
+		},
 		skills: {
 			label: $i18n.t('settings.admin.models.builtinTools.skills.label'),
 			description: $i18n.t('settings.admin.models.builtinTools.skills.description')
@@ -117,14 +122,17 @@
 				: (capabilities[key] ?? true))
 	);
 
+	// Tools that are off until a model turns them on; the rest are on until turned off. // dana-hook: added dana
+	const OPT_IN_TOOLS = ['visualizations', 'dana'];
+
 	export let builtinTools: Record<string, boolean> = {};
 	export let capabilities: Record<string, boolean> = {};
 	export let disabled = false;
-	$: enabledTools = allTools.filter((key) => builtinTools[key] ?? key !== 'visualizations');
+	$: enabledTools = allTools.filter((key) => builtinTools[key] ?? !OPT_IN_TOOLS.includes(key));
 
 	const setBuiltinTool = (tool: keyof typeof toolLabels, checked: boolean) => {
 		builtinTools = { ...builtinTools };
-		if (tool === 'visualizations') {
+		if (OPT_IN_TOOLS.includes(tool)) {
 			builtinTools[tool] = checked;
 		} else if (checked) {
 			delete builtinTools[tool];
@@ -168,7 +176,7 @@
 				<ModelSettingToggle
 					label={toolLabels[key].label}
 					description={toolLabels[key].description}
-					checked={builtinTools[key] ?? key !== 'visualizations'}
+					checked={builtinTools[key] ?? !OPT_IN_TOOLS.includes(key)}
 					{disabled}
 					on:change={(e) => setBuiltinTool(key, e.detail)}
 				/>

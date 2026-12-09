@@ -44,6 +44,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Download from '$lib/components/icons/Download.svelte';
 	import ConsecutiveDetailsGroup from './ConsecutiveDetailsGroup.svelte';
+	import { PROPOSAL_TOOL_NAME } from '$dana/lib/proposalFormat'; // dana-hook
 
 	import HtmlToken from './HTMLToken.svelte';
 	import Clipboard from '$lib/components/icons/Clipboard.svelte';
@@ -117,7 +118,10 @@
 			) {
 				continue;
 			}
-			if (isGroupableDetailToken(token)) {
+			if (
+				isGroupableDetailToken(token) &&
+				(token as { attributes?: { name?: string } }).attributes?.name !== PROPOSAL_TOOL_NAME // dana-hook: propose_actions stays out of groups so its approval card is visible
+			) {
 				detailGroup.push(token);
 			} else {
 				flushDetailGroup();

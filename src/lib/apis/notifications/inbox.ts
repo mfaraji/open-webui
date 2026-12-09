@@ -1,4 +1,5 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
+import { DANA_INBOX_LABELS } from '$dana/lib/inboxLabels'; // dana-hook
 
 export type InboxItem = {
 	id: string;
@@ -19,6 +20,11 @@ export type InboxItem = {
 		start_at?: number;
 		target_type?: string;
 		target_id?: string;
+		// dana-hook: the assistant's proposals (dana.* events)
+		title?: string;
+		count?: number;
+		done?: number;
+		failed?: number;
 	};
 	created_at: string;
 	seen_at: string | null;
@@ -63,5 +69,6 @@ export const inboxLabels: Record<string, string> = {
 	'channel.replied': '{{name}} replied',
 	'calendar.alert': 'Upcoming event',
 	'automation.run_failed': 'Automation failed',
-	'system.announcement': 'Announcement'
+	'system.announcement': 'Announcement',
+	...DANA_INBOX_LABELS // dana-hook: assistant proposals (dana.approval_needed, dana.actions_done)
 };

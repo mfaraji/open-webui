@@ -21,6 +21,7 @@
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import LanguageToggle from '$dana/components/common/LanguageToggle.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
+	import TasksIcon from '$dana/components/icons/TasksIcon.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CodeIcon from '$lib/components/layout/Sidebar/icons/Code.svelte';
 	import EmojiFaceIcon from '$lib/components/layout/Sidebar/icons/EmojiFace.svelte';
@@ -64,7 +65,7 @@
 
 	const dispatch = createEventDispatcher();
 
-	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace', 'automations'];
+	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace', 'automations', 'tasks'];
 
 	$: pinnedItems = $settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS;
 
@@ -420,6 +421,56 @@
 					{/if}
 				</div>
 			{/if}
+
+			<!-- Tasks (Dana) -->
+			<div
+				class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
+			>
+				<a
+					role="menuitem"
+					href="/tasks"
+					draggable="false"
+					class="flex flex-1 min-w-0 h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none"
+					on:click={async (e) => {
+						if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+						e.preventDefault();
+						show = false;
+						goto('/tasks');
+						if ($mobile) {
+							await tick();
+							showSidebar.set(false);
+						}
+					}}
+				>
+					<div class="self-center">
+						<TasksIcon className="size-3.5" strokeWidth="1.5" />
+					</div>
+					<div class="self-center truncate">{$i18n.t('Tasks')}</div>
+				</a>
+				{#if shiftKey}
+					<Tooltip
+						content={pinnedItems.includes('tasks')
+							? $i18n.t('Unpin from Sidebar')
+							: $i18n.t('Pin to Sidebar')}
+					>
+						<button
+							aria-label={pinnedItems.includes('tasks')
+								? $i18n.t('Unpin from Sidebar')
+								: $i18n.t('Pin to Sidebar')}
+							role="menuitem"
+							type="button"
+							class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+							on:click|preventDefault|stopPropagation={() => togglePin('tasks')}
+						>
+							{#if pinnedItems.includes('tasks')}
+								<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
+							{:else}
+								<PinIcon className="size-3.5" strokeWidth="1.5" />
+							{/if}
+						</button>
+					</Tooltip>
+				{/if}
+			</div>
 
 			{#if $config?.features?.enable_automations && ($user?.role === 'admin' || $user?.permissions?.features?.automations)}
 				<div

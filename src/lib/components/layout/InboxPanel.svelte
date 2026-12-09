@@ -13,6 +13,7 @@
 	import Bell from '$lib/components/icons/Bell.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
+	import { danaInboxKey, danaInboxParams } from '$dana/lib/inboxLabels'; // dana-hook
 	export let active = false;
 	let mounted = false;
 	export let onClose: () => void;
@@ -192,9 +193,10 @@
 						<span
 							class="min-w-0 flex-1 line-clamp-2 break-words text-xs leading-[1.125rem] text-base-800 dark:text-base-200"
 						>
-							{$i18n.t(inboxLabels[item.event_type] ?? 'Notification', {
+							{$i18n.t(inboxLabels[danaInboxKey(item)] ?? 'Notification', {
 								name: item.actor?.name ?? $i18n.t('Unknown User'),
-								modelName: item.data.model_name ?? $i18n.t('Assistant')
+								modelName: item.data.model_name ?? $i18n.t('Assistant'),
+								...danaInboxParams(item, $i18n.language) // dana-hook
 							})}
 						</span>
 						<time

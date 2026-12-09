@@ -1,6 +1,7 @@
 import { encode } from 'html-entities';
 import { getDispatchedVisualizationPreviews } from '$lib/utils/visualizations/dispatch';
 import { agentView, terminalView, type AgentView } from './agentViews';
+import { PROPOSAL_TOOL_NAME } from '$dana/lib/proposalFormat'; // dana-hook
 
 export type OutputContentPart = {
 	type?: string;
@@ -481,7 +482,11 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 		if (item.type && GROUPABLE_OUTPUT_TYPES.has(item.type)) {
 			const token = buildDetailToken(item, index === output.length - 1, toolOutputByCallId);
 			if (token) {
+				// dana-hook: the approval card must stay visible, so propose_actions is never folded into a group
+				const alone = item.type === 'function_call' && item.name === PROPOSAL_TOOL_NAME;
+				if (alone) flushDetails();
 				currentDetailTokens.push(token);
+				if (alone) flushDetails();
 			}
 			return;
 		}
