@@ -392,6 +392,11 @@ async def refuse_chat_removal(chat) -> None:
         raise HTTPException(status_code=400, detail=REMOVAL_REFUSED)
     if await DanaChannels.get_by_chat(chat.user_id, chat.id):
         raise HTTPException(status_code=400, detail=REMOVAL_REFUSED)
+    # Delegated work and workflow runs are reached through their task or source, and are kept with it.
+    from open_webui.utils.dana_context import is_agent_chat
+
+    if await is_agent_chat(chat.user_id, chat.id):
+        raise HTTPException(status_code=400, detail=REMOVAL_REFUSED)
 
 
 CHAT_ONLY_REFUSED = "This conversation belongs to your assistant and stays out of Chat"
@@ -406,6 +411,50 @@ async def refuse_in_chat(chat) -> None:
 
     if chat is not None and await is_agent_chat(getattr(chat, 'user_id', None), getattr(chat, 'id', None)):
         raise HTTPException(status_code=400, detail=CHAT_ONLY_REFUSED)
+
+
+RENAME_REFUSED = "Your assistant's conversations are renamed in the assistant, not in Chat"
+
+
+async def refuse_rename(chat, patch) -> None:
+    """Called by the chat update route (which is also the chat page's autosave): a save that changes the
+    title of one of the agent's conversations is refused; every other save passes untouched."""
+    from fastapi import HTTPException
+
+    from open_webui.utils.dana_context import is_agent_chat
+
+    if chat is None or not isinstance(patch, dict) or 'title' not in patch:
+        return
+    if (patch.get('title') or '') == (getattr(chat, 'title', None) or ''):
+        return
+    if await is_agent_chat(chat.user_id, chat.id):
+        raise HTTPException(status_code=400, detail=RENAME_REFUSED)
+
+
+async def delete_chat_only(user_id: str, db=None) -> bool:
+    """Chat's "delete all chats": every conversation of the person except the agent's (and the helper
+    chats those own), one by one through the regular delete so shares, tags and comments go too."""
+    from sqlalchemy import or_, select
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.chats import Chat, Chats
+    from open_webui.models.dana import chat_only, dana_chat_ids_select
+
+    parent = Chat.meta['parent_chat_id'].as_string()
+    async with get_async_db_context(db) as session:
+        ids = (
+            await session.execute(
+                select(Chat.id).where(
+                    Chat.user_id == user_id,
+                    chat_only(user_id),
+                    or_(parent.is_(None), parent.not_in(dana_chat_ids_select(user_id))),
+                )
+            )
+        ).scalars().all()
+    ok = True
+    for chat_id in ids:
+        ok = await Chats.delete_chat_by_id_and_user_id(chat_id, user_id) and ok
+    return ok
 
 
 # What the agent is told about where it is

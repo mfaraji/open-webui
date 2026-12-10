@@ -235,7 +235,7 @@ def test_two_devices_opening_it_at_once_get_one_chat():
             dana_agent.ensure_primary(APP, REQUEST, user), dana_agent.ensure_primary(APP, REQUEST, user)
         )
         assert a == b
-        chats = (await Chats.get_chats_by_user_id(user.id)).items
+        chats = (await Chats.get_chats_by_user_id(user.id, with_agent=True)).items
         assert [c.id for c in chats] == [a]
 
     run(go())
@@ -263,7 +263,7 @@ def test_chat_tab_leaves_out_dana_chats_only_for_their_owner():
         await DanaDelegations.update(d.id, {'dana_chat_id': linked.id})
         others = await new_chat(other.id, 'Theirs')
 
-        everything = {c.id for c in (await Chats.get_chats_by_user_id(user.id)).items}
+        everything = {c.id for c in (await Chats.get_chats_by_user_id(user.id, with_agent=True)).items}
         assert {normal.id, primary, linked.id, source.id} <= everything
         chat_tab = {c.id for c in await Chats.get_chat_title_id_list_by_user_id(user.id)}
         assert chat_tab == {normal.id, source.id}

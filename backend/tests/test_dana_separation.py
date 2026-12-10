@@ -179,3 +179,77 @@ def test_the_agent_side_lists_only_its_own_places():
         assert (await dana_router.get_primary_chat(user=a.user))['chat_id'] == a.main
 
     run(go())
+
+
+def test_chat_bulk_operations_never_touch_the_agents_conversations():
+    async def go():
+        a, b = await account(), await account()
+        uid = a.user.id
+        # Archive all, then unarchive all: only Chat's conversations move.
+        assert await Chats.archive_all_chats_by_user_id(uid)
+        for chat_id in a.agent:
+            assert not (await Chats.get_chat_by_id(chat_id)).archived
+        for chat_id in a.chat:
+            assert (await Chats.get_chat_by_id(chat_id)).archived
+        assert await Chats.unarchive_all_chats_by_user_id(uid)
+        for chat_id in a.chat:
+            assert not (await Chats.get_chat_by_id(chat_id)).archived
+
+        # Mark all read leaves the agent's unread state alone.
+        for chat_id in a.agent | a.chat:
+            await Chats.mark_chat_unread_by_id(chat_id, uid)
+        await Chats.mark_chats_read_by_user_id(uid)
+        for chat_id in a.agent:
+            assert (await Chats.get_chat_by_id(chat_id)).last_read_at == 0
+        for chat_id in a.chat:
+            assert (await Chats.get_chat_by_id(chat_id)).last_read_at
+
+        # Delete all: every Chat conversation goes, every agent conversation stays; another account untouched.
+        assert await dana_channels.delete_chat_only(uid)
+        for chat_id in a.chat:
+            assert await Chats.get_chat_by_id(chat_id) is None
+        for chat_id in a.agent | b.agent | b.chat:
+            assert await Chats.get_chat_by_id(chat_id) is not None
+
+        # Usage stats and the stats export leave them out; the personal data export keeps them.
+        assert not ids((await Chats.get_chats_by_user_id(uid)).items) & a.agent
+        assert ids((await Chats.get_chats_by_user_id(uid, with_agent=True)).items) >= a.agent
+
+    run(go())
+
+
+def test_the_agents_conversations_cannot_be_removed_renamed_shared_or_tagged_from_chat():
+    async def go():
+        a = await account()
+        request = fake_request()
+        for chat_id in a.agent:
+            for call in (
+                chats_router.delete_chat_by_id(request, chat_id, user=a.user, db=None),
+                chats_router.archive_chat_by_id(request, chat_id, user=a.user, db=None),
+                chats_router.share_chat_by_id(request, chat_id, user=a.user, db=None),
+                chats_router.add_tag_by_id_and_tag_name(request, chat_id, chats_router.TagForm(name='food'), user=a.user, db=None),
+            ):
+                with pytest.raises(HTTPException) as refused:
+                    await call
+                assert refused.value.status_code == 400
+            chat = await Chats.get_chat_by_id(chat_id)
+            assert chat is not None and not chat.archived and not chat.share_id
+            # Renaming is refused; the chat page's ordinary saves (no title change) still pass.
+            with pytest.raises(HTTPException):
+                await dana_channels.refuse_rename(chat, {'title': 'renamed'})
+            await dana_channels.refuse_rename(chat, {'title': chat.title, 'history': {}})
+            await dana_channels.refuse_rename(chat, {'history': {'messages': {}}})
+            saved = await chats_router.update_chat_by_id(
+                request, chat_id, ChatForm(chat={'history': {'messages': {}}}), user=a.user, db=None
+            )
+            assert saved is not None and (await Chats.get_chat_by_id(chat_id)).title == chat.title
+            with pytest.raises(HTTPException):
+                await chats_router.update_chat_by_id(request, chat_id, ChatForm(chat={'title': 'renamed'}), user=a.user, db=None)
+            assert (await Chats.get_chat_by_id(chat_id)).title == chat.title
+        # Chat's own conversations: all of it still works.
+        for chat_id in a.chat:
+            await chats_router.update_chat_by_id(request, chat_id, ChatForm(chat={'title': 'renamed'}), user=a.user, db=None)
+            assert (await Chats.get_chat_by_id(chat_id)).title == 'renamed'
+            assert await chats_router.delete_chat_by_id(request, chat_id, user=a.user, db=None)
+
+    run(go())

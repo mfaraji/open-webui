@@ -839,9 +839,10 @@ async def delete_all_user_chats(
         )
 
     for chat_id in await Chats.get_chat_ids_by_user_id(user.id, db=db):
+        if await __import__('open_webui.utils.dana_context', fromlist=['_']).is_agent_chat(user.id, chat_id): continue  # dana-hook: the agent's runs keep going
         await stop_item_tasks(request.app.state.redis, chat_id)
 
-    result = await Chats.delete_chats_by_user_id(user.id, db=db)
+    result = await __import__('open_webui.utils.dana_channels', fromlist=['_']).delete_chat_only(user.id, db=db)  # dana-hook: Chat's "delete all" leaves the agent's conversations
     if result:
         await publish_event(
             request,
@@ -1129,6 +1130,7 @@ async def generate_chat_export_ndjson(user_id: str):
             skip=skip,
             limit=CHAT_EXPORT_BATCH_SIZE,
             db=None,
+            with_agent=True,  # dana-hook: your data export keeps the agent's conversations
         )
         if not result.items:
             break
@@ -1575,6 +1577,7 @@ async def update_chat_by_id(
 ):
     normalize_machine_id(form_data.chat)
     chat = await Chats.get_chat_by_id(id, db=db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_rename(chat, form_data.chat)  # dana-hook: the agent's conversations keep their names
     if chat and chat.user_id != user.id:
         if form_data.variables is not None or form_data.folder_id is not None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
@@ -2176,6 +2179,7 @@ async def clone_shared_chat_by_id(
     # Fallback: admins can also access any chat directly by chat ID
     if not chat and user.role == 'admin' and ENABLE_ADMIN_CHAT_ACCESS:
         chat = await Chats.get_chat_by_id(id, db=db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations are not copied into Chat
 
     if not chat:
         raise HTTPException(
@@ -2273,6 +2277,7 @@ async def share_chat_by_id(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations are not shared
     if not chat:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
@@ -2357,6 +2362,7 @@ async def update_shared_chat_access_by_id(
         chat = await Chats.get_chat_by_id(id, db=db)
     else:
         chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations are not shared
     if not chat:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -2525,6 +2531,7 @@ async def add_tag_by_id_and_tag_name(
     db: AsyncSession = Depends(get_async_session),
 ):
     chat = await get_chat_with_tag_access(id, user, db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations stay out of Chat's tags
     if chat:
         tags = await Tags.get_tags_by_resources('chat', [id], db=db)
         tag_id = get_tag_id(form_data.name)
