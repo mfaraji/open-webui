@@ -1500,6 +1500,9 @@ async def recover(app) -> dict:
     for delivery in await DanaWorkflowDeliveries.get_open():
         if await deliver(app, delivery.id) is not None:
             done['delivered'] += 1
+    from open_webui.utils import dana_actions
+
+    done['approvals'] = await dana_actions.settle_stale()
     return done
 
 

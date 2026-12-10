@@ -749,3 +749,38 @@ def test_an_integration_change_is_never_called_done_without_evidence_nor_sent_tw
         assert recovered['status'] == 'unverified' and calls == []
 
     run(go())
+
+
+def test_an_approval_cut_off_by_a_restart_is_settled_not_left_spinning(monkeypatch):
+    from sqlalchemy import update
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.dana import DanaProposal
+
+    async def go():
+        user = await new_user()
+        calls = []
+
+        async def call_integration(*args):
+            calls.append(args)
+            return {'content': [{'type': 'text', 'text': '{"id": "x"}'}]}
+
+        monkeypatch.setattr(dana_workflows, 'call_integration', call_integration)
+        proposal = await dana_actions.create_integration_proposal(
+            user.id, 'UTC', server_id='gmail', server_name='Gmail', tool='send_message',
+            arguments={'to': 'a@example.com'}, workflow_name='Test', chat_id=None, message_id=None,
+        )
+        # The worker died mid-call: 'executing', claim 'applying', last touched long ago.
+        items = [{**dict(proposal.items[0]), 'status': 'executing'}]
+        await DanaProposals.save(proposal.id, user.id, items=items, status='applying')
+        assert await dana_actions.settle_stale() == 0  # a live claim is left alone
+        async with get_async_db_context() as db:
+            await db.execute(update(DanaProposal).where(DanaProposal.id == proposal.id).values(updated_at=1))
+            await db.commit()
+        assert (await dana_workflows.recover(fake_request().app))['approvals'] == 1
+        settled = await DanaProposals.get_by_id_and_user(proposal.id, user.id)
+        assert settled.status == 'partial' and settled.items[0]['status'] == 'unverified'
+        assert 'restart' in settled.items[0]['error'] and calls == []  # nothing re-sent
+        assert await dana_actions.settle_stale() == 0  # once only
+
+    run(go())

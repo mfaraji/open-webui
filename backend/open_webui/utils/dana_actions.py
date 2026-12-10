@@ -758,6 +758,42 @@ async def apply_proposal(user_id: str, proposal_id: str, selected: Optional[list
     return saved
 
 
+async def settle_stale() -> int:
+    """After a restart or crash: an approval left 'applying' past the claim's lifetime is settled, so the
+    card shows where it stands instead of spinning: items cut off mid-change become unverified (external
+    calls) or failed (Dana's own changes, which are safe to retry). Taking the stale claim first makes this
+    safe on every worker at once. Returns how many were settled."""
+    from sqlalchemy import select
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.dana import APPLY_CLAIM_TTL, DanaProposal
+
+    async with get_async_db_context() as db:
+        rows = (
+            await db.execute(
+                select(DanaProposal.id, DanaProposal.user_id).where(
+                    DanaProposal.status == 'applying', DanaProposal.updated_at < time.time_ns() - APPLY_CLAIM_TTL
+                )
+            )
+        ).all()
+    settled = 0
+    for proposal_id, user_id in rows:
+        if not await DanaProposals.claim(proposal_id, user_id, ()):
+            continue  # someone else took it
+        proposal = await DanaProposals.get_by_id_and_user(proposal_id, user_id)
+        items = [dict(item) for item in proposal.items]
+        for item in items:
+            if item['status'] == 'executing':
+                if item['kind'] in LOCAL_KINDS:
+                    _attempt(item, 'failed', 'Interrupted by a restart; it can be tried again')
+                else:
+                    _attempt(item, 'unverified', 'Interrupted by a restart before its outcome was known')
+        saved = await DanaProposals.save(proposal_id, user_id, items=items, status=proposal_status(items))
+        settled += 1
+        await after_change(saved, applied=True)
+    return settled
+
+
 async def resolve_item(user_id: str, proposal_id: str, item_id: str, outcome: str) -> DanaProposalModel:
     """The person settles an unverified item after checking: 'done' (it went through) or 'failed' (it
     did not; it can then be sent again). Recorded as their confirmation, with the history kept."""
