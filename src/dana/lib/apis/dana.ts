@@ -35,7 +35,15 @@ export type ProposalItemKind =
 	| 'integration_call'
 	/** Deleting one of the agent's channels (its ongoing work moves to the main conversation). */
 	| 'channel_delete';
-export type ProposalItemStatus = 'proposed' | 'done' | 'failed' | 'skipped';
+/** `executing`: being made now. `unverified`: it may or may not have happened (no confirmation came
+ *  back); it is only sent again when the person chooses to, after checking. */
+export type ProposalItemStatus =
+	| 'proposed'
+	| 'executing'
+	| 'done'
+	| 'failed'
+	| 'unverified'
+	| 'skipped';
 
 export type EventSnapshot = {
 	title: string;
@@ -72,6 +80,8 @@ export type ProposalItem = {
 	status: ProposalItemStatus;
 	error?: string | null;
 	result?: { task_id?: string; event_id?: string } | null;
+	/** What confirms it happened: an id or link from the integration, or the person's own word. */
+	evidence?: { id?: string; link?: string; status?: string; confirmed_by_person?: boolean } | null;
 	show: ProposalShow;
 };
 
@@ -145,6 +155,24 @@ export const getDanaProposal = async (token: string, id: string): Promise<DanaPr
 	);
 
 /** Omit `selected` to apply every item still waiting, or (on a partial proposal) retry the failed ones. */
+/** Settle a change whose outcome was not confirmed: it went through (`done`) or it did not (`failed`). */
+export const resolveDanaProposalItem = async (
+	token: string,
+	id: string,
+	itemId: string,
+	outcome: 'done' | 'failed'
+): Promise<DanaProposal> =>
+	parse(
+		await fetch(
+			`${BASE_URL}/proposals/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/resolve`,
+			{
+				method: 'POST',
+				headers: headers(token, true),
+				body: JSON.stringify({ outcome })
+			}
+		)
+	);
+
 export const applyDanaProposal = async (
 	token: string,
 	id: string,
@@ -222,7 +250,9 @@ export const listDelegations = async (token: string, chatId: string): Promise<De
 	);
 
 export const getDelegation = async (token: string, id: string): Promise<Delegation> =>
-	parse(await fetch(`${BASE_URL}/delegations/${encodeURIComponent(id)}`, { headers: headers(token) }));
+	parse(
+		await fetch(`${BASE_URL}/delegations/${encodeURIComponent(id)}`, { headers: headers(token) })
+	);
 
 /** Only for a failed delegation. Returns the new delegation. */
 export const retryDelegation = async (token: string, id: string): Promise<Delegation> =>
@@ -293,7 +323,9 @@ export type Experience = 'chat' | 'agent';
 export const getChatExperience = async (token: string, chatId: string): Promise<Experience> =>
 	(
 		(await parse(
-			await fetch(`${BASE_URL}/chats/${encodeURIComponent(chatId)}/experience`, { headers: headers(token) })
+			await fetch(`${BASE_URL}/chats/${encodeURIComponent(chatId)}/experience`, {
+				headers: headers(token)
+			})
 		)) as { experience: Experience }
 	).experience;
 

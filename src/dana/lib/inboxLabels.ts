@@ -11,10 +11,13 @@ type InboxLike = {
 // t('Approval needed · {{title}} ({{n}} items)')
 // t('Done: {{done}} · {{title}}')
 // t('Done: {{done}} · Failed: {{failed}} · {{title}}')
+// t('Not confirmed: {{unverified}} · Done: {{done}} · {{title}}')
 export const DANA_INBOX_LABELS: Record<string, string> = {
 	'dana.approval_needed': 'Approval needed · {{title}} ({{n}} items)',
 	'dana.actions_done': 'Done: {{done}} · {{title}}',
-	'dana.actions_done_failed': 'Done: {{done}} · Failed: {{failed}} · {{title}}'
+	'dana.actions_done_failed': 'Done: {{done}} · Failed: {{failed}} · {{title}}',
+	// Some changes may or may not have happened: said first, so "Done" is never the whole story.
+	'dana.actions_done_unverified': 'Not confirmed: {{unverified}} · Done: {{done}} · {{title}}'
 };
 
 const whole = (value: unknown) => {
@@ -24,9 +27,11 @@ const whole = (value: unknown) => {
 
 /** The key into the label map: a finished proposal with failures gets its own wording. */
 export const danaInboxKey = (item: InboxLike): string =>
-	item.event_type === 'dana.actions_done' && whole(item.data?.failed) > 0
-		? 'dana.actions_done_failed'
-		: item.event_type;
+	item.event_type === 'dana.actions_done' && whole(item.data?.unverified) > 0
+		? 'dana.actions_done_unverified'
+		: item.event_type === 'dana.actions_done' && whole(item.data?.failed) > 0
+			? 'dana.actions_done_failed'
+			: item.event_type;
 
 /** Values for the label's placeholders; counts follow the UI language's digits. */
 export const danaInboxParams = (
@@ -41,6 +46,7 @@ export const danaInboxParams = (
 		count,
 		n: localizeDigits(count, lang),
 		done: localizeDigits(whole(data.done), lang),
-		failed: localizeDigits(whole(data.failed), lang)
+		failed: localizeDigits(whole(data.failed), lang),
+		unverified: localizeDigits(whole(data.unverified), lang)
 	};
 };

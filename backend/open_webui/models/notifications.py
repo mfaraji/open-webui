@@ -73,6 +73,7 @@ class DanaDoneData(NotificationData):
     title: str = Field(max_length=200)
     done: int
     failed: int
+    unverified: int = 0  # dana-hook: changes whose outcome is not confirmed
 
 
 DATA_TYPES = {

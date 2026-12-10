@@ -11,13 +11,22 @@ describe('danaInboxKey', () => {
 		expect(danaInboxKey({ event_type: 'dana.actions_done', data: { done: 2, failed: 1 } })).toBe(
 			'dana.actions_done_failed'
 		);
+		// A change whose outcome is not confirmed is said first: "Done" is never the whole story then.
+		expect(
+			danaInboxKey({ event_type: 'dana.actions_done', data: { done: 2, failed: 1, unverified: 1 } })
+		).toBe('dana.actions_done_unverified');
 		expect(danaInboxKey({ event_type: 'calendar.alert', data: { failed: 3 } })).toBe(
 			'calendar.alert'
 		);
 	});
 
 	it('maps every key it can return to a label', () => {
-		for (const key of ['dana.approval_needed', 'dana.actions_done', 'dana.actions_done_failed']) {
+		for (const key of [
+			'dana.approval_needed',
+			'dana.actions_done',
+			'dana.actions_done_failed',
+			'dana.actions_done_unverified'
+		]) {
 			expect(DANA_INBOX_LABELS[key]).toBeTruthy();
 		}
 	});

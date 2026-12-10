@@ -1141,6 +1141,9 @@ async def guard_run_tools(request, user, tools_dict: dict, metadata: dict) -> No
         tools_dict.pop(name)
 
 
+INTEGRATION_CALL_TIMEOUT = 120  # seconds; well inside the approval claim's lifetime
+
+
 async def call_integration(user_id: str, server_id: str, tool: str, arguments: dict):
     """Make one approved integration call for the person, after checking again that they may."""
     from open_webui.main import app
@@ -1160,7 +1163,15 @@ async def call_integration(user_id: str, server_id: str, tool: str, arguments: d
         raise ProposalError('the integration could not be reached')
     client, _ = result
     try:
-        return await client.call_tool(tool, function_args=arguments)
+        # Checked again right before the call: the action must still be offered by the integration.
+        definitions = getattr(client, 'tool_definitions', None) or {}
+        if definitions and tool not in definitions:
+            from open_webui.utils.dana_actions import ProposalError
+
+            raise ProposalError('that action is no longer offered by the integration; nothing was sent')
+        # The raw answer (its isError flag, error text, ids and structured content), within a time limit:
+        # a call that never answers is reported as unverified rather than left running.
+        return await asyncio.wait_for(client.call_tool_raw(tool, arguments), timeout=INTEGRATION_CALL_TIMEOUT)
     finally:
         try:
             await client.disconnect()

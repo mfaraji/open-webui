@@ -414,3 +414,31 @@ def test_inbox_shows_approval_then_result_only_to_the_owner(monkeypatch):
     assert after == [('dana.actions_done', 1, False), ('dana.approval_needed', 2, True)]
     assert bob_sees == []
     assert 'dana:tasks:changed' in changed and 'dana:proposal:changed' in changed
+
+
+def test_an_interrupted_approval_never_creates_a_task_or_event_twice():
+    async def go():
+        user = new_user()
+        await Calendars.get_or_create_defaults(user)
+        proposal = await dana_actions.create_proposal(user, TZ, 't', ITEMS)
+        applied = await dana_actions.apply_proposal(user, proposal.id, None)
+        assert applied.status == 'applied'
+        assert all(item['evidence'] and item['attempts'] for item in applied.items)
+        # A crash right after the changes were made, before their outcome was saved: all left 'executing'.
+        stuck = [{**item, 'status': 'executing'} for item in applied.items]
+        await DanaProposals.save(proposal.id, user, items=stuck, status='partial')
+        again = await dana_actions.apply_proposal(user, proposal.id, None)
+        # Dana's own changes are found again instead of being made twice.
+        assert again.status == 'applied' and [i['status'] for i in again.items] == ['done', 'done', 'done']
+        assert again.items[2]['result']['event_id'] == applied.items[2]['result']['event_id']
+        from sqlalchemy import select
+
+        from open_webui.internal.db import get_async_db_context
+        from open_webui.models.calendar import CalendarEvent
+
+        async with get_async_db_context() as db:
+            events = (await db.execute(select(CalendarEvent.id).where(CalendarEvent.user_id == user))).all()
+        return await DanaTasks.get_by_user(user), events, again
+
+    tasks, events, again = run(go())
+    assert len(tasks) == 2 and len(events) == 1

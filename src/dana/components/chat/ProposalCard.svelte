@@ -13,6 +13,7 @@
 		applyDanaProposal,
 		getDanaProposal,
 		rejectDanaProposal,
+		resolveDanaProposalItem,
 		type DanaProposal,
 		type ProposalItem
 	} from '$dana/lib/apis/dana';
@@ -103,6 +104,11 @@
 		);
 	const retry = () => run('apply', () => applyDanaProposal(localStorage.token, proposalId));
 	const reject = () => run('reject', () => rejectDanaProposal(localStorage.token, proposalId));
+	// An unconfirmed change: send it again (only on this explicit choice), or say how it turned out.
+	const sendAgain = (item: ProposalItem) =>
+		run('apply', () => applyDanaProposal(localStorage.token, proposalId, [item.id]));
+	const settle = (item: ProposalItem, outcome: 'done' | 'failed') =>
+		run('apply', () => resolveDanaProposalItem(localStorage.token, proposalId, item.id, outcome));
 
 	const toggle = (id: string, checked: boolean) => {
 		const next = new Set(selection);
@@ -155,8 +161,19 @@
 			done: tr('Done'),
 			failed: tr('Failed'),
 			skipped: tr('Skipped'),
+			executing: tr('In progress'),
+			unverified: tr('Not confirmed'),
 			proposed: ''
 		})[item.status];
+	// What confirms a done change: the id or link the integration returned, or the person's word.
+	const evidenceText = (item: ProposalItem) =>
+		item.evidence?.confirmed_by_person
+			? tr('You confirmed it went through')
+			: item.evidence?.id
+				? tr('Confirmed by the integration: {{id}}', { id: item.evidence.id })
+				: item.evidence?.status
+					? tr('Confirmed by the integration ({{status}})', { status: item.evidence.status })
+					: '';
 
 	const viewLabel = (item: ProposalItem) =>
 		item.kind === 'task'
@@ -254,6 +271,8 @@
 								>
 							{:else if item.status === 'failed'}
 								<span class="text-danger"><Icon name="alert" size={18} /></span>
+							{:else if item.status === 'unverified'}
+								<span class="text-(--dana-warning)"><Icon name="alert" size={18} /></span>
 							{:else if item.status === 'skipped'}
 								<span class="text-muted"><Icon name="close" size={16} /></span>
 							{:else}
@@ -273,7 +292,9 @@
 											? 'text-(--dana-success)'
 											: item.status === 'failed'
 												? 'text-danger'
-												: ''}">{itemStatusText(item)}</span
+												: item.status === 'unverified'
+													? 'text-(--dana-warning)'
+													: ''}">{itemStatusText(item)}</span
 									>
 								{/if}
 							</span>
@@ -319,6 +340,42 @@
 								<span class="mt-1 block text-xs text-danger break-words" dir="auto" role="status"
 									>{item.error}</span
 								>
+							{/if}
+							{#if item.status === 'unverified'}
+								<span class="mt-1 block text-xs break-words" dir="auto" role="status">
+									{tr('It may or may not have happened. Check before sending it again.')}
+									{#if item.error}<span class="text-muted"> ({item.error})</span>{/if}
+								</span>
+								<span class="mt-1.5 flex flex-wrap gap-1.5">
+									<button
+										type="button"
+										class="dana-proposal-settle"
+										disabled={!!busy}
+										on:click={() => settle(item, 'done')}>{tr('It went through')}</button
+									>
+									<button
+										type="button"
+										class="dana-proposal-settle"
+										disabled={!!busy}
+										on:click={() => settle(item, 'failed')}>{tr('It didn’t happen')}</button
+									>
+									<button
+										type="button"
+										class="dana-proposal-settle"
+										disabled={!!busy}
+										on:click={() => sendAgain(item)}>{tr('Send again')}</button
+									>
+								</span>
+							{/if}
+							{#if item.status === 'done' && item.kind === 'integration_call' && evidenceText(item)}
+								<span class="mt-1 block text-xs text-muted break-words" dir="auto">
+									{#if item.evidence?.link}<a
+											href={item.evidence.link}
+											target="_blank"
+											rel="noopener noreferrer"
+											class="underline underline-offset-2">{evidenceText(item)}</a
+										>{:else}{evidenceText(item)}{/if}
+								</span>
 							{/if}
 							{#if item.status === 'done'}
 								<a
@@ -379,3 +436,24 @@
 		{/if}
 	{/if}
 </section>
+
+<style>
+	.dana-proposal-settle {
+		min-height: 2rem;
+		border: 1px solid var(--dana-border);
+		border-radius: 0.5rem;
+		padding: 0.2rem 0.6rem;
+		font-size: 0.75rem;
+		line-height: 1.25rem;
+	}
+	.dana-proposal-settle:hover {
+		background: var(--dana-elevated);
+	}
+	.dana-proposal-settle:disabled {
+		opacity: 0.5;
+	}
+	.dana-proposal-settle:focus-visible {
+		outline: 2px solid var(--dana-focus);
+		outline-offset: 2px;
+	}
+</style>
