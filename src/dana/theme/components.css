@@ -419,6 +419,9 @@ button.dana-sheet-row:hover,
 	html:not(.dark) #chat-container {
 		background-color: var(--ds-bg-sidebar);
 	}
+	html:not(.dark) {
+		--dana-chat-bg: var(--ds-bg-sidebar);
+	}
 }
 
 /* Phone composer: the model pill (opens the model sheet). */
@@ -687,4 +690,13 @@ body > .dana-sheet-scrim {
 /* Dark: the tray steps back from the composer's fill. */
 .dark .dana-shortcuts {
 	background: var(--dana-surface);
+}
+
+/* Chat header: an opaque canvas strip with a hairline edge, so the title never sits on top of the
+   conversation scrolling underneath (upstream fades a gradient to transparent). */
+.dana-navbar-bg {
+	background: color-mix(in srgb, var(--dana-chat-bg, var(--dana-canvas)) 94%, transparent);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	border-bottom: 1px solid var(--ds-border);
 }
