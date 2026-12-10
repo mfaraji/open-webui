@@ -618,3 +618,37 @@ def test_17_chat_and_the_agent_never_show_each_others_conversations(people, prim
         assert status in (404, 405) or not isinstance(body, (list, dict)), (status, body)
     finally:
         sara.delete(f'/api/v1/dana/channels/{made["id"]}')
+
+
+# Browsing: the agent opens and navigates real websites through the sandbox's browser (browser tools only).
+# Needs DANA_LIVE_BROWSER_URL and DANA_LIVE_BROWSER_KEY: an Open Terminal sandbox in public-web mode.
+
+BROWSER_TOOLS = {'browser_tabs', 'browser_snapshot', 'browser_screenshot', 'browser_action'}
+SHELL_TOOLS = {'run_command', 'write_file', 'read_file', 'list_files', 'desktop_action', 'replace_file_content'}
+
+
+def test_18_the_agent_opens_and_navigates_a_website(admin, people):
+    url, key = os.environ.get('DANA_LIVE_BROWSER_URL'), os.environ.get('DANA_LIVE_BROWSER_KEY')
+    if not url or not key:
+        pytest.skip('No sandbox for the browser (DANA_LIVE_BROWSER_URL, DANA_LIVE_BROWSER_KEY)')
+    machine = {
+        'id': 'sandbox', 'name': 'Sandbox', 'enabled': True, 'url': url, 'path': '/openapi.json',
+        'auth_type': 'bearer', 'key': key, 'config': {'access_grants': []},
+    }
+    admin.post('/api/v1/configs/machines', {'MACHINE_CONNECTIONS': [machine]}, expect=200)
+    _, chat = admin.post('/api/v1/dana/agent/primary', expect=200)
+    message = admin.ask(
+        chat['chat_id'],
+        'Open https://en.wikipedia.org/wiki/Tehran in your browser, then follow the link to the article about '
+        'Iran from that page, and tell me the title of the page you end up on.',
+    )
+    calls = tool_calls(message)
+    assert 'browser_action' in calls, calls
+    assert not SHELL_TOOLS & set(calls), calls  # the sandbox's shell and files are never the agent's
+    assert 'Iran' in text_of(message), text_of(message)[:500]
+
+    # Someone the sandbox is not shared with gets no browser at all.
+    sara, _ = people
+    _, theirs = sara.post('/api/v1/dana/agent/primary', expect=200)
+    other = sara.ask(theirs['chat_id'], 'Open https://en.wikipedia.org/wiki/Tehran in a browser and tell me its title.')
+    assert not (BROWSER_TOOLS | SHELL_TOOLS) & set(tool_calls(other)), tool_calls(other)

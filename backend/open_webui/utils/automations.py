@@ -563,6 +563,7 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
         # Call the full chat completion pipeline (same as POST /api/chat/completions).
         # The handler reference is stored on app.state to avoid circular imports.
         request = _build_request(app, token=token)
+        form_data['machine_id'] = form_data.get('machine_id') or await __import__('open_webui.utils.dana_browser', fromlist=['_']).run_machine(user, automation)  # dana-hook: an agent workflow's browser tab
         if machine.get('server_id'):
             form_data['machine_id'] = machine['server_id']
             await initialize_machine_directory(
