@@ -17,8 +17,7 @@ const open = async (page: Page, path: string, options: Options = {}) => {
 const regenerate = (page: Page) => page.locator('button.regenerate-response-button');
 const edit = (page: Page) => page.locator('button.edit-user-message-button');
 
-const sidebarVisible = (page: Page) =>
-	page.locator('a#sidebar-new-chat-button').isVisible();
+const sidebarVisible = (page: Page) => page.locator('a#sidebar-new-chat-button').isVisible();
 
 test.describe('desktop sidebar', () => {
 	test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', 'desktop layout'));
@@ -50,7 +49,10 @@ test.describe('desktop sidebar', () => {
 		await expect(page.locator('a#sidebar-new-chat-button')).toBeHidden();
 		await expect(page.locator('#sidebar-search-button')).toBeHidden();
 		await expect(nav.locator('#dana-main-conversation')).toHaveAttribute('aria-current', 'page');
-		await expect(nav.getByRole('link', { name: 'Fitness' })).toHaveAttribute('href', `/c/${FITNESS}`);
+		await expect(nav.getByRole('link', { name: 'Fitness' })).toHaveAttribute(
+			'href',
+			`/c/${FITNESS}`
+		);
 		const pages = nav.locator('a[href^="/agent"], a[href="/tasks"]');
 		expect(await pages.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
 			'/agent/work',
@@ -74,10 +76,9 @@ test.describe('desktop sidebar', () => {
 		await expect(regenerate(page)).toHaveCount(0);
 		await expect(edit(page)).toHaveCount(0);
 		await expect(page.getByText('Three stories about energy prices')).toHaveCount(0);
-		await expect(page.locator('#dana-agent-sidebar').getByRole('link', { name: 'Fitness' })).toHaveAttribute(
-			'aria-current',
-			'page'
-		);
+		await expect(
+			page.locator('#dana-agent-sidebar').getByRole('link', { name: 'Fitness' })
+		).toHaveAttribute('aria-current', 'page');
 	});
 
 	test('create, rename, archive and delete a channel by hand', async ({ page }) => {
@@ -97,7 +98,10 @@ test.describe('desktop sidebar', () => {
 		await nav.getByRole('button', { name: 'Rename' }).click();
 		await nav.getByRole('textbox', { name: 'Rename channel' }).fill('Trips');
 		await nav.getByRole('textbox', { name: 'Rename channel' }).press('Enter');
-		await expect(nav.getByRole('link', { name: 'Trips' })).toHaveAttribute('href', '/c/channel-chat-2');
+		await expect(nav.getByRole('link', { name: 'Trips' })).toHaveAttribute(
+			'href',
+			'/c/channel-chat-2'
+		);
 		// Archive moves it under Archived, from where it comes back.
 		await nav.getByRole('button', { name: 'Manage Trips' }).click();
 		await nav.getByRole('button', { name: 'Archive' }).click();
@@ -105,10 +109,29 @@ test.describe('desktop sidebar', () => {
 		await nav.getByRole('button', { name: 'Archived (1)' }).click();
 		await nav.getByRole('button', { name: 'Restore Trips' }).click();
 		await expect(nav.getByRole('link', { name: 'Trips' })).toBeVisible();
+		// Archiving a channel with ongoing work warns first that the work keeps running there.
+		await nav.getByRole('button', { name: 'Manage Fitness' }).click();
+		await nav.getByRole('button', { name: 'Archive' }).click();
+		await expect(
+			page.getByText(/ongoing work \(1\) keeps running and reporting there/)
+		).toBeVisible();
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect(nav.getByRole('link', { name: 'Fitness' })).toBeVisible();
+		expect(mock.calls.filter((call) => call === 'PATCH /channels/ch-fitness')).toHaveLength(0);
+		await nav.getByRole('button', { name: 'Manage Fitness' }).click();
+		await nav.getByRole('button', { name: 'Archive' }).click();
+		await page.getByRole('button', { name: 'Archive' }).last().click();
+		// Under Archived (still open from before), from where it comes back.
+		await expect(nav.getByRole('button', { name: 'Restore Fitness' })).toBeVisible();
+		expect(mock.calls).toContain('PATCH /channels/ch-fitness');
+		await nav.getByRole('button', { name: 'Restore Fitness' }).click();
+		await expect(nav.getByRole('link', { name: 'Fitness' })).toBeVisible();
 		// Delete asks first, says the work is kept, and leaves the deleted channel for the main one.
 		await nav.getByRole('button', { name: 'Manage Fitness' }).click();
 		await nav.getByRole('button', { name: 'Delete' }).click();
-		await expect(page.getByText(/ongoing work \(1\) is kept and moves to the main conversation/)).toBeVisible();
+		await expect(
+			page.getByText(/ongoing work \(1\) is kept and moves to the main conversation/)
+		).toBeVisible();
 		await page.getByRole('button', { name: 'Delete' }).last().click();
 		await expect(nav.getByRole('link', { name: 'Fitness' })).toHaveCount(0);
 		expect(mock.calls).toContain('DELETE /channels/ch-fitness');
@@ -145,7 +168,9 @@ test.describe('desktop sidebar', () => {
 		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
 	});
 
-	test('/agent goes to the primary conversation and /agent/workflows to Ongoing work', async ({ page }) => {
+	test('/agent goes to the primary conversation and /agent/workflows to Ongoing work', async ({
+		page
+	}) => {
 		await open(page, '/agent');
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
 		await page.goto('/agent/workflows');
@@ -159,7 +184,10 @@ test.describe('desktop sidebar', () => {
 		await expect(card).toBeVisible();
 		await expect(card).toContainText('Morning digest');
 		await expect(card).toContainText('Done');
-		await expect(card.getByRole('link', { name: 'Open full result' })).toHaveAttribute('href', '/c/run-chat-1');
+		await expect(card.getByRole('link', { name: 'Open full result' })).toHaveAttribute(
+			'href',
+			'/c/run-chat-1'
+		);
 	});
 });
 
@@ -254,7 +282,10 @@ test.describe('phone tab bar', () => {
 		await nav.getByRole('link', { name: 'Fitness' }).click();
 		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
 		// The drawer closes.
-		await expect(page.locator('div[role="navigation"][data-state]')).toHaveAttribute('data-state', 'false');
+		await expect(page.locator('div[role="navigation"][data-state]')).toHaveAttribute(
+			'data-state',
+			'false'
+		);
 		// The bar names the channel.
 		await expect(page.locator('.dana-topbar-title').first()).toContainText('# Fitness');
 		// The tab bar marks the agent in a channel too.
@@ -280,8 +311,18 @@ test.describe('channels and delegation', () => {
 			return route.fulfill({
 				status: 200,
 				json: {
-					id: 'd9', ...body, source_title: 'Travel', message_count: 1, files: [], dana_chat_id: 'linked-9',
-					status: 'queued', proposal_id: null, summary: null, error: null, created_at: 0, updated_at: 0
+					id: 'd9',
+					...body,
+					source_title: 'Travel',
+					message_count: 1,
+					files: [],
+					dana_chat_id: 'linked-9',
+					status: 'queued',
+					proposal_id: null,
+					summary: null,
+					error: null,
+					created_at: 0,
+					updated_at: 0
 				}
 			});
 		});
@@ -303,13 +344,20 @@ test.describe('channels and delegation', () => {
 	test('ongoing work says which channel it reports in', async ({ page }) => {
 		await open(page, '/agent/work', {
 			workflows: [
-				workflow({ id: 'wf-workout', name: 'Workout plan', channel: { id: 'ch-fitness', name: 'Fitness', chat_id: FITNESS } }),
+				workflow({
+					id: 'wf-workout',
+					name: 'Workout plan',
+					channel: { id: 'ch-fitness', name: 'Fitness', chat_id: FITNESS }
+				}),
 				workflow()
 			]
 		});
 		const cards = page.locator('[data-reports-in]');
 		await expect(cards.first()).toContainText('# Fitness');
-		await expect(cards.first().getByRole('link', { name: '# Fitness' })).toHaveAttribute('href', `/c/${FITNESS}`);
+		await expect(cards.first().getByRole('link', { name: '# Fitness' })).toHaveAttribute(
+			'href',
+			`/c/${FITNESS}`
+		);
 		await expect(cards.nth(1)).toContainText('Main conversation');
 	});
 });
@@ -328,7 +376,10 @@ test.describe('ongoing work', () => {
 		await expect(card).toContainText('Next run');
 		await expect(card).toContainText('Three stories about energy prices');
 		await expect(card).toContainText('Delivered');
-		await expect(card.getByRole('link', { name: 'Open full result' })).toHaveAttribute('href', '/c/run-chat-1');
+		await expect(card.getByRole('link', { name: 'Open full result' })).toHaveAttribute(
+			'href',
+			'/c/run-chat-1'
+		);
 		await expect(page.locator('a[href^="/automations"]')).toHaveCount(0);
 
 		await card.getByRole('button', { name: 'Pause' }).click();
@@ -359,7 +410,9 @@ test.describe('ongoing work', () => {
 		const card = page.locator('[data-workflow-id="wf-digest"]');
 		await card.getByRole('button', { name: 'Show recent results' }).click();
 		await expect.poll(() => calls(mock, 'GET /workflows/wf-digest/runs?limit=10')).toHaveLength(1);
-		await expect(card.locator('[data-run-id="run-0"]')).toContainText('The news site did not answer.');
+		await expect(card.locator('[data-run-id="run-0"]')).toContainText(
+			'The news site did not answer.'
+		);
 		await expect(card.locator('[data-run-id="run-0"]')).toContainText('Notification not delivered');
 	});
 
@@ -447,7 +500,10 @@ test.describe('RTL (fa-IR)', () => {
 		await expect(card).toContainText('تحویل داده شده');
 		await expect(card).toContainText(/[۰-۹]/); // Persian digits
 		await expect(card).not.toContainText(/20\d\d/); // and no Gregorian year
-		await page.screenshot({ path: join(SHOTS, `${info.project.name}-work-fa.png`), fullPage: false });
+		await page.screenshot({
+			path: join(SHOTS, `${info.project.name}-work-fa.png`),
+			fullPage: false
+		});
 		await page.locator('[data-segment="paused"]').click();
 		await expect(page.getByText('کار متوقف‌شده‌ای وجود ندارد.')).toBeVisible();
 	});
@@ -460,7 +516,6 @@ test.describe('RTL (fa-IR)', () => {
 });
 
 test.describe('agent experience', () => {
-
 	test('the agent conversation has no model picker, regenerate or edit', async ({ page }) => {
 		await open(page, `/c/${PRIMARY}`);
 		await expect(page.locator('[data-workflow-result="run-1"]')).toBeVisible();
@@ -482,7 +537,10 @@ test.describe('agent experience', () => {
 			.first();
 		await expect(picker).toBeVisible();
 		await picker.click();
-		const sheet = page.locator('[role="dialog"], #model-selector-list').filter({ visible: true }).first();
+		const sheet = page
+			.locator('[role="dialog"], #model-selector-list')
+			.filter({ visible: true })
+			.first();
 		await expect(sheet.getByText('GPT Mini').first()).toBeVisible();
 		await expect(sheet.getByText('Dana', { exact: true })).toHaveCount(0);
 	});

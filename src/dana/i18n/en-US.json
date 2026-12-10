@@ -338,5 +338,8 @@
   "Open the work": "Open the work",
   "Delete channel": "Delete channel",
   "Moves to the main conversation": "Moves to the main conversation",
-  "Reports in": "Reports in"
+  "Reports in": "Reports in",
+  "Archive “{{name}}”?": "",
+  "Its ongoing work ({{count}}) keeps running and reporting there. Pause it first if it should stop. The channel stays under Archived and can be restored.": "",
+  "Archive": ""
 }

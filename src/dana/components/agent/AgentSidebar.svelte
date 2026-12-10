@@ -56,6 +56,9 @@
 	let showArchived = false;
 	let confirmDelete: DanaChannel | null = null;
 	let showConfirm = false;
+	// Archiving a channel with ongoing work asks first: that work keeps running and reporting there.
+	let confirmArchive: DanaChannel | null = null;
+	let showArchiveConfirm = false;
 	let addInput: HTMLInputElement;
 	let renameInput: HTMLInputElement;
 
@@ -67,7 +70,8 @@
 		toast.error(error instanceof Error ? error.message : String(error));
 
 	const openMain = async (event: MouseEvent) => {
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+			return;
 		event.preventDefault();
 		if (opening) return;
 		opening = true;
@@ -140,14 +144,21 @@
 		}
 	};
 
-	const setArchived = async (channel: DanaChannel, value: boolean) => {
+	const setArchived = async (channel: DanaChannel, value: boolean, confirmed = false) => {
 		menuFor = null;
+		if (value && !confirmed && channel.ongoing_work) {
+			confirmArchive = channel;
+			showArchiveConfirm = true;
+			return;
+		}
 		try {
 			await updateChannel(localStorage.token, channel.id, { archived: value });
 			await loadChannels();
 			toast.success(
 				value
-					? tr('“{{name}}” archived. Its ongoing work keeps reporting there.', { name: channel.name })
+					? tr('“{{name}}” archived. Its ongoing work keeps reporting there.', {
+							name: channel.name
+						})
 					: tr('“{{name}}” is back in Channels.', { name: channel.name })
 			);
 		} catch (error) {
@@ -183,7 +194,8 @@
 	};
 
 	const backToChat = (event: MouseEvent) => {
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+			return;
 		event.preventDefault();
 		closeDrawer();
 		void goto(chatTabTarget('agent', $lastRegularChat));
@@ -251,7 +263,8 @@
 				class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--dana-primary) text-xs font-semibold text-(--dana-on-primary)"
 				aria-hidden="true"
 			>
-				{#if opening}<Spinner className="size-3.5" />{:else if initial}<bdi dir="auto">{initial}</bdi
+				{#if opening}<Spinner className="size-3.5" />{:else if initial}<bdi dir="auto"
+						>{initial}</bdi
 					>{:else}<Icon name="sparkle" size={14} strokeWidth={1.75} />{/if}
 			</span>
 			<span class="flex min-w-0 flex-col">
@@ -271,7 +284,8 @@
 				on:click={() => channelsOpen.set(!$channelsOpen)}
 			>
 				<span id="dana-channels-heading">{tr('Channels')}</span>
-				<span class="flex transition-transform {$channelsOpen ? '' : 'ltr:-rotate-90 rtl:rotate-90'}"
+				<span
+					class="flex transition-transform {$channelsOpen ? '' : 'ltr:-rotate-90 rtl:rotate-90'}"
 					><Icon name="chevron-down" size={14} strokeWidth={2} /></span
 				>
 			</button>
@@ -311,8 +325,9 @@
 									if (event.key === 'Escape') adding = false;
 								}}
 							/>
-							{#if addProblem}<span id="dana-new-channel-problem" class="px-2 text-xs text-[var(--dana-danger,#b42318)]"
-									>{tr(addProblem)}</span
+							{#if addProblem}<span
+									id="dana-new-channel-problem"
+									class="px-2 text-xs text-[var(--dana-danger,#b42318)]">{tr(addProblem)}</span
 								>{/if}
 							<div class="flex justify-end gap-1">
 								<button
@@ -359,8 +374,9 @@
 									data-channel={channel.name}
 									on:click={closeDrawer}
 								>
-									<span class="flex size-4 shrink-0 items-center justify-center text-muted" aria-hidden="true"
-										>#</span
+									<span
+										class="flex size-4 shrink-0 items-center justify-center text-muted"
+										aria-hidden="true">#</span
 									>
 									<bdi dir="auto" class="truncate text-[0.8125rem] leading-5">{channel.name}</bdi>
 								</a>
@@ -375,17 +391,28 @@
 								</button>
 							</div>
 							{#if menuFor === channel.id}
-								<div class="ms-7 flex flex-wrap gap-1 py-1" role="group" aria-label={tr('Manage {{name}}', { name: channel.name })}>
-									<button type="button" class="dana-channel-action" on:click={() => startRename(channel)}
+								<div
+									class="ms-7 flex flex-wrap gap-1 py-1"
+									role="group"
+									aria-label={tr('Manage {{name}}', { name: channel.name })}
+								>
+									<button
+										type="button"
+										class="dana-channel-action"
+										on:click={() => startRename(channel)}
 										><Icon name="rename" size={14} />{tr('Rename')}</button
 									>
-									<button type="button" class="dana-channel-action" on:click={() => setArchived(channel, true)}
+									<button
+										type="button"
+										class="dana-channel-action"
+										on:click={() => setArchived(channel, true)}
 										><Icon name="folder" size={14} />{tr('Archive')}</button
 									>
 									<button
 										type="button"
 										class="dana-channel-action is-danger"
-										on:click={() => askDelete(channel)}><Icon name="trash" size={14} />{tr('Delete')}</button
+										on:click={() => askDelete(channel)}
+										><Icon name="trash" size={14} />{tr('Delete')}</button
 									>
 								</div>
 							{/if}
@@ -408,7 +435,10 @@
 							on:click={() => (showArchived = !showArchived)}
 						>
 							{tr('Archived ({{count}})', { count: archived.length })}
-							<span class="flex transition-transform {showArchived ? '' : 'ltr:-rotate-90 rtl:rotate-90'}"
+							<span
+								class="flex transition-transform {showArchived
+									? ''
+									: 'ltr:-rotate-90 rtl:rotate-90'}"
 								><Icon name="chevron-down" size={12} strokeWidth={2} /></span
 							>
 						</button>
@@ -424,8 +454,9 @@
 									aria-current={current ? 'page' : undefined}
 									on:click={closeDrawer}
 								>
-									<span class="flex size-4 shrink-0 items-center justify-center text-muted" aria-hidden="true"
-										>#</span
+									<span
+										class="flex size-4 shrink-0 items-center justify-center text-muted"
+										aria-hidden="true">#</span
 									>
 									<bdi dir="auto" class="truncate text-[0.8125rem] leading-5">{channel.name}</bdi>
 								</a>
@@ -478,13 +509,32 @@
 	bind:show={showConfirm}
 	title={tr('Delete “{{name}}”?', { name: confirmDelete?.name ?? '' })}
 	message={confirmDelete?.ongoing_work
-		? tr('Its conversation is deleted. Its ongoing work ({{count}}) is kept and moves to the main conversation.', {
-				count: confirmDelete.ongoing_work
-			})
+		? tr(
+				'Its conversation is deleted. Its ongoing work ({{count}}) is kept and moves to the main conversation.',
+				{
+					count: confirmDelete.ongoing_work
+				}
+			)
 		: tr('Its conversation is deleted. Tasks from it are kept.')}
 	confirmLabel={tr('Delete')}
 	onConfirm={remove}
 	on:cancel={() => (confirmDelete = null)}
+/>
+
+<ConfirmDialog
+	bind:show={showArchiveConfirm}
+	title={tr('Archive “{{name}}”?', { name: confirmArchive?.name ?? '' })}
+	message={tr(
+		'Its ongoing work ({{count}}) keeps running and reporting there. Pause it first if it should stop. The channel stays under Archived and can be restored.',
+		{ count: confirmArchive?.ongoing_work ?? 0 }
+	)}
+	confirmLabel={tr('Archive')}
+	onConfirm={() => {
+		const channel = confirmArchive;
+		confirmArchive = null;
+		if (channel) void setArchived(channel, true, true);
+	}}
+	on:cancel={() => (confirmArchive = null)}
 />
 
 <style>

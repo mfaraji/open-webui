@@ -347,15 +347,24 @@ async def _note_in_channel(delegation: DanaDelegationModel) -> None:
     try:
         channel = await DanaChannels.get(delegation.user_id, channel_id)
         user = await Users.get_user_by_id(delegation.user_id)
-        if channel is None or user is None:
+        if user is None:
             return
         from open_webui.utils.dana_actions import _app
 
+        target = channel.chat_id if channel else None
+        if target is None:
+            # The channel was deleted while the work ran: its note goes to the main conversation instead.
+            from open_webui.models.dana import DanaAgents
+
+            agent = await DanaAgents.get(delegation.user_id)
+            target = agent.primary_chat_id if agent else None
+            if target is None:
+                return
         source = (delegation.context or {}).get('source_title') or ''
         await dana_channels.post_note(
             _app(),
             user,
-            channel.chat_id,
+            target,
             str(uuid5(NAMESPACE_URL, f'dana-delegation-note:{delegation.id}')),
             delegation.summary or delegation.error or delegation.instruction,
             {

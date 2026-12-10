@@ -164,7 +164,7 @@ async def build_item(raw: dict, user_id: str, tz: ZoneInfo, calendar_id: Optiona
         workflows = [w['name'] for w in await _channel_work(user_id, channel.id)]
         return {
             'kind': kind,
-            'apply': {'channel_id': channel.id},
+            'apply': {'channel_id': channel.id, 'chat_id': channel.chat_id},
             'show': {'title': channel.name, 'workflows': workflows},
         }
 
@@ -434,7 +434,15 @@ async def _apply_channel_delete(user_id: str, values: dict) -> dict:
     try:
         return await dana_channels.delete(app, user, values['channel_id'])
     except LookupError:
+        # Applied again after it already went through (a retry after a crash): the channel and its
+        # conversation are both gone, which is exactly the outcome asked for.
+        from open_webui.models.chats import Chats
+
+        if values.get('chat_id') and await Chats.get_chat_by_id(values['chat_id']) is None:
+            return {'deleted': True, 'already_deleted': True}
         raise ProposalError('This channel no longer exists')
+    except dana_channels.ChannelError as e:
+        raise ProposalError(str(e))
 
 
 def _app():

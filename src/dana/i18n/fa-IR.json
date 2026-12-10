@@ -379,5 +379,8 @@
   "Open the work": "باز کردن کار",
   "Delete channel": "حذف کانال",
   "Moves to the main conversation": "به گفتگوی اصلی منتقل می‌شود",
-  "Reports in": "گزارش در"
+  "Reports in": "گزارش در",
+  "Archive “{{name}}”?": "«{{name}}» بایگانی شود؟",
+  "Its ongoing work ({{count}}) keeps running and reporting there. Pause it first if it should stop. The channel stays under Archived and can be restored.": "کارهای در جریانش ({{count}}) همچنان اجرا می‌شوند و همان‌جا گزارش می‌دهند. اگر باید متوقف شوند، اول آن‌ها را مکث کنید. کانال زیر «بایگانی‌شده» می‌ماند و می‌توان آن را بازگرداند.",
+  "Archive": "بایگانی"
 }
