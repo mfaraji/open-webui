@@ -61,7 +61,8 @@
 	});
 
 	const openChat = async () => {
-		const target = chatTabTarget(active, $lastRegularChat);
+		// While the experience is still loading, Chat means "back to the last chat", not a new one.
+		const target = chatTabTarget(active ?? 'agent', $lastRegularChat);
 		if (target === '/' && path === '/') return;
 		if (target === '/' && appLayout?.initNewChat) {
 			await appLayout.initNewChat({ preserveTabs: true });

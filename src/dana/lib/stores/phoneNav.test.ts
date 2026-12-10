@@ -12,17 +12,34 @@ import {
 	isTextEntry,
 	lastAgentDestination,
 	lastRegularChat,
+	settledExperience,
 	showsPhoneTabBar
 } from '$dana/lib/stores/phoneNav';
 
 describe('showsPhoneTabBar', () => {
 	it('shows on chats, the agent pages and Tasks', () => {
-		for (const path of ['/', '/c/abc', '/agent', '/agent/work', '/agent/settings', '/tasks', '/tasks/1'])
+		for (const path of [
+			'/',
+			'/c/abc',
+			'/agent',
+			'/agent/work',
+			'/agent/settings',
+			'/tasks',
+			'/tasks/1'
+		])
 			expect(showsPhoneTabBar(path), path).toBe(true);
 	});
 
 	it('hides elsewhere', () => {
-		for (const path of ['/c/', '/notes', '/workspace', '/admin/users', '/agentic', '/tasksx', '/calendar'])
+		for (const path of [
+			'/c/',
+			'/notes',
+			'/workspace',
+			'/admin/users',
+			'/agentic',
+			'/tasksx',
+			'/calendar'
+		])
 			expect(showsPhoneTabBar(path), path).toBe(false);
 		expect(showsPhoneTabBar(undefined)).toBe(false);
 	});
@@ -60,7 +77,14 @@ describe('experienceOfPath', () => {
 	});
 
 	it('knows Chat’s new-chat page and its own pages', () => {
-		for (const path of ['/', '/notes', '/notes/1', '/workspace/models', '/automations', '/calendar'])
+		for (const path of [
+			'/',
+			'/notes',
+			'/notes/1',
+			'/workspace/models',
+			'/automations',
+			'/calendar'
+		])
 			expect(experienceOfPath(path), path).toBe('chat');
 	});
 
@@ -129,15 +153,23 @@ describe('isTextEntry', () => {
 
 	it('is true for text fields, textareas and editable content', () => {
 		expect(isTextEntry(el({ tagName: 'TEXTAREA', getAttribute: () => null }))).toBe(true);
-		expect(isTextEntry(el({ tagName: 'INPUT', type: 'text', getAttribute: () => null }))).toBe(true);
-		expect(isTextEntry(el({ tagName: 'INPUT', type: 'search', getAttribute: () => null }))).toBe(true);
-		expect(isTextEntry(el({ tagName: 'DIV', isContentEditable: true, getAttribute: () => null }))).toBe(true);
+		expect(isTextEntry(el({ tagName: 'INPUT', type: 'text', getAttribute: () => null }))).toBe(
+			true
+		);
+		expect(isTextEntry(el({ tagName: 'INPUT', type: 'search', getAttribute: () => null }))).toBe(
+			true
+		);
+		expect(
+			isTextEntry(el({ tagName: 'DIV', isContentEditable: true, getAttribute: () => null }))
+		).toBe(true);
 		expect(isTextEntry(el({ tagName: 'DIV', getAttribute: () => 'true' }))).toBe(true);
 	});
 
 	it('is false for buttons, checkboxes and plain elements', () => {
 		expect(isTextEntry(el({ tagName: 'BUTTON', getAttribute: () => null }))).toBe(false);
-		expect(isTextEntry(el({ tagName: 'INPUT', type: 'checkbox', getAttribute: () => null }))).toBe(false);
+		expect(isTextEntry(el({ tagName: 'INPUT', type: 'checkbox', getAttribute: () => null }))).toBe(
+			false
+		);
 		expect(isTextEntry(el({ tagName: 'DIV', getAttribute: () => null }))).toBe(false);
 		expect(isTextEntry(null)).toBe(false);
 	});
@@ -178,5 +210,54 @@ describe('lastRegularChat', () => {
 		expect(get(lastRegularChat)).toBe('/c/abc');
 		lastRegularChat.set(null);
 		expect(data[LAST_CHAT_KEY]).toBeUndefined();
+	});
+});
+
+describe('settledExperience', () => {
+	const loaded = { settled: true, available: true };
+	const options = {
+		primaryChatId: 'main',
+		channelChatIds: new Set(['chan']),
+		known: {} as Record<string, 'chat' | 'agent' | null | undefined>
+	};
+
+	it("shows Chat's own pages at once, before anything has loaded", () => {
+		expect(settledExperience('/', options, { settled: false, available: false })).toBe('chat');
+		expect(settledExperience('/notes', options, { settled: false, available: false })).toBe('chat');
+	});
+
+	it('waits for the agent before deciding agent pages and conversations', () => {
+		expect(settledExperience('/tasks', options, { settled: false, available: false })).toBeNull();
+		expect(settledExperience('/c/main', options, { settled: false, available: false })).toBeNull();
+		expect(settledExperience('/c/other', options, { settled: false, available: false })).toBeNull();
+	});
+
+	it('is Chat everywhere for a person without an agent', () => {
+		expect(settledExperience('/c/main', options, { settled: true, available: false })).toBe('chat');
+		expect(settledExperience('/tasks', options, { settled: true, available: false })).toBe('chat');
+	});
+
+	it('knows the main conversation and channels before they load', () => {
+		expect(settledExperience('/c/main', options, loaded)).toBe('agent');
+		expect(settledExperience('/c/chan', options, loaded)).toBe('agent');
+	});
+
+	it('waits for the server to classify any other conversation', () => {
+		expect(settledExperience('/c/x', options, loaded)).toBeNull();
+		expect(settledExperience('/c/x', { ...options, known: { x: 'agent' } }, loaded)).toBe('agent');
+		expect(settledExperience('/c/x', { ...options, known: { x: 'chat' } }, loaded)).toBe('chat');
+	});
+
+	it("falls back to the chat's look when classifying failed", () => {
+		expect(
+			settledExperience('/c/x', { ...options, known: { x: null }, isDana: true }, loaded)
+		).toBe('agent');
+		expect(
+			settledExperience('/c/x', { ...options, known: { x: null }, isDana: false }, loaded)
+		).toBe('chat');
+	});
+
+	it('never waits for temporary chats', () => {
+		expect(settledExperience('/c/local:abc', options, loaded)).toBe('chat');
 	});
 });

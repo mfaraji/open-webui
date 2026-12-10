@@ -15,20 +15,39 @@ const open = async (page: Page, path: string, options: Options = {}) => {
 
 const agentNav = (page: Page) => page.locator('#dana-agent-sidebar');
 // Chat's history row for the regular chat "Travel".
-const history = (page: Page) => page.locator(`a[href="/c/${REGULAR}"]`).filter({ hasText: 'Travel' });
+const history = (page: Page) =>
+	page.locator(`a[href="/c/${REGULAR}"]`).filter({ hasText: 'Travel' });
 // Chat's own entries, which never appear in the agent's sidebar or rail.
-const CHAT_ONLY = ['#sidebar-new-chat-button', '#sidebar-search-button', '#sidebar-notes-button', '#sidebar-workspace-button', '#sidebar-automations-button'];
+const CHAT_ONLY = [
+	'#sidebar-new-chat-button',
+	'#sidebar-search-button',
+	'#sidebar-notes-button',
+	'#sidebar-workspace-button',
+	'#sidebar-automations-button'
+];
 
 // How many elements matching the selector are actually on screen (laid out and not hidden).
 const shown = (page: Page, selector: string) =>
-	page.locator(selector).evaluateAll(
-		(els) => els.filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden').length
-	);
+	page
+		.locator(selector)
+		.evaluateAll(
+			(els) =>
+				els.filter(
+					(el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+				).length
+		);
 
 const expectAgentSidebarOnly = async (page: Page) => {
 	const nav = agentNav(page);
 	await expect(nav).toBeVisible();
-	for (const name of ['Main conversation', 'Fitness', 'Ongoing work', 'Tasks', 'Memory', 'Settings'])
+	for (const name of [
+		'Main conversation',
+		'Fitness',
+		'Ongoing work',
+		'Tasks',
+		'Memory',
+		'Settings'
+	])
 		await expect(nav.getByText(name, { exact: true }).first()).toBeVisible();
 	// Never Chat's conversations, history sections or tools.
 	await expect(history(page)).toHaveCount(0);
@@ -39,14 +58,17 @@ const expectAgentSidebarOnly = async (page: Page) => {
 test.describe('desktop: two experiences', () => {
 	test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', 'desktop layout'));
 
-	test('Chat lists only Chat’s conversations and the agent only its own places', async ({ page }) => {
+	test('Chat lists only Chat’s conversations and the agent only its own places', async ({
+		page
+	}) => {
 		await open(page, '/');
 		// Chat: its history, New Chat, search and tools; nothing of the agent's but the one shortcut.
 		await expect(history(page)).toBeVisible();
 		await expect(page.locator('a#sidebar-new-chat-button')).toBeVisible();
 		await expect(page.locator('#sidebar-search-button')).toBeVisible();
 		await expect(agentNav(page)).toHaveCount(0);
-		for (const name of ['Main conversation', 'Fitness']) await expect(page.getByText(name, { exact: true })).toHaveCount(0);
+		for (const name of ['Main conversation', 'Fitness'])
+			await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 
 		await page.locator('#dana-agent-shortcut a').click();
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
@@ -63,17 +85,33 @@ test.describe('desktop: two experiences', () => {
 		}
 	});
 
-	test('the collapsed sidebar carries only the agent’s places in the agent, and Chat’s in Chat', async ({ page }) => {
+	test('the collapsed sidebar carries only the agent’s places in the agent, and Chat’s in Chat', async ({
+		page
+	}) => {
 		await open(page, `/c/${PRIMARY}`);
 		await expect(agentNav(page)).toBeVisible();
 		await page.getByRole('button', { name: 'Close Sidebar' }).first().click();
 		const rail = page.locator('#dana-agent-rail');
 		await expect(rail).toBeVisible();
-		const labels = await rail.locator('a, button').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
-		expect(labels).toEqual(['Chat', 'Main conversation', 'Channels', 'Ongoing work', 'Tasks', 'Memory', 'Settings']);
+		const labels = await rail
+			.locator('a, button')
+			.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+		expect(labels).toEqual([
+			'Chat',
+			'Main conversation',
+			'Channels',
+			'Ongoing work',
+			'Tasks',
+			'Memory',
+			'Settings'
+		]);
 		const collapsed = page.locator('#sidebar[role="navigation"]');
 		for (const name of ['New Chat', 'Search', 'Notes', 'Workspace', 'Automations'])
-			await expect(collapsed.getByRole('link', { name, exact: true }).or(collapsed.getByRole('button', { name, exact: true }))).toHaveCount(0);
+			await expect(
+				collapsed
+					.getByRole('link', { name, exact: true })
+					.or(collapsed.getByRole('button', { name, exact: true }))
+			).toHaveCount(0);
 
 		// Its pages open without opening the sidebar; Channels opens it, where they are listed.
 		await rail.getByRole('link', { name: 'Memory' }).click();
@@ -114,14 +152,18 @@ test.describe('desktop: two experiences', () => {
 		await expect(page).toHaveURL(/\/agent\/memory$/);
 	});
 
-	test('a link to work sent to the agent opens in the agent before the chat has loaded', async ({ page }) => {
+	test('a link to work sent to the agent opens in the agent before the chat has loaded', async ({
+		page
+	}) => {
 		const mock = await open(page, `/c/${WORK}`, { slowChats: 12000 });
 		// The server says whose it is; the sidebar does not wait for the chat (as from a notification).
 		await expect(agentNav(page)).toBeVisible();
 		await expect(page.getByText('Train options for Friday are ready.')).toHaveCount(0);
 		await expect(history(page)).toHaveCount(0);
 		expect(mock.calls).toContain(`GET /dana/chats/${WORK}/experience`);
-		await expect(page.getByText('Train options for Friday are ready.')).toBeVisible({ timeout: 20000 });
+		await expect(page.getByText('Train options for Friday are ready.')).toBeVisible({
+			timeout: 20000
+		});
 		// It is reachable, but not listed: the agent's sidebar has no general history.
 		await expect(agentNav(page).getByText('Plan the trip')).toHaveCount(0);
 	});
@@ -139,7 +181,9 @@ test.describe('phone: two experiences', () => {
 
 	const tab = (page: Page, which: 'chat' | 'agent') => page.locator(`#dana-phone-tab-${which}`);
 
-	test('each drawer lists only its own experience, and the tabs return to where each was left', async ({ page }) => {
+	test('each drawer lists only its own experience, and the tabs return to where each was left', async ({
+		page
+	}) => {
 		await open(page, `/c/${REGULAR}`);
 		await expect(page.getByText('Try Isfahan in May.')).toBeVisible();
 		// Chat's drawer: its history, nothing of the agent's.
@@ -163,7 +207,9 @@ test.describe('phone: two experiences', () => {
 		await expect(tab(page, 'agent')).toHaveAttribute('aria-selected', 'true');
 	});
 
-	test('a notification’s link to work sent to the agent opens on the agent’s tab', async ({ page }) => {
+	test('a notification’s link to work sent to the agent opens on the agent’s tab', async ({
+		page
+	}) => {
 		await open(page, `/c/${WORK}`, { slowChats: 12000 });
 		await expect(tab(page, 'agent')).toHaveAttribute('aria-selected', 'true');
 		// Before the chat itself has arrived.
@@ -171,4 +217,30 @@ test.describe('phone: two experiences', () => {
 		await page.getByRole('button', { name: 'Open Sidebar' }).first().click();
 		await expectAgentSidebarOnly(page);
 	});
+});
+
+test('neither sidebar is drawn while a deep-linked conversation is being classified', async ({
+	page
+}, info) => {
+	await open(page, `/c/${WORK}`, { slowExperience: 4000 });
+	if (info.project.name === 'mobile')
+		await page
+			.locator('#sidebar-toggle-button, [aria-label="Open Sidebar"]')
+			.first()
+			.click()
+			.catch(() => {});
+	// The server has not answered yet: no Chat history or Chat tools, and no agent sidebar either.
+	await page.waitForTimeout(1500);
+	await expect(agentNav(page)).toHaveCount(0);
+	await expect(history(page)).toHaveCount(0);
+	for (const id of CHAT_ONLY) expect(await shown(page, id), id).toBe(0);
+	// Once it has: the agent's sidebar, and never Chat's.
+	if (info.project.name === 'mobile') {
+		await expect
+			.poll(() => shown(page, '#dana-agent-sidebar'), { timeout: 15000 })
+			.toBeGreaterThan(0);
+	} else {
+		await expectAgentSidebarOnly(page);
+	}
+	await expect(history(page)).toHaveCount(0);
 });

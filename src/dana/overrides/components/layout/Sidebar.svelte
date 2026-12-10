@@ -427,6 +427,8 @@
 	// With the agent (its conversations, channels and pages) the sidebar shows the agent's navigation
 	// instead of Chat's history and New Chat; the same rule marks the phone's agent tab.
 	$: agentMode = agentAvailable && $activeExperience === 'agent';
+	// Neither experience's navigation is drawn until it is known which one is open.
+	$: experiencePending = $activeExperience === null;
 	$: if (agentAvailable) void loadChannels(localStorage.token);
 
 	// Notes, Workspace and Automations live in a secondary section; show its heading only when
@@ -1362,7 +1364,7 @@
 				{#if agentMode}
 					<!-- In the agent the rail carries only the agent's places. -->
 					<AgentRail />
-				{:else}
+				{:else if !experiencePending}
 				<div class="-gap-0.5">
 					<div class="">
 						<Tooltip content={$i18n.t('New Chat')} placement="right">
@@ -1601,7 +1603,7 @@
 					{/key}
 				{/if}
 
-				<div class="grid shrink-0 gap-2 border-b border-[var(--dana-border)] px-2 py-3" style:display={inboxOpened || agentMode ? 'none' : undefined}>
+				<div class="grid shrink-0 gap-2 border-b border-[var(--dana-border)] px-2 py-3" style:display={inboxOpened || agentMode || experiencePending ? 'none' : undefined}>
 					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
 						<a
 							id="sidebar-new-chat-button"
@@ -1669,6 +1671,8 @@
 					{#if agentMode}
 						<!-- With the agent: its conversations and pages instead of the chat history. -->
 						<AgentSidebar />
+					{:else if experiencePending}
+						<div class="flex-1" aria-busy="true" data-experience-pending></div>
 					{:else}
 					<div class="space-y-1.5">
 
@@ -2209,7 +2213,7 @@
 					<div
 						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
 					></div>
-					<div class="pb-1" role="group" aria-label={$i18n.t('Tools')} hidden={agentMode}>
+					<div class="pb-1" role="group" aria-label={$i18n.t('Tools')} hidden={agentMode || experiencePending}>
 						{#if hasVisiblePinnedItems}
 							<div
 								class="px-3 pt-1 pb-0.5 text-[0.6875rem] font-medium text-gray-500 dark:text-gray-400"
