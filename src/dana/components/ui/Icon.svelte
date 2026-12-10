@@ -72,6 +72,7 @@
 		handoff: '<path d="m15 4 5 5-5 5"/><path d="M20 9H10a6 6 0 0 0-6 6v5"/>',
 		pause: '<path d="M9 5v14M15 5v14"/>',
 		play: '<path d="M8 5.5v13l10.5-6.5Z"/>',
+		hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
 		memory: brain,
 		'memory-off': `${brain}<path d="M4 4l16 16"/>`
 	};

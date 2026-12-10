@@ -33,7 +33,7 @@
 		loadChannels,
 		watchChannels
 	} from '$dana/lib/stores/channels';
-	import { lastRegularChat } from '$dana/lib/stores/phoneNav';
+	import { chatTabTarget, lastRegularChat } from '$dana/lib/stores/phoneNav';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -186,7 +186,7 @@
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
 		event.preventDefault();
 		closeDrawer();
-		void goto($lastRegularChat && $lastRegularChat.startsWith('/c/') ? $lastRegularChat : '/');
+		void goto(chatTabTarget('agent', $lastRegularChat));
 	};
 
 	// A channel deleted elsewhere (another device, or by approving its card): leave its page.
@@ -226,7 +226,7 @@
 >
 	<div class="flex flex-col gap-0.5">
 		<a
-			href={$lastRegularChat ?? '/'}
+			href={chatTabTarget('agent', $lastRegularChat)}
 			draggable="false"
 			id="dana-back-to-chat"
 			class={rowClass(false)}

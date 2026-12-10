@@ -287,6 +287,16 @@ export const getPrimaryChat = async (token: string): Promise<{ chat_id: string }
 export const ensurePrimaryChat = async (token: string): Promise<{ chat_id: string }> =>
 	parse(await fetch(`${BASE_URL}/agent/primary`, { method: 'POST', headers: headers(token) }));
 
+export type Experience = 'chat' | 'agent';
+
+/** Which experience a conversation belongs to, as the server classifies it. */
+export const getChatExperience = async (token: string, chatId: string): Promise<Experience> =>
+	(
+		(await parse(
+			await fetch(`${BASE_URL}/chats/${encodeURIComponent(chatId)}/experience`, { headers: headers(token) })
+		)) as { experience: Experience }
+	).experience;
+
 export const getAgentAdminConfig = async (token: string): Promise<AgentAdminConfig> =>
 	parse(await fetch(`${BASE_URL}/admin/agent-config`, { headers: headers(token) }));
 

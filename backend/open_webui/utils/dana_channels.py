@@ -394,6 +394,20 @@ async def refuse_chat_removal(chat) -> None:
         raise HTTPException(status_code=400, detail=REMOVAL_REFUSED)
 
 
+CHAT_ONLY_REFUSED = "This conversation belongs to your assistant and stays out of Chat"
+
+
+async def refuse_in_chat(chat) -> None:
+    """Called by Chat's routes that would bring a conversation into Chat (pin, move to a folder, clone, fork):
+    the agent's conversations are refused, so they never show up in Chat's history, folders or pins."""
+    from fastapi import HTTPException
+
+    from open_webui.utils.dana_context import is_agent_chat
+
+    if chat is not None and await is_agent_chat(getattr(chat, 'user_id', None), getattr(chat, 'id', None)):
+        raise HTTPException(status_code=400, detail=CHAT_ONLY_REFUSED)
+
+
 # What the agent is told about where it is
 
 

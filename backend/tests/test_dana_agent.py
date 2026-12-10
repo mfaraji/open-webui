@@ -235,7 +235,7 @@ def test_two_devices_opening_it_at_once_get_one_chat():
             dana_agent.ensure_primary(APP, REQUEST, user), dana_agent.ensure_primary(APP, REQUEST, user)
         )
         assert a == b
-        chats = await Chats.get_chat_title_id_list_by_user_id(user.id)
+        chats = (await Chats.get_chats_by_user_id(user.id)).items
         assert [c.id for c in chats] == [a]
 
     run(go())
@@ -263,16 +263,11 @@ def test_chat_tab_leaves_out_dana_chats_only_for_their_owner():
         await DanaDelegations.update(d.id, {'dana_chat_id': linked.id})
         others = await new_chat(other.id, 'Theirs')
 
-        everything = {c.id for c in await Chats.get_chat_title_id_list_by_user_id(user.id)}
+        everything = {c.id for c in (await Chats.get_chats_by_user_id(user.id)).items}
         assert {normal.id, primary, linked.id, source.id} <= everything
-        chat_tab = {c.id for c in await Chats.get_chat_title_id_list_by_user_id(user.id, exclude_dana=True)}
+        chat_tab = {c.id for c in await Chats.get_chat_title_id_list_by_user_id(user.id)}
         assert chat_tab == {normal.id, source.id}
-        assert {c.id for c in await Chats.get_chat_title_id_list_by_user_id(other.id, exclude_dana=True)} == {others.id}
-
-        listed = await dana_agent.list_agent_chats(user.id)
-        assert [c['id'] for c in listed] == [linked.id]
-        assert listed[0]['source_chat_id'] == source.id and listed[0]['source_title'] == 'Source'
-        assert await dana_agent.list_agent_chats(other.id) == []
+        assert {c.id for c in await Chats.get_chat_title_id_list_by_user_id(other.id)} == {others.id}
 
     run(go())
 

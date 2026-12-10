@@ -301,9 +301,13 @@ async def ensure_primary_chat(request: Request, user: UserModel = Depends(get_ve
     return {'chat_id': chat_id}
 
 
-@router.get('/agent/chats')
-async def list_agent_chats(page: int = 1, user: UserModel = Depends(get_verified_user)):
-    return await dana_agent.list_agent_chats(user.id, page)
+@router.get('/chats/{chat_id}/experience')
+async def chat_experience(chat_id: str, user: UserModel = Depends(get_verified_user)):
+    """Which experience a conversation opens in, decided here rather than guessed by the app: 'agent' for
+    the person's own agent conversations, 'chat' for everything else (including other people's chats)."""
+    from open_webui.utils.dana_context import is_agent_chat
+
+    return {'experience': 'agent' if await is_agent_chat(user.id, chat_id) else 'chat'}
 
 
 class AgentConfigForm(BaseModel):

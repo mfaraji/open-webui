@@ -2,10 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 import {
+	LAST_AGENT_KEY,
 	LAST_CHAT_KEY,
 	activePhoneTab,
+	agentTabTarget,
 	chatTabTarget,
+	experienceOfPath,
+	isChatDestination,
 	isTextEntry,
+	lastAgentDestination,
 	lastRegularChat,
 	showsPhoneTabBar
 } from '$dana/lib/stores/phoneNav';
@@ -44,6 +49,62 @@ describe('activePhoneTab', () => {
 	});
 });
 
+describe('experienceOfPath', () => {
+	const channels = new Set(['fit']);
+
+	it('knows the agent’s pages, main conversation and channels without asking', () => {
+		for (const path of ['/agent', '/agent/work', '/agent/memory', '/tasks', '/tasks/1'])
+			expect(experienceOfPath(path), path).toBe('agent');
+		expect(experienceOfPath('/c/p', { primaryChatId: 'p' })).toBe('agent');
+		expect(experienceOfPath('/c/fit', { channelChatIds: channels })).toBe('agent');
+	});
+
+	it('knows Chat’s new-chat page and its own pages', () => {
+		for (const path of ['/', '/notes', '/notes/1', '/workspace/models', '/automations', '/calendar'])
+			expect(experienceOfPath(path), path).toBe('chat');
+	});
+
+	it('takes the server’s word for any other conversation, and is unsure until then', () => {
+		expect(experienceOfPath('/c/x')).toBeNull();
+		expect(experienceOfPath('/c/x', { known: { x: 'agent' } })).toBe('agent');
+		expect(experienceOfPath('/c/x', { known: { x: 'chat' } })).toBe('chat');
+		// The server's answer wins over a guess from the chat's contents.
+		expect(activePhoneTab('/c/x', { isDana: true, known: { x: 'chat' } })).toBe('chat');
+		expect(activePhoneTab('/c/x', { isDana: false, known: { x: 'agent' } })).toBe('agent');
+	});
+
+	it('belongs to neither for settings and admin pages', () => {
+		for (const path of ['/admin/users', '/settings', '/agentic', '/tasksx', '/c/'])
+			expect(experienceOfPath(path), path).toBeNull();
+	});
+});
+
+describe('agentTabTarget', () => {
+	it('returns to the last agent place while it is still the agent’s', () => {
+		expect(agentTabTarget('/agent/memory')).toBe('/agent/memory');
+		expect(agentTabTarget('/tasks')).toBe('/tasks');
+		expect(agentTabTarget('/c/fit', { channelChatIds: new Set(['fit']) })).toBe('/c/fit');
+		expect(agentTabTarget('/c/x', { known: { x: 'agent' } })).toBe('/c/x');
+	});
+
+	it('falls back to the main conversation otherwise', () => {
+		expect(agentTabTarget(null)).toBeNull();
+		// A channel that was deleted, or a chat not known to be the agent's.
+		expect(agentTabTarget('/c/gone', { channelChatIds: new Set() })).toBeNull();
+		expect(agentTabTarget('/c/x', { known: { x: 'chat' } })).toBeNull();
+		expect(agentTabTarget('/notes')).toBeNull();
+	});
+});
+
+describe('isChatDestination', () => {
+	it('accepts conversations, the new-chat page and Chat’s pages only', () => {
+		for (const path of ['/', '/c/abc', '/notes', '/workspace/models', '/automations'])
+			expect(isChatDestination(path), path).toBe(true);
+		for (const path of ['/agent/work', '/tasks', '/admin', '', null, undefined])
+			expect(isChatDestination(path), String(path)).toBe(false);
+	});
+});
+
 describe('chatTabTarget', () => {
 	it('returns to the last chat from the agent tab', () => {
 		expect(chatTabTarget('agent', '/c/abc')).toBe('/c/abc');
@@ -52,6 +113,10 @@ describe('chatTabTarget', () => {
 	it('falls back to the new-chat page', () => {
 		expect(chatTabTarget('agent', null)).toBe('/');
 		expect(chatTabTarget('agent', '/agent/work')).toBe('/');
+	});
+
+	it('returns to one of Chat’s pages too', () => {
+		expect(chatTabTarget('agent', '/notes/1')).toBe('/notes/1');
 	});
 
 	it('starts a new chat when Chat is already showing', () => {
@@ -94,7 +159,17 @@ describe('lastRegularChat', () => {
 	});
 	afterEach(() => {
 		lastRegularChat.set(null);
+		lastAgentDestination.set(null);
 		vi.unstubAllGlobals();
+	});
+
+	it('remembers the agent’s last place separately', () => {
+		lastRegularChat.set('/c/abc');
+		lastAgentDestination.set('/agent/memory');
+		expect(data[LAST_CHAT_KEY]).toBe('/c/abc');
+		expect(data[LAST_AGENT_KEY]).toBe('/agent/memory');
+		expect(get(lastRegularChat)).toBe('/c/abc');
+		expect(get(lastAgentDestination)).toBe('/agent/memory');
 	});
 
 	it('is saved for the tab session and cleared with null', () => {

@@ -375,7 +375,6 @@ async def get_session_user_chat_list(
     sort_by: str = 'updated_at',
     sort_dir: str = 'desc',
     status: Literal['active', 'archived', 'all'] = 'active',
-    exclude_dana: bool = False,  # dana-hook: the Chat tab leaves out Dana's own chats
     db: AsyncSession = Depends(get_async_session),
 ):
     try:
@@ -393,7 +392,6 @@ async def get_session_user_chat_list(
                 skip=skip,
                 limit=limit,
                 status=status,
-                exclude_dana=exclude_dana,  # dana-hook
                 db=db,
             )
         else:
@@ -404,7 +402,6 @@ async def get_session_user_chat_list(
                 sort_by=sort_by,
                 sort_dir=sort_dir,
                 status=status,
-                exclude_dana=exclude_dana,  # dana-hook
                 db=db,
             )
         return await add_active_state_to_chat_list(request, chats, db=db)
@@ -1932,6 +1929,7 @@ async def pin_chat_by_id(
     request: Request, id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
 ):
     chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations stay out of Chat
     if chat:
         chat = await Chats.toggle_chat_pinned_by_id(id, db=db)
         await publish_event(
@@ -1970,6 +1968,7 @@ async def fork_chat_by_id(
     chat = await Chats.get_accessible_chat_by_id(id, user, db=db)
     if not chat:
         chat = ChatResponse.model_validate(await get_shared_chat_by_id(id, user=user, db=db))
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations stay out of Chat
 
     is_snapshot = chat.id == chat.share_id
     is_owner = chat.user_id == user.id
@@ -2098,6 +2097,7 @@ async def clone_chat_by_id(
     await require_chat_import_permission(request, user, db)
 
     chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations stay out of Chat
     if chat:
         updated_chat = {
             **chat.chat,
@@ -2451,6 +2451,7 @@ async def update_chat_folder_id_by_id(
     db: AsyncSession = Depends(get_async_session),
 ):
     chat = await Chats.get_chat_by_id(id, db=db)
+    await __import__('open_webui.utils.dana_channels', fromlist=['_']).refuse_in_chat(chat)  # dana-hook: the agent's conversations stay out of Chat
     if chat and chat.user_id != user.id:
         if not await has_folder_move_access(user.id, chat.folder_id, form_data.folder_id, db=db):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.DEFAULT())

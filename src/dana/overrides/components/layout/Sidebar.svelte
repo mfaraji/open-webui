@@ -58,8 +58,9 @@
 	import AgentSidebar from '$dana/components/agent/AgentSidebar.svelte';
 	import AgentShortcut from '$dana/components/agent/AgentShortcut.svelte';
 	import { danaAgent, loadDanaAgent, openChatIsDana, watchDanaAgent } from '$dana/lib/stores/agent';
-	import { channelChatIds, loadChannels } from '$dana/lib/stores/channels';
-	import { activePhoneTab } from '$dana/lib/stores/phoneNav';
+	import { loadChannels } from '$dana/lib/stores/channels';
+	import { activeExperience, trackDestinations } from '$dana/lib/stores/activeExperience';
+	import AgentRail from '$dana/components/agent/AgentRail.svelte';
 
 	const i18n: any = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -425,13 +426,7 @@
 	$: agentAvailable = !!$danaAgent?.available;
 	// With the agent (its conversations, channels and pages) the sidebar shows the agent's navigation
 	// instead of Chat's history and New Chat; the same rule marks the phone's agent tab.
-	$: agentMode =
-		agentAvailable &&
-		activePhoneTab($page.url.pathname, {
-			isDana: $openChatIsDana,
-			primaryChatId: $danaAgent?.primary_chat_id,
-			channelChatIds: $channelChatIds
-		}) === 'agent';
+	$: agentMode = agentAvailable && $activeExperience === 'agent';
 	$: if (agentAvailable) void loadChannels(localStorage.token);
 
 	// Notes, Workspace and Automations live in a secondary section; show its heading only when
@@ -943,7 +938,12 @@
 	onMount(() => {
 		void loadDanaAgent(localStorage.token);
 		const stopRestored = onSocketRestored(() => void loadDanaAgent(localStorage.token));
-		return () => stopRestored();
+		// The last place in Chat and in the agent, so switching between them returns there.
+		const stopTracking = trackDestinations();
+		return () => {
+			stopRestored();
+			stopTracking();
+		};
 	});
 	let stopAgentEvents = () => {};
 	const listenAgent = (connection: typeof $socket) => {
@@ -1359,6 +1359,10 @@
 					</Tooltip>
 				</div>
 
+				{#if agentMode}
+					<!-- In the agent the rail carries only the agent's places. -->
+					<AgentRail />
+				{:else}
 				<div class="-gap-0.5">
 					<div class="">
 						<Tooltip content={$i18n.t('New Chat')} placement="right">
@@ -1445,6 +1449,7 @@
 						{/if}
 					{/each}
 				</div>
+				{/if}
 			</div>
 
 			<div>

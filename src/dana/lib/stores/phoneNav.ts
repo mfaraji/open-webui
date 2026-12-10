@@ -1,12 +1,14 @@
 /**
- * Phone navigation: where the bottom tab bar shows, which tab is active, and where the Chat tab
- * returns to. The helpers are pure; `lastRegularChat` remembers the last non-Dana chat.
+ * Chat and the personal agent are two experiences. These helpers decide which one a page belongs to
+ * (and so which sidebar and phone tab show), and where each returns to when you switch:
+ * `lastRegularChat` remembers the last place in Chat, `lastAgentDestination` the last in the agent.
  */
 import { writable } from 'svelte/store';
 
 export type PhoneTab = 'chat' | 'agent';
 
 export const LAST_CHAT_KEY = 'dana-last-chat';
+export const LAST_AGENT_KEY = 'dana-last-agent';
 
 /** Pages that carry the tab bar: new chat, any chat, the agent's pages and Tasks. */
 export const showsPhoneTabBar = (pathname: string | null | undefined): boolean => {
@@ -18,29 +20,75 @@ export const showsPhoneTabBar = (pathname: string | null | undefined): boolean =
 	);
 };
 
-/** The tab to mark: the agent for its pages, Tasks and Dana's chats; Chat for everything else. */
-export const activePhoneTab = (
-	pathname: string | null | undefined,
-	options: { isDana?: boolean; primaryChatId?: string | null; channelChatIds?: Set<string> } = {}
-): PhoneTab => {
-	const path = pathname ?? '';
-	if (path === '/tasks' || path.startsWith('/tasks/')) return 'agent';
-	if (path === '/agent' || path.startsWith('/agent/')) return 'agent';
-	if (path.startsWith('/c/') && path.length > 3) {
-		// The primary conversation is known before its chat has loaded.
-		if (options.primaryChatId && path === `/c/${options.primaryChatId}`) return 'agent';
-		if (options.channelChatIds?.has(path.slice(3))) return 'agent';
-		return options.isDana ? 'agent' : 'chat';
-	}
-	return 'chat';
+/** Chat's own pages besides its conversations (they keep Chat's sidebar). */
+const CHAT_PAGES = ['/notes', '/workspace', '/automations', '/calendar', '/playground', '/channels'];
+
+const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
+
+export type ExperienceOptions = {
+	isDana?: boolean;
+	primaryChatId?: string | null;
+	channelChatIds?: Set<string>;
+	/** What the server said about chats (`/dana/chats/{id}/experience`), by chat id. */
+	known?: Record<string, PhoneTab | undefined>;
 };
 
 /**
- * Where the Chat tab goes: the last regular chat, else the new-chat page. Pressing it while Chat
- * is already showing starts a new chat.
+ * Which experience a path belongs to, when that is certain: the agent's pages and Tasks, its main
+ * conversation and channels, and any chat the server has classified; Chat's new-chat page and its
+ * own pages. A chat not yet classified, and pages that belong to neither (settings, admin), give null.
+ */
+export const experienceOfPath = (
+	pathname: string | null | undefined,
+	options: ExperienceOptions = {}
+): PhoneTab | null => {
+	const path = pathname ?? '';
+	if (under(path, '/tasks') || under(path, '/agent')) return 'agent';
+	if (path.startsWith('/c/') && path.length > 3) {
+		const id = path.slice(3);
+		// The main conversation and channels are known before their chat has loaded.
+		if (options.primaryChatId && id === options.primaryChatId) return 'agent';
+		if (options.channelChatIds?.has(id)) return 'agent';
+		return options.known?.[id] ?? null;
+	}
+	if (path === '/' || CHAT_PAGES.some((root) => under(path, root))) return 'chat';
+	return null;
+};
+
+/** The tab to mark and the sidebar to show: the agent for its pages, Tasks and its conversations; Chat otherwise. */
+export const activePhoneTab = (pathname: string | null | undefined, options: ExperienceOptions = {}): PhoneTab => {
+	const path = pathname ?? '';
+	const certain = experienceOfPath(path, options);
+	if (certain) return certain;
+	if (path.startsWith('/c/') && path.length > 3) return options.isDana ? 'agent' : 'chat';
+	return 'chat';
+};
+
+/** A place Chat can be returned to: a conversation, the new-chat page or one of Chat's pages. */
+export const isChatDestination = (path: string | null | undefined): path is string => {
+	if (!path) return false;
+	const bare = path.split(/[?#]/)[0];
+	return (bare.startsWith('/c/') && bare.length > 3) || experienceOfPath(bare) === 'chat';
+};
+
+/**
+ * Where the Chat tab goes: the last place in Chat (a conversation or one of its pages), else the
+ * new-chat page. Pressing it while Chat is already showing starts a new chat.
  */
 export const chatTabTarget = (active: PhoneTab, lastChatPath: string | null | undefined): string =>
-	active === 'chat' ? '/' : lastChatPath && lastChatPath.startsWith('/c/') ? lastChatPath : '/';
+	active === 'chat' ? '/' : isChatDestination(lastChatPath) ? lastChatPath : '/';
+
+/**
+ * Where the agent goes back to: the last of its pages or conversations, else null (its main
+ * conversation). A conversation is only returned to while it is still known to be the agent's.
+ */
+export const agentTabTarget = (
+	lastAgentPath: string | null | undefined,
+	options: ExperienceOptions = {}
+): string | null => {
+	if (!lastAgentPath) return null;
+	return experienceOfPath(lastAgentPath, options) === 'agent' ? lastAgentPath : null;
+};
 
 /** A focused element the on-screen keyboard opens for. */
 export const isTextEntry = (element: Element | null | undefined): boolean => {
@@ -65,28 +113,35 @@ const storage = () => {
 	}
 };
 
-const readLastChat = (): string | null => {
-	try {
-		const value = storage()?.getItem(LAST_CHAT_KEY);
-		return value && value.startsWith('/c/') ? value : null;
-	} catch {
-		return null;
-	}
-};
-
-/** Path of the last chat that is not Dana's (`/c/<id>`), kept for this tab session. */
-export const lastRegularChat = (() => {
-	const store = writable<string | null>(readLastChat());
+const remembered = (key: string, valid: (path: string) => boolean) => {
+	const read = (): string | null => {
+		try {
+			const value = storage()?.getItem(key);
+			return value && valid(value) ? value : null;
+		} catch {
+			return null;
+		}
+	};
+	const store = writable<string | null>(read());
 	return {
 		subscribe: store.subscribe,
 		set: (path: string | null) => {
 			try {
-				if (path) storage()?.setItem(LAST_CHAT_KEY, path);
-				else storage()?.removeItem(LAST_CHAT_KEY);
+				if (path) storage()?.setItem(key, path);
+				else storage()?.removeItem(key);
 			} catch {
 				// Private mode: remembered for this visit only.
 			}
 			store.set(path);
 		}
 	};
-})();
+};
+
+/** The last place in Chat (`/c/<id>`, `/` or one of Chat's pages), kept for this tab session. */
+export const lastRegularChat = remembered(LAST_CHAT_KEY, isChatDestination);
+
+/** The last place in the agent (a conversation or one of its pages), kept for this tab session. */
+export const lastAgentDestination = remembered(
+	LAST_AGENT_KEY,
+	(path) => (path.startsWith('/c/') && path.length > 3) || under(path, '/agent') || under(path, '/tasks')
+);

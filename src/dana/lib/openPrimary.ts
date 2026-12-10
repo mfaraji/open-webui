@@ -18,3 +18,19 @@ export const openPrimaryConversation = async (
 	await goto(`/c/${chat_id}`, { replaceState: options.replaceState });
 	return chat_id;
 };
+
+/**
+ * Switches to the agent: back to the last of its conversations or pages this session, else its main
+ * conversation.
+ */
+export const openAgentExperience = async (): Promise<void> => {
+	const { experienceOptions } = await import('$dana/lib/stores/activeExperience');
+	const { agentTabTarget, lastAgentDestination } = await import('$dana/lib/stores/phoneNav');
+	const target = agentTabTarget(get(lastAgentDestination), get(experienceOptions));
+	if (!target) {
+		await openPrimaryConversation();
+		return;
+	}
+	if (get(mobile)) showSidebar.set(false);
+	await goto(target);
+};

@@ -312,6 +312,7 @@ async def search_workspace(  # noqa: C901 — keep permission scoping and source
             func.coalesce(Chat.meta['internal'].as_boolean(), False).is_(False),
             sharing_filter(Chat.user_id),
         )
+        stmt = stmt.where(__import__('open_webui.models.dana', fromlist=['_']).chat_only(None))  # dana-hook: never the agent's conversations
         if scope:
             stmt = stmt.where(Chat.folder_id.in_(scoped_folders))
         if chat_filtered:
@@ -330,6 +331,7 @@ async def search_workspace(  # noqa: C901 — keep permission scoping and source
             stmt = select(SharedChat).where(
                 SharedChat.id.in_([shared_chat.id for shared_chat in shared_chats]), ~SharedChat.chat_id.in_(live_ids)
             )
+            stmt = stmt.where(~SharedChat.chat_id.in_(__import__('open_webui.models.dana', fromlist=['_']).dana_chat_ids_select(None)))  # dana-hook
             if sharing == 'shared':
                 stmt = stmt.where(SharedChat.user_id != user.id)
             sources['shared'] = (

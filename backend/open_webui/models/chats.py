@@ -210,6 +210,12 @@ def chat_list_order(sort_by: str = 'updated_at', sort_dir: str = 'desc', user_id
     return unread.desc(), Chat.updated_at.desc(), Chat.id
 
 
+def _dana_chat_only(user_id):  # dana-hook: Chat's lists and search leave out the personal agent's conversations
+    from open_webui.models.dana import chat_only
+
+    return chat_only(user_id)
+
+
 class Chat(Base):  # database table mapping for chat entity
     __tablename__ = 'chat'
 
@@ -1618,6 +1624,7 @@ class ChatTable:
                 user_id=user_id, archived=True
             )
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
 
             if filter:
                 query_key = filter.get('query')
@@ -1666,6 +1673,7 @@ class ChatTable:
     ) -> int:
         async with get_async_db_context(db) as session:
             stmt = select(func.count(Chat.id)).filter_by(user_id=user_id, archived=True)
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
             result = await session.execute(stmt.where(Chat.meta['internal'].as_boolean().is_not(True)))
             return result.scalar() or 0
 
@@ -1696,6 +1704,7 @@ class ChatTable:
                 user_id=user_id
             )
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
             if not include_archived:
                 stmt = stmt.filter_by(archived=False)
 
@@ -1748,14 +1757,13 @@ class ChatTable:
         skip: int | None = None,
         limit: int | None = None,
         db: AsyncSession | None = None,
-        exclude_dana: bool = False,  # dana-hook
     ) -> list[ChatTitleIdResponse]:
         async with get_async_db_context(db) as session:
             stmt = select(
                 Chat.id, Chat.title, Chat.updated_at, Chat.created_at, Chat.last_read_at, Chat.archived
             ).filter_by(user_id=user_id)
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
-            if exclude_dana: stmt = stmt.where(Chat.id.not_in(__import__('open_webui.models.dana', fromlist=['_']).dana_chat_ids_select(user_id)))  # dana-hook
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
 
             if not include_folders:
                 stmt = stmt.filter_by(folder_id=None)
@@ -2248,6 +2256,7 @@ class ChatTable:
                 user_id=user_id, pinned=True, archived=False
             )
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
             result = await session.execute(stmt.order_by(Chat.updated_at.desc()))
             all_chats = result.all()
             return [
@@ -2267,6 +2276,7 @@ class ChatTable:
         async with get_async_db_context(db) as session:
             stmt = select(Chat).filter_by(user_id=user_id, archived=True)
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
             result = await session.execute(stmt.order_by(Chat.updated_at.desc()))
             return await self._with_histories(result.scalars().all(), db=session)
 
@@ -2331,6 +2341,7 @@ class ChatTable:
                 Chat.id, Chat.title, Chat.updated_at, Chat.created_at, Chat.last_read_at, Chat.archived
             ).filter(Chat.user_id == user_id)
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
 
             if is_archived is not None:
                 stmt = stmt.filter(Chat.archived == is_archived)
@@ -2453,6 +2464,7 @@ class ChatTable:
                 .filter(or_(Chat.pinned == False, Chat.pinned == None))
                 .filter_by(archived=False)
                 .where(Chat.meta['internal'].as_boolean().is_not(True))
+                .where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
             )
             stmt = stmt.order_by(*chat_list_order(sort_by, sort_dir))
 
@@ -2862,6 +2874,7 @@ class ChatTable:
                 .filter(or_(Chat.pinned == False, Chat.pinned == None))
                 .filter_by(archived=False)
                 .where(Chat.meta['internal'].as_boolean().is_not(True))
+                .where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
                 .order_by(Chat.updated_at.desc())
             )
 
@@ -2901,6 +2914,7 @@ class ChatTable:
                 user_id=user_id
             )
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: never the agent's conversations
             stmt = stmt.filter(resource_tag_filter('chat', Chat.id, [get_tag_id(tag_name)]))
             stmt = stmt.order_by(Chat.updated_at.desc(), Chat.id)
 

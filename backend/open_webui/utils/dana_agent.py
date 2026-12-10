@@ -21,7 +21,6 @@ log = logging.getLogger(__name__)
 ALLOWED_MODELS_KEY = 'dana.agent.allowed_models'
 NAME_PLACEHOLDER = '{{DANA_NAME}}'
 DEFAULT_NAME = 'Dana'
-CHATS_PER_PAGE = 30
 
 
 # Models
@@ -210,41 +209,3 @@ async def ensure_primary(app, request, user) -> str:
     return chat.id
 
 
-async def list_agent_chats(user_id: str, page: int = 1) -> list[dict]:
-    """The chats made by Send/Continue with Dana, newest activity first."""
-    from open_webui.internal.db import get_async_db_context
-    from open_webui.models.chats import Chat
-    from sqlalchemy import select
-
-    page = max(page, 1)
-    async with get_async_db_context() as db:
-        rows = (
-            await db.execute(
-                select(
-                    Chat.id,
-                    Chat.title,
-                    Chat.updated_at,
-                    DanaDelegation.id,
-                    DanaDelegation.status,
-                    DanaDelegation.source_chat_id,
-                    DanaDelegation.context,
-                )
-                .join(DanaDelegation, DanaDelegation.dana_chat_id == Chat.id)
-                .where(DanaDelegation.user_id == user_id, Chat.user_id == user_id, Chat.archived.is_(False))
-                .order_by(Chat.updated_at.desc())
-                .offset((page - 1) * CHATS_PER_PAGE)
-                .limit(CHATS_PER_PAGE)
-            )
-        ).all()
-    return [
-        {
-            'id': chat_id,
-            'title': title,
-            'updated_at': updated_at,
-            'delegation_id': delegation_id,
-            'status': status,
-            'source_chat_id': source_chat_id,
-            'source_title': (context or {}).get('source_title') or '',
-        }
-        for chat_id, title, updated_at, delegation_id, status, source_chat_id, context in rows
-    ]

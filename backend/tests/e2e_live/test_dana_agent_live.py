@@ -480,7 +480,7 @@ def test_11_asking_for_a_fitness_channel_creates_it(people, primary, state):
     assert chat['title'] == 'Fitness' and chat['chat']['models'] == ['dana']
     assert chat['chat']['history']['messages'] == {}
     # It is not in Chat's list.
-    _, listed = sara.get('/api/v1/chats/?exclude_dana=true', expect=200)
+    _, listed = sara.get('/api/v1/chats/', expect=200)
     assert fitness['chat_id'] not in {c['id'] for c in listed}
     # The main conversation cannot be deleted or archived, and neither can a channel through the chat routes.
     for chat_id in (primary[0], fitness['chat_id']):
@@ -573,3 +573,48 @@ def test_16_deleting_a_channel_needs_approval_and_keeps_its_work(people, primary
     notes = [m for m in _messages(sara, primary[0]) if ((m.get('meta') or {}).get('dana') or {}).get('channel_deleted')]
     assert len(notes) == 1
     sara.post(f'/api/v1/dana/workflows/{state["fitness_workflow"]}/stop', expect=200)
+
+
+# Chat and the agent are two experiences: neither lists the other's conversations, enforced by the server.
+
+
+def test_17_chat_and_the_agent_never_show_each_others_conversations(people, primary, state):
+    sara, omid = people
+    _, made = sara.post('/api/v1/dana/channels', {'name': 'Reading'}, expect=200)
+    runs = sara.get(f'/api/v1/dana/workflows/{state["workflow"]}/runs', expect=200)[1]
+    agent = {primary[0], made['chat_id']} | {r['chat_id'] for r in runs if r.get('chat_id')}
+    regular = state['regular_chat']
+    try:
+        # Chat's history, pins, archive, search and the app-wide search: only Chat's conversations.
+        listings = {
+            'list': sara.get('/api/v1/chats/?page=1', expect=200)[1],
+            'list all': sara.get('/api/v1/chats/?page=1&include_pinned=true&include_folders=true&status=all', expect=200)[1],
+            'pinned': sara.get('/api/v1/chats/pinned', expect=200)[1],
+            'archived': sara.get('/api/v1/chats/archived', expect=200)[1],
+            'search': sara.get('/api/v1/chats/search?text=', expect=200)[1],
+        }
+        for name, rows in listings.items():
+            assert not agent & {r['id'] for r in rows}, (name, rows)
+        assert regular in {r['id'] for r in listings['list']}
+        found = sara.get('/api/v1/search?q=&kind=chat', expect=200)[1]['items']
+        assert not agent & {item['id'].removeprefix('chat:') for item in found}, found
+        # Nothing can bring one into Chat: pin, folder, clone.
+        _, folder = sara.post('/api/v1/folders/', {'name': 'Kitchen'}, expect=200)
+        for chat_id in (primary[0], made['chat_id']):
+            assert sara.post(f'/api/v1/chats/{chat_id}/pin')[0] == 400
+            assert sara.post(f'/api/v1/chats/{chat_id}/folder', {'folder_id': folder['id']})[0] == 400
+            assert sara.post(f'/api/v1/chats/{chat_id}/clone', {})[0] == 400
+        sara.delete(f'/api/v1/folders/{folder["id"]}')
+        # The server tells the app which experience a link opens in; nobody else learns anything.
+        for chat_id in agent:
+            assert sara.get(f'/api/v1/dana/chats/{chat_id}/experience', expect=200)[1] == {'experience': 'agent'}
+            assert omid.get(f'/api/v1/dana/chats/{chat_id}/experience', expect=200)[1] == {'experience': 'chat'}
+        assert sara.get(f'/api/v1/dana/chats/{regular}/experience', expect=200)[1] == {'experience': 'chat'}
+        # The agent's side: its channels only, and no general conversation history.
+        channels = sara.get('/api/v1/dana/channels', expect=200)[1]
+        assert {c['chat_id'] for c in channels} == {made['chat_id']}
+        # (Unknown paths get the app's HTML page, not data.)
+        status, body = sara.get('/api/v1/dana/agent/chats')
+        assert status in (404, 405) or not isinstance(body, (list, dict)), (status, body)
+    finally:
+        sara.delete(f'/api/v1/dana/channels/{made["id"]}')
