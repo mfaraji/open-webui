@@ -883,6 +883,13 @@ CAPABILITIES: dict[str, dict] = {
         'config': 'memories.enable',
         'label': 'memory (read only)',
     },
+    'browser': {
+        # The sandbox's browser tools (utils/dana_browser.py); available when the person may use its machine.
+        'builtins': {'browser_tabs', 'browser_snapshot', 'browser_screenshot', 'browser_action'},
+        'permission': None,
+        'config': 'dana.browser',
+        'label': 'web browser (opens and navigates websites; never submits anything unattended)',
+    },
     'notes': {
         'builtins': {'search_notes', 'view_note'},
         'permission': 'features.notes',
@@ -890,7 +897,16 @@ CAPABILITIES: dict[str, dict] = {
         'label': 'notes (read only)',
     },
 }
-ALIASES = {'search': 'web_search', 'web': 'web_search', 'internet': 'web_search', 'todo': 'tasks', 'memories': 'memory'}
+ALIASES = {
+    'search': 'web_search',
+    'web': 'web_search',
+    'internet': 'web_search',
+    'todo': 'tasks',
+    'memories': 'memory',
+    'browse': 'browser',
+    'website': 'browser',
+    'websites': 'browser',
+}
 INTEGRATION_PREFIX = 'integration:'
 
 
@@ -909,6 +925,10 @@ async def _may(user, permission: Optional[str], config_key: Optional[str]) -> bo
     from open_webui.models.config import Config
     from open_webui.utils.access_control import has_permission
 
+    if config_key == 'dana.browser':
+        from open_webui.utils import dana_browser
+
+        return await dana_browser.available(user)
     if config_key and not await Config.get(config_key):
         return False
     if not permission or user.role == 'admin':
@@ -1137,7 +1157,9 @@ async def guard_run_tools(request, user, tools_dict: dict, metadata: dict) -> No
                     ),
                 }
             continue
-        # Workspace tools, OpenAPI servers, terminals: not something a workflow can list.
+        if kind == 'terminal' and name in builtins and name in CAPABILITIES['browser']['builtins']:
+            continue  # the browser, when the workflow lists it (the machine is the browser's: dana_browser)
+        # Workspace tools, OpenAPI servers, other machine tools: not something a workflow can list.
         tools_dict.pop(name)
 
 

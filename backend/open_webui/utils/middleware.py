@@ -2824,6 +2824,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         # so system machines work even when no other tools are selected).
         # get_machine_tools does the access check, including a shared chat's owner pick.
         machine_capability = (model.get('info', {}).get('meta', {}).get('capabilities') or {}).get('terminal', True)
+        machine_id, machine_capability, dana_browser_only = await __import__('open_webui.utils.dana_browser', fromlist=['_']).for_request(request, user, metadata, machine_id, machine_capability)  # dana-hook: the agent's browser
         if machine_id and machine_capability:
             try:
                 machine_result = await get_machine_tools(
@@ -2839,6 +2840,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     machine_system_prompt = None
                 if machine_tools:
                     tools_dict = {**tools_dict, **machine_tools}
+                if dana_browser_only:  # dana-hook: browser rules instead of the shell's prompt
+                    machine_system_prompt = __import__('open_webui.utils.dana_browser', fromlist=['_']).BROWSER_POLICY
                 if machine_system_prompt:
                     form_data['messages'] = add_or_update_system_message(
                         machine_system_prompt,
@@ -2903,6 +2906,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     tools_dict[name] = {**tools_dict[name], 'file_tool': tool_dict}
 
         await filter_user_terminal_tools(request, user, tools_dict, metadata, extra_params)
+        if dana_browser_only:  # dana-hook: the agent gets only the browser of the machine
+            __import__('open_webui.utils.dana_browser', fromlist=['_']).keep_browser_only(tools_dict, request, user, metadata)
         await __import__('open_webui.utils.dana_workflows', fromlist=['_']).guard_run_tools(request, user, tools_dict, metadata)  # dana-hook: a workflow run keeps only its tools
 
         # Providers reject tool names over 64 characters
