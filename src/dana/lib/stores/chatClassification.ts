@@ -7,14 +7,19 @@ import { get, writable } from 'svelte/store';
 
 import { getChatExperience, type Experience } from '$dana/lib/apis/dana';
 
-export const knownExperiences = writable<Record<string, Experience | undefined>>({});
+/** The server's answer per chat id; `null` when asking failed (offline), so callers can fall back. */
+export const knownExperiences = writable<Record<string, Experience | null | undefined>>({});
 
 const asking = new Map<string, Promise<Experience | null>>();
 
-export const classifyChat = (chatId: string | null | undefined, token?: string): Promise<Experience | null> => {
+export const classifyChat = (
+	chatId: string | null | undefined,
+	token?: string
+): Promise<Experience | null> => {
 	if (!chatId || chatId.startsWith('local:')) return Promise.resolve(null);
 	const known = get(knownExperiences)[chatId];
 	if (known) return Promise.resolve(known);
+	// A failed answer is asked again on the next visit.
 	const pending = asking.get(chatId);
 	if (pending) return pending;
 	const request = getChatExperience(token ?? localStorage.token, chatId)
@@ -22,7 +27,10 @@ export const classifyChat = (chatId: string | null | undefined, token?: string):
 			knownExperiences.update((all) => ({ ...all, [chatId]: experience }));
 			return experience;
 		})
-		.catch(() => null)
+		.catch(() => {
+			knownExperiences.update((all) => ({ ...all, [chatId]: null }));
+			return null;
+		})
 		.finally(() => asking.delete(chatId));
 	asking.set(chatId, request);
 	return request;

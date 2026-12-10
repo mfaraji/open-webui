@@ -244,11 +244,12 @@ def test_a_run_gets_only_its_tools_and_integration_changes_wait_for_approval(int
 
         async def call_integration(user_id, server_id, tool, arguments):
             calls.append((user_id, server_id, tool, arguments))
-            return [{'type': 'text', 'text': 'ok'}]
+            return {'content': [{'type': 'text', 'text': json.dumps({'ok': True, 'message_id': 42})}]}
 
         monkeypatch.setattr(dana_workflows, 'call_integration', call_integration)
         applied = await dana_actions.apply_proposal(user.id, proposal.id, None)
         assert applied.status == 'applied' and calls == [(user.id, 'telegram-mcp', 'send_message', {'chat': 'me', 'text': 'Gold is up'})]
+        assert applied.items[0]['evidence'] == {'id': '42', 'status': 'ok'}
         # Approving again sends nothing twice.
         with pytest.raises(dana_actions.ProposalError):
             await dana_actions.apply_proposal(user.id, proposal.id, None)
@@ -663,5 +664,123 @@ def test_an_approved_integration_call_is_done_only_when_the_integration_did_it(m
                 assert calls == [{'destination': 'kaseb', 'text': 'hi'}, {'destination': 'kaseb', 'text': 'hi', 'confirmation_token': 'tok-1'}]
             if name == 'error':
                 assert 'not verified' in item['error'] and len(calls) == 1
+
+    run(go())
+
+
+def test_an_integration_change_is_never_called_done_without_evidence_nor_sent_twice(monkeypatch):
+    """Outcomes are confirmed (evidence), failed (known not to have happened: safe to retry) or unverified
+    (may have happened: never re-sent unless the person explicitly chooses to), with every attempt kept."""
+
+    def answer(value, is_error=False):
+        return {'content': [{'type': 'text', 'text': value if isinstance(value, str) else json.dumps(value)}], **({'isError': True} if is_error else {})}
+
+    async def go():
+        user = await new_user()
+        calls = []
+        replies = []
+
+        async def call_integration(user_id, server_id, tool, arguments):
+            calls.append(arguments)
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(dana_workflows, 'call_integration', call_integration)
+
+        async def proposal():
+            return await dana_actions.create_integration_proposal(
+                user.id, 'UTC', server_id='gmail', server_name='Gmail', tool='send_message',
+                arguments={'to': 'a@example.com', 'text': 'hi'}, workflow_name='Test', chat_id=None, message_id=None,
+            )
+
+        # No answer (a timeout after sending): unverified, and "retry" does not send it again.
+        p = await proposal()
+        replies[:] = [asyncio.TimeoutError()]
+        item = (await dana_actions.apply_proposal(user.id, p.id, None)).items[0]
+        assert item['status'] == 'unverified' and 'No answer' in item['error'] and len(calls) == 1
+        assert (await DanaProposals.get_by_id_and_user(p.id, user.id)).status == 'partial'
+        again = await dana_actions.apply_proposal(user.id, p.id, None)
+        assert again.items[0]['status'] == 'unverified' and len(calls) == 1  # not re-sent
+        # The person checked: it went through. Done, on their word, with the history kept.
+        settled = await dana_actions.resolve_item(user.id, p.id, item['id'], 'done')
+        done = settled.items[0]
+        assert settled.status == 'applied' and done['status'] == 'done' and done['evidence'] == {'confirmed_by_person': True}
+        assert [a['status'] for a in done['attempts']] == ['unverified', 'done']
+
+        # The explicit "send again" sends exactly once more, and a real id confirms it.
+        p = await proposal()
+        replies[:] = [ConnectionResetError('connection reset'), answer({'id': 'msg-77'})]
+        calls.clear()
+        first = (await dana_actions.apply_proposal(user.id, p.id, None)).items[0]
+        assert first['status'] == 'unverified'
+        sent = await dana_actions.apply_proposal(user.id, p.id, [first['id']])
+        assert sent.items[0]['status'] == 'done' and sent.items[0]['evidence']['id'] == 'msg-77' and len(calls) == 2
+
+        # An answer that confirms nothing is not done.
+        p = await proposal()
+        replies[:] = [answer('ok')]
+        bare = (await dana_actions.apply_proposal(user.id, p.id, None)).items[0]
+        assert bare['status'] == 'unverified' and 'without confirming' in bare['error']
+
+        # The integration's own error keeps its message, and is known not to have happened: retry sends it.
+        p = await proposal()
+        replies[:] = [answer('Recipient address rejected: a@example.com', is_error=True), answer({'status': 'sent'})]
+        calls.clear()
+        failed = (await dana_actions.apply_proposal(user.id, p.id, None)).items[0]
+        assert failed['status'] == 'failed' and 'Recipient address rejected' in failed['error']
+        retried = (await dana_actions.apply_proposal(user.id, p.id, None)).items[0]
+        assert retried['status'] == 'done' and len(calls) == 2
+        assert [a['status'] for a in retried['attempts']] == ['failed', 'done']
+
+        # Refused before sending (no longer allowed): failed, nothing sent.
+        p = await proposal()
+        replies[:] = [dana_actions.ProposalError('you can no longer use that integration')]
+        refused = (await dana_actions.apply_proposal(user.id, p.id, None)).items[0]
+        assert refused['status'] == 'failed' and 'no longer use' in refused['error']
+
+        # A crash while the call was being made leaves the item 'executing': it is never re-sent blindly.
+        p = await proposal()
+        stuck = [{**dict(p.items[0]), 'status': 'executing'}]
+        await DanaProposals.save(p.id, user.id, items=stuck, status='partial')
+        calls.clear()
+        recovered = (await dana_actions.apply_proposal(user.id, p.id, None)).items[0]
+        assert recovered['status'] == 'unverified' and calls == []
+
+    run(go())
+
+
+def test_an_approval_cut_off_by_a_restart_is_settled_not_left_spinning(monkeypatch):
+    from sqlalchemy import update
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.dana import DanaProposal
+
+    async def go():
+        user = await new_user()
+        calls = []
+
+        async def call_integration(*args):
+            calls.append(args)
+            return {'content': [{'type': 'text', 'text': '{"id": "x"}'}]}
+
+        monkeypatch.setattr(dana_workflows, 'call_integration', call_integration)
+        proposal = await dana_actions.create_integration_proposal(
+            user.id, 'UTC', server_id='gmail', server_name='Gmail', tool='send_message',
+            arguments={'to': 'a@example.com'}, workflow_name='Test', chat_id=None, message_id=None,
+        )
+        # The worker died mid-call: 'executing', claim 'applying', last touched long ago.
+        items = [{**dict(proposal.items[0]), 'status': 'executing'}]
+        await DanaProposals.save(proposal.id, user.id, items=items, status='applying')
+        assert await dana_actions.settle_stale() == 0  # a live claim is left alone
+        async with get_async_db_context() as db:
+            await db.execute(update(DanaProposal).where(DanaProposal.id == proposal.id).values(updated_at=1))
+            await db.commit()
+        assert (await dana_workflows.recover(fake_request().app))['approvals'] == 1
+        settled = await DanaProposals.get_by_id_and_user(proposal.id, user.id)
+        assert settled.status == 'partial' and settled.items[0]['status'] == 'unverified'
+        assert 'restart' in settled.items[0]['error'] and calls == []  # nothing re-sent
+        assert await dana_actions.settle_stale() == 0  # once only
 
     run(go())

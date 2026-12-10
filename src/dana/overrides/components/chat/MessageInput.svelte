@@ -3244,6 +3244,7 @@
 															: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 cursor-not-allowed disabled'} transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
 														type="submit"
 														disabled={prompt === '' && files.length === 0}
+														on:mousedown|preventDefault
 													>
 														<svg
 															xmlns="http://www.w3.org/2000/svg"

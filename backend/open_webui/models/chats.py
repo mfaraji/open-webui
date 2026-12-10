@@ -1097,6 +1097,7 @@ class ChatTable:
                     Chat.archived == False,
                     Chat.meta['internal'].as_boolean().is_not(True),
                 )
+                .where(_dana_chat_only(user_id))  # dana-hook: Chat's "mark all read" leaves the agent's unread state
                 .values(last_read_at=Chat.updated_at)
             )
             await session.commit()
@@ -1563,7 +1564,7 @@ class ChatTable:
     async def unarchive_all_chats_by_user_id(self, user_id: str, db: AsyncSession | None = None) -> bool:
         try:
             async with get_async_db_context(db) as session:
-                await session.execute(update(Chat).filter_by(user_id=user_id).values(archived=False))
+                await session.execute(update(Chat).filter_by(user_id=user_id).where(_dana_chat_only(user_id)).values(archived=False))  # dana-hook: archived channels stay archived
                 await session.commit()
                 return True
         except Exception:
@@ -1605,7 +1606,7 @@ class ChatTable:
     async def archive_all_chats_by_user_id(self, user_id: str, db: AsyncSession | None = None) -> bool:
         try:
             async with get_async_db_context(db) as session:
-                await session.execute(update(Chat).filter_by(user_id=user_id).values(archived=True, folder_id=None))
+                await session.execute(update(Chat).filter_by(user_id=user_id).where(_dana_chat_only(user_id)).values(archived=True, folder_id=None))  # dana-hook: Chat's "archive all" leaves the agent's conversations
                 await session.commit()
                 return True
         except Exception:
@@ -2205,10 +2206,12 @@ class ChatTable:
         skip: int | None = None,
         limit: int | None = None,
         db: AsyncSession | None = None,
+        with_agent: bool = False,  # dana-hook: only a data export includes the agent's conversations
     ) -> ChatListResponse:
         async with get_async_db_context(db) as session:
             stmt = select(Chat).filter_by(user_id=user_id)
             stmt = stmt.where(Chat.meta['internal'].as_boolean().is_not(True))
+            if not with_agent: stmt = stmt.where(_dana_chat_only(user_id))  # dana-hook: usage stats and the stats export leave the agent's conversations out
 
             if filter:
                 if filter.get('updated_at'):

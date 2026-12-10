@@ -24,12 +24,30 @@ KINDS = ('task', 'event_create', 'event_update', 'event_delete', 'channel_delete
 # Made only by the server (a workflow run asking to change something through an external integration), never
 # by propose_actions: the model cannot hand the person an arbitrary integration call to approve.
 INTEGRATION_CALL = 'integration_call'
-# Item states: proposed (waiting) | done | failed | skipped (not approved)
+# Item states:
+#   proposed   waiting for the person
+#   executing  saved just before the change is made; still there after a crash, it is never re-run blindly
+#   done       confirmed: there is evidence (the id of what was made, or the integration's own success)
+#   failed     known not to have happened (refused, or the integration reported an error): safe to retry
+#   unverified the outcome is unknown (no answer, a timeout, an answer without confirmation): it may have
+#              happened, so it is only re-sent when the person explicitly chooses to, after checking
+#   skipped    not approved
 RETRYABLE = ('proposed', 'failed')
+# Changes made in Dana's own tables are idempotent per item (a second attempt finds the first one's
+# result), so an interrupted one can simply be tried again; an external call cannot.
+LOCAL_KINDS = ('task', 'event_create', 'event_update', 'event_delete', 'channel_delete')
 
 
 class ProposalError(ValueError):
-    pass
+    """Refused or reported as failed: nothing was changed."""
+
+
+class Uncertain(Exception):
+    """The change may or may not have happened (no answer, a timeout, an answer that confirms nothing)."""
+
+    def __init__(self, message: str, result=None):
+        super().__init__(message)
+        self.result = result
 
 
 def user_tz(timezone: Optional[str]) -> ZoneInfo:
@@ -164,7 +182,7 @@ async def build_item(raw: dict, user_id: str, tz: ZoneInfo, calendar_id: Optiona
         workflows = [w['name'] for w in await _channel_work(user_id, channel.id)]
         return {
             'kind': kind,
-            'apply': {'channel_id': channel.id},
+            'apply': {'channel_id': channel.id, 'chat_id': channel.chat_id},
             'show': {'title': channel.name, 'workflows': workflows},
         }
 
@@ -362,8 +380,14 @@ async def create_integration_proposal(
 
 
 def _result_payloads(result) -> list:
-    """The structured parts of an MCP tool result: JSON objects found in its text parts, and dict parts."""
-    parts = result if isinstance(result, list) else [result]
+    """The structured parts of an MCP tool result: JSON objects found in its text parts, and dict parts
+    (the raw result's structuredContent included)."""
+    if isinstance(result, dict) and isinstance(result.get('content'), list):
+        parts = list(result['content'])
+        if isinstance(result.get('structuredContent'), dict):
+            parts.append(result['structuredContent'])
+    else:
+        parts = result if isinstance(result, list) else [result]
     found = []
     for part in parts:
         if isinstance(part, dict) and part.get('type') == 'text':
@@ -386,7 +410,42 @@ def _confirmation_token(result) -> Optional[str]:
     return None
 
 
+def _result_texts(result) -> list[str]:
+    parts = result.get('content') if isinstance(result, dict) and isinstance(result.get('content'), list) else result
+    parts = parts if isinstance(parts, list) else [parts]
+    return [str(p.get('text') or '') for p in parts if isinstance(p, dict) and p.get('type') == 'text']
+
+
+ID_KEYS = (
+    'id', 'message_id', 'messageId', 'event_id', 'eventId', 'draft_id', 'draftId', 'thread_id', 'threadId',
+    'invoice_id', 'invoiceId', 'timesheet_id', 'timesheetId', 'expense_id', 'expenseId', 'task_id', 'taskId',
+    'uid', 'ts', 'file_id', 'fileId',
+)
+LINK_KEYS = ('url', 'link', 'htmlLink', 'web_url', 'webUrl', 'permalink')
+SUCCESS_STATUSES = ('sent', 'success', 'succeeded', 'ok', 'created', 'updated', 'deleted', 'done', 'delivered', 'completed', 'scheduled')
+
+
+def _evidence(result) -> Optional[dict]:
+    """What shows the integration did it: an id or link of what it made or changed, or its own explicit
+    success. None when the answer confirms nothing (a bare "ok" text is not evidence)."""
+    found: dict = {}
+    for payload in _result_payloads(result):
+        for value in [payload] + [v for v in payload.values() if isinstance(v, dict)]:
+            for key in ID_KEYS:
+                if key in value and value[key] not in (None, '', [], {}) and 'id' not in found:
+                    found['id'] = str(value[key])[:200]
+            for key in LINK_KEYS:
+                if isinstance(value.get(key), str) and value[key].startswith('http') and 'link' not in found:
+                    found['link'] = value[key][:500]
+        status = str(payload.get('status') or '').lower()
+        if status in SUCCESS_STATUSES or payload.get('ok') is True or payload.get('success') is True:
+            found.setdefault('status', status or 'ok')
+    return found or None
+
+
 def _result_error(result) -> Optional[str]:
+    if isinstance(result, dict) and result.get('isError') is True:
+        return ('\n'.join(t for t in _result_texts(result) if t) or 'the integration reported an error')[:300]
     for payload in _result_payloads(result):
         if payload.get('isError') is True or str(payload.get('status') or '').lower() in ('error', 'failed'):
             return str(payload.get('error') or payload.get('message') or payload.get('detail') or 'the integration reported an error')[:300]
@@ -400,19 +459,37 @@ async def _apply_integration_call(user_id: str, values: dict) -> dict:
     waits for its own confirmation, is a failure (never shown as done). Some integrations ask to confirm
     with a token first; the person's approval on the card is that explicit yes for exactly these arguments,
     so the call is repeated once with the token."""
-    from open_webui.utils.dana_workflows import call_integration
+    from open_webui.utils import dana_workflows
+
+    async def call(args: dict):
+        try:
+            return await dana_workflows.call_integration(user_id, values['server_id'], values['tool'], args)
+        except ProposalError:
+            raise  # refused before anything was sent
+        except Exception as e:  # sent, but no answer: it may have happened
+            raise Uncertain(f'No answer from the integration ({str(e)[:200] or type(e).__name__})')
 
     arguments = dict(values.get('arguments') or {})
-    result = await call_integration(user_id, values['server_id'], values['tool'], arguments)
+    result = await call(arguments)
     token = _confirmation_token(result)
     if token and not arguments.get('confirmation_token'):
-        result = await call_integration(user_id, values['server_id'], values['tool'], {**arguments, 'confirmation_token': token})
+        result = await call({**arguments, 'confirmation_token': token})
         if _confirmation_token(result):
             raise ProposalError('The integration still asks for confirmation; nothing was done')
     error = _result_error(result)
     if error:
         raise ProposalError(error)
-    return {'output': result}
+    output = _bounded(result)
+    evidence = _evidence(result)
+    if not evidence:
+        raise Uncertain('The integration answered without confirming it (no id or success status)', {'output': output})
+    return {'output': output, 'evidence': evidence}
+
+
+def _bounded(result, limit: int = 4000):
+    """The stored copy of an integration's answer, capped so a large answer cannot bloat the proposal."""
+    text = json.dumps(result, default=str)
+    return result if len(text) <= limit else {'truncated': text[:limit]}
 
 
 async def _channel_work(user_id: str, channel_id: str) -> list[dict]:
@@ -434,7 +511,15 @@ async def _apply_channel_delete(user_id: str, values: dict) -> dict:
     try:
         return await dana_channels.delete(app, user, values['channel_id'])
     except LookupError:
+        # Applied again after it already went through (a retry after a crash): the channel and its
+        # conversation are both gone, which is exactly the outcome asked for.
+        from open_webui.models.chats import Chats
+
+        if values.get('chat_id') and await Chats.get_chat_by_id(values['chat_id']) is None:
+            return {'deleted': True, 'already_deleted': True}
         raise ProposalError('This channel no longer exists')
+    except dana_channels.ChannelError as e:
+        raise ProposalError(str(e))
 
 
 def _app():
@@ -476,6 +561,10 @@ async def _apply_item(user_id: str, proposal: DanaProposalModel, item: dict) -> 
         calendar = await Calendars.get_calendar_by_id(values['calendar_id'])
         if not await can_write_calendar(user_id, calendar):
             raise ProposalError('you can no longer write to that calendar')
+        # A second attempt for the same item finds the first one's event instead of adding another.
+        existing = await _event_made_for(user_id, proposal.id, item['id'])
+        if existing:
+            return {'event_id': existing}
         event = await CalendarEvents.insert_new_event(
             user_id,
             CalendarEventForm(
@@ -487,7 +576,11 @@ async def _apply_item(user_id: str, proposal: DanaProposalModel, item: dict) -> 
                 all_day=values.get('all_day', False),
                 location=values.get('location'),
                 rrule=values.get('rrule'),
-                meta={'alert_minutes': values.get('alert_minutes', 10), 'dana_proposal_id': proposal.id},
+                meta={
+                    'alert_minutes': values.get('alert_minutes', 10),
+                    'dana_proposal_id': proposal.id,
+                    'dana_item_id': item['id'],
+                },
             ),
         )
         if not event:
@@ -509,11 +602,31 @@ async def _apply_item(user_id: str, proposal: DanaProposalModel, item: dict) -> 
     return {'event_id': event.id}
 
 
+async def _event_made_for(user_id: str, proposal_id: str, item_id: str) -> Optional[str]:
+    from sqlalchemy import select
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.calendar import CalendarEvent
+
+    async with get_async_db_context() as db:
+        rows = (
+            await db.execute(
+                select(CalendarEvent.id, CalendarEvent.meta).where(
+                    CalendarEvent.user_id == user_id,
+                    CalendarEvent.meta['dana_proposal_id'].as_string() == proposal_id,
+                )
+            )
+        ).all()
+    return next((row.id for row in rows if (row.meta or {}).get('dana_item_id') == item_id), None)
+
+
 def proposal_status(items: list[dict]) -> str:
     states = {item['status'] for item in items}
+    if 'executing' in states:
+        return 'applying'
     if 'proposed' in states:
         return 'pending'
-    if 'failed' in states:
+    if 'failed' in states or 'unverified' in states:
         return 'partial'
     if states == {'skipped'}:
         return 'rejected'
@@ -524,13 +637,54 @@ def summarize(proposal: DanaProposalModel) -> dict:
     counts: dict[str, int] = {}
     for item in proposal.items:
         counts[item['status']] = counts.get(item['status'], 0) + 1
-    return {'done': counts.get('done', 0), 'failed': counts.get('failed', 0), 'skipped': counts.get('skipped', 0)}
+    return {
+        'done': counts.get('done', 0),
+        'failed': counts.get('failed', 0),
+        'unverified': counts.get('unverified', 0),
+        'skipped': counts.get('skipped', 0),
+    }
+
+
+def _attempt(item: dict, status: str, error: Optional[str] = None, evidence: Optional[dict] = None) -> None:
+    """Record one outcome of an item, keeping every earlier one (approval and execution history)."""
+    now = time.time_ns()
+    item['status'], item['error'] = status, error
+    if evidence:
+        item['evidence'] = evidence
+    item['applied_at'] = now
+    item.setdefault('attempts', []).append(
+        {'at': now, 'status': status, **({'error': error} if error else {}), **({'evidence': evidence} if evidence else {})}
+    )
+
+
+async def _save_item(proposal_id: str, user_id: str, item: dict) -> Optional[DanaProposalModel]:
+    """Save one item's state on its own, merged into what is stored, so an outcome is never lost to a
+    crash later in the same approval (and another device's outcome for another item is kept)."""
+    current = await DanaProposals.get_by_id_and_user(proposal_id, user_id)
+    if not current:
+        return None
+    items = [item if stored['id'] == item['id'] else stored for stored in current.items]
+    # Still 'applying' (this approval holds the claim); each save also refreshes the claim's age.
+    return await DanaProposals.save(proposal_id, user_id, items=items, status='applying')
+
+
+def _evidence_of_local(result: dict) -> Optional[dict]:
+    for key in ('task_id', 'event_id'):
+        if result.get(key):
+            return {'id': str(result[key])}
+    if result.get('deleted'):
+        return {'status': 'deleted'}
+    return None
 
 
 async def apply_proposal(user_id: str, proposal_id: str, selected: Optional[list[str]]) -> DanaProposalModel:
-    """Apply the selected items (default: every item still waiting or failed); the rest of the waiting ones are skipped.
-
-    Items already done are never applied again, whatever is selected.
+    """Apply the selected items (default: every item still waiting or known to have failed); the rest of
+    the waiting ones are skipped. Each item is saved as 'executing' before its change is made and with
+    its outcome right after, so a crash or a second device never makes the same change twice:
+    - an item already done is never applied again, whatever is selected;
+    - an item left 'executing' by an attempt that never finished is re-run only when that is harmless
+      (Dana's own changes are idempotent per item); an external call becomes 'unverified' instead;
+    - an 'unverified' item is re-sent only when the person selects it explicitly (after checking).
     """
     proposal = await DanaProposals.get_by_id_and_user(proposal_id, user_id)
     if not proposal:
@@ -539,28 +693,126 @@ async def apply_proposal(user_id: str, proposal_id: str, selected: Optional[list
         raise ProposalError(f'This proposal is already {proposal.status}')
     if not await DanaProposals.claim(proposal.id, user_id, ('pending', 'partial')):
         raise ProposalError('This proposal is being applied on another device')
+    proposal = await DanaProposals.get_by_id_and_user(proposal_id, user_id)
 
     items = [dict(item) for item in proposal.items]
-    chosen = set(selected) if selected is not None else {i['id'] for i in items if i['status'] in RETRYABLE}
+    for item in items:
+        if item['status'] == 'executing':
+            if item['kind'] in LOCAL_KINDS:
+                item['status'] = 'failed'  # tried again below: Dana's own changes find their first result
+            else:
+                _attempt(item, 'unverified', 'The last attempt stopped before its outcome was known')
+                await _save_item(proposal.id, user_id, item)
+    explicit = set(selected) if selected is not None else set()
+    chosen = explicit or {i['id'] for i in items if i['status'] in RETRYABLE}
     try:
         for item in items:
-            if item['status'] == 'done' or item['status'] == 'skipped' and item['id'] not in chosen:
+            if item['status'] in ('done',) or item['status'] == 'skipped' and item['id'] not in chosen:
                 continue
             if item['id'] not in chosen:
                 if item['status'] == 'proposed':
                     item['status'] = 'skipped'
                 continue
+            if item['status'] == 'unverified' and item['id'] not in explicit:
+                continue
+            item.setdefault('approved_at', time.time_ns())
+            item['status'] = 'executing'
+            await _save_item(proposal.id, user_id, item)
             try:
-                item['result'] = await _apply_item(user_id, proposal, item)
-                item['status'], item['error'] = 'done', None
+                result = await _apply_item(user_id, proposal, item)
+                item['result'] = result
+                evidence = result.get('evidence') if item['kind'] == INTEGRATION_CALL else _evidence_of_local(result)
+                if evidence:
+                    _attempt(item, 'done', evidence=evidence)
+                else:
+                    _attempt(item, 'unverified', 'Nothing confirmed that it happened')
             except ProposalError as e:
-                item['status'], item['error'] = 'failed', str(e)
+                _attempt(item, 'failed', str(e))
+            except Uncertain as e:
+                if e.result is not None:
+                    item['result'] = e.result
+                _attempt(item, 'unverified', str(e))
             except Exception as e:  # one broken item must not lose the others' outcomes
                 log.exception('Dana proposal %s item %s failed', proposal.id, item['id'])
-                item['status'], item['error'] = 'failed', f'Unexpected error: {type(e).__name__}'
-            item['applied_at'] = time.time_ns()
+                detail = f'{type(e).__name__}: {str(e)}'[:300]
+                if item['kind'] in LOCAL_KINDS:
+                    _attempt(item, 'failed', f'Unexpected error: {detail}')
+                else:
+                    _attempt(item, 'unverified', f'Unexpected error after sending: {detail}')
+            await _save_item(proposal.id, user_id, item)
     finally:
-        saved = await DanaProposals.save(proposal.id, user_id, items=items, status=proposal_status(items))
+        current = await DanaProposals.get_by_id_and_user(proposal.id, user_id)
+        merged = {stored['id']: stored for stored in (current.items if current else [])}
+        for item in items:
+            if item['status'] != 'executing':
+                merged[item['id']] = item
+        final = [merged.get(item['id'], item) for item in items]
+        for item in final:
+            if item['status'] == 'executing':  # interrupted here: never left claiming to run
+                if item['kind'] in LOCAL_KINDS:
+                    item['status'] = 'failed'
+                else:
+                    _attempt(item, 'unverified', 'The attempt stopped before its outcome was known')
+        saved = await DanaProposals.save(proposal.id, user_id, items=final, status=proposal_status(final))
+    await after_change(saved, applied=True)
+    return saved
+
+
+async def settle_stale() -> int:
+    """After a restart or crash: an approval left 'applying' past the claim's lifetime is settled, so the
+    card shows where it stands instead of spinning: items cut off mid-change become unverified (external
+    calls) or failed (Dana's own changes, which are safe to retry). Taking the stale claim first makes this
+    safe on every worker at once. Returns how many were settled."""
+    from sqlalchemy import select
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.dana import APPLY_CLAIM_TTL, DanaProposal
+
+    async with get_async_db_context() as db:
+        rows = (
+            await db.execute(
+                select(DanaProposal.id, DanaProposal.user_id).where(
+                    DanaProposal.status == 'applying', DanaProposal.updated_at < time.time_ns() - APPLY_CLAIM_TTL
+                )
+            )
+        ).all()
+    settled = 0
+    for proposal_id, user_id in rows:
+        if not await DanaProposals.claim(proposal_id, user_id, ()):
+            continue  # someone else took it
+        proposal = await DanaProposals.get_by_id_and_user(proposal_id, user_id)
+        items = [dict(item) for item in proposal.items]
+        for item in items:
+            if item['status'] == 'executing':
+                if item['kind'] in LOCAL_KINDS:
+                    _attempt(item, 'failed', 'Interrupted by a restart; it can be tried again')
+                else:
+                    _attempt(item, 'unverified', 'Interrupted by a restart before its outcome was known')
+        saved = await DanaProposals.save(proposal_id, user_id, items=items, status=proposal_status(items))
+        settled += 1
+        await after_change(saved, applied=True)
+    return settled
+
+
+async def resolve_item(user_id: str, proposal_id: str, item_id: str, outcome: str) -> DanaProposalModel:
+    """The person settles an unverified item after checking: 'done' (it went through) or 'failed' (it
+    did not; it can then be sent again). Recorded as their confirmation, with the history kept."""
+    if outcome not in ('done', 'failed'):
+        raise ProposalError("outcome must be 'done' or 'failed'")
+    proposal = await DanaProposals.get_by_id_and_user(proposal_id, user_id)
+    if not proposal:
+        raise LookupError('Proposal not found')
+    items = [dict(item) for item in proposal.items]
+    item = next((i for i in items if i['id'] == item_id), None)
+    if item is None:
+        raise LookupError('No such item')
+    if item['status'] != 'unverified':
+        raise ProposalError(f'This change is {item["status"]}, not unverified')
+    if outcome == 'done':
+        _attempt(item, 'done', evidence={'confirmed_by_person': True})
+    else:
+        _attempt(item, 'failed', 'You said it did not happen')
+    saved = await DanaProposals.save(proposal.id, user_id, items=items, status=proposal_status(items))
     await after_change(saved, applied=True)
     return saved
 
@@ -681,7 +933,7 @@ async def after_change(proposal: DanaProposalModel, *, applied: bool):
             proposal,
             'dana.actions_done',
             f'dana:{proposal.id}:done:{attempt}',
-            {'title': proposal.title, 'done': counts['done'], 'failed': counts['failed']},
+            {'title': proposal.title, 'done': counts['done'], 'failed': counts['failed'], 'unverified': counts['unverified']},
         )
 
 

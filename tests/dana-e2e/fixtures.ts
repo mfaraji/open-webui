@@ -47,6 +47,10 @@ export type Options = {
 	history?: boolean;
 	/** Milliseconds before chat bodies arrive, to see what shows before a deep-linked chat has loaded. */
 	slowChats?: number;
+	/** Delay (ms) before the server answers which experience a chat belongs to. */
+	slowExperience?: number;
+	/** An approval card in the main conversation, served (and changed) by the mocked proposal routes. */
+	proposal?: Record<string, any>;
 };
 
 export type Channel = Record<string, any>;
@@ -139,7 +143,9 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 	});
 
 	await page.route('**/api/config', (route) => json(route, appConfig));
-	await page.route('**/api/version/updates', (route) => json(route, { current: '0.13.5', latest: '0.13.5' }));
+	await page.route('**/api/version/updates', (route) =>
+		json(route, { current: '0.13.5', latest: '0.13.5' })
+	);
 	await page.route('**/api/v1/auths/', (route) =>
 		json(route, {
 			id: 'u1',
@@ -164,7 +170,14 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 					info: { meta: { hidden: true, dana_internal: true } },
 					tags: []
 				},
-				{ id: 'gpt-mini', name: 'GPT Mini', object: 'model', owned_by: 'openai', info: { meta: {} }, tags: [] }
+				{
+					id: 'gpt-mini',
+					name: 'GPT Mini',
+					object: 'model',
+					owned_by: 'openai',
+					info: { meta: {} },
+					tags: []
+				}
 			]
 		})
 	);
@@ -189,7 +202,12 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 	])
 		await page.route(empty, (route) => json(route, []));
 	// The same lists asked for with a query string ("/tools/?"), which the globs above do not match.
-	const emptyPaths = ['/api/v1/tools/', '/api/v1/skills/', '/api/v1/folders/active', '/api/v1/folders/shared'];
+	const emptyPaths = [
+		'/api/v1/tools/',
+		'/api/v1/skills/',
+		'/api/v1/folders/active',
+		'/api/v1/folders/shared'
+	];
 	await page.route(
 		(url) => emptyPaths.includes(url.pathname),
 		(route) => json(route, [])
@@ -215,28 +233,40 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 		return json(route, { chat_id: PRIMARY });
 	});
 	// Channels: stateful, so a new, renamed or deleted channel shows up in the next list.
-	await page.route((url) => url.pathname.startsWith('/api/v1/dana/channels'), (route) => {
-		const request = route.request();
-		const path = new URL(request.url()).pathname.replace('/api/v1/dana', '');
-		mock.calls.push(`${request.method()} ${path}`);
-		const body = request.postData() ? JSON.parse(request.postData()!) : {};
-		const id = path.split('/')[2];
-		if (request.method() === 'GET') return json(route, mock.channels);
-		if (request.method() === 'POST') {
-			const made = channel({ id: `ch-${mock.channels.length + 1}`, name: body.name.trim(), chat_id: `channel-chat-${mock.channels.length + 1}`, ongoing_work: 0 });
-			mock.channels.push(made);
-			return json(route, made);
+	await page.route(
+		(url) => url.pathname.startsWith('/api/v1/dana/channels'),
+		(route) => {
+			const request = route.request();
+			const path = new URL(request.url()).pathname.replace('/api/v1/dana', '');
+			mock.calls.push(`${request.method()} ${path}`);
+			const body = request.postData() ? JSON.parse(request.postData()!) : {};
+			const id = path.split('/')[2];
+			if (request.method() === 'GET') return json(route, mock.channels);
+			if (request.method() === 'POST') {
+				const made = channel({
+					id: `ch-${mock.channels.length + 1}`,
+					name: body.name.trim(),
+					chat_id: `channel-chat-${mock.channels.length + 1}`,
+					ongoing_work: 0
+				});
+				mock.channels.push(made);
+				return json(route, made);
+			}
+			const target = mock.channels.find((c) => c.id === id);
+			if (!target) return json(route, { detail: 'Not found' }, 404);
+			if (request.method() === 'PATCH') {
+				if (body.name !== undefined) target.name = body.name.trim();
+				if (body.archived !== undefined) target.archived = body.archived;
+				return json(route, target);
+			}
+			mock.channels = mock.channels.filter((c) => c.id !== id);
+			return json(route, {
+				deleted: target.name,
+				workflows: [{ id: 'wf-workout', name: 'Workout plan' }],
+				tasks: 0
+			});
 		}
-		const target = mock.channels.find((c) => c.id === id);
-		if (!target) return json(route, { detail: 'Not found' }, 404);
-		if (request.method() === 'PATCH') {
-			if (body.name !== undefined) target.name = body.name.trim();
-			if (body.archived !== undefined) target.archived = body.archived;
-			return json(route, target);
-		}
-		mock.channels = mock.channels.filter((c) => c.id !== id);
-		return json(route, { deleted: target.name, workflows: [{ id: 'wf-workout', name: 'Workout plan' }], tasks: 0 });
-	});
+	);
 
 	// Any channel's conversation: an empty agent chat named after it (the Fitness one has a result).
 	await page.route(
@@ -247,7 +277,12 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 			if (!found) return json(route, { detail: 'Not found' }, 404);
 			const body = chatBody(id, found.name, [
 				{ id: `${id}-u`, role: 'user', content: 'Plan my week of workouts', models: ['dana'] },
-				{ id: `${id}-a`, role: 'assistant', model: 'dana', content: 'Done: three sessions, Sat, Mon and Wed.' }
+				{
+					id: `${id}-a`,
+					role: 'assistant',
+					model: 'dana',
+					content: 'Done: three sessions, Sat, Mon and Wed.'
+				}
 			]);
 			body.chat.meta = { dana: { channel: true } };
 			return json(route, body);
@@ -276,17 +311,63 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 							}
 						}
 					}
-				}
+				},
+				...(options.proposal
+					? [
+							{
+								id: 'm3',
+								role: 'assistant',
+								model: 'dana',
+								content: 'Here is what happened.',
+								meta: { dana: { channel_deleted: { proposals: [options.proposal.id] } } }
+							}
+						]
+					: [])
 			])
 		)
 	);
+	if (options.proposal) {
+		let proposal = options.proposal;
+		await page.route(
+			(url) => url.pathname.startsWith(`/api/v1/dana/proposals/${proposal.id}`),
+			async (route) => {
+				const request = route.request();
+				const url = new URL(request.url());
+				mock.calls.push(`${request.method()} ${url.pathname.replace('/api/v1', '')}`);
+				const body = request.postDataJSON?.() ?? null;
+				const resolved = url.pathname.match(/items\/([^/]+)\/resolve$/);
+				if (resolved) {
+					const status = body.outcome === 'done' ? 'done' : 'failed';
+					proposal = {
+						...proposal,
+						items: proposal.items.map((item) =>
+							item.id === resolved[1]
+								? {
+										...item,
+										status,
+										evidence: status === 'done' ? { confirmed_by_person: true } : null
+									}
+								: item
+						)
+					};
+					proposal.status = proposal.items.some((i) => i.status !== 'done') ? 'partial' : 'applied';
+				}
+				return json(route, proposal);
+			}
+		);
+	}
 	await page.route(`**/api/v1/chats/${REGULAR}`, (route) =>
 		json(
 			route,
-			chatBody(REGULAR, 'Travel', [
-				{ id: 'r1', role: 'user', content: 'Where should I go in May?', models: ['gpt-mini'] },
-				{ id: 'r2', role: 'assistant', model: 'gpt-mini', content: 'Try Isfahan in May.' }
-			], ['gpt-mini'])
+			chatBody(
+				REGULAR,
+				'Travel',
+				[
+					{ id: 'r1', role: 'user', content: 'Where should I go in May?', models: ['gpt-mini'] },
+					{ id: 'r2', role: 'assistant', model: 'gpt-mini', content: 'Try Isfahan in May.' }
+				],
+				['gpt-mini']
+			)
 		)
 	);
 	await page.route('**/api/v1/chats/*/**', (route) => json(route, {}));
@@ -298,65 +379,83 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 			route,
 			chatBody(WORK, 'Plan the trip', [
 				{ id: 'w1', role: 'user', content: 'Book the train for Isfahan', models: ['dana'] },
-				{ id: 'w2', role: 'assistant', model: 'dana', content: 'Train options for Friday are ready.' }
+				{
+					id: 'w2',
+					role: 'assistant',
+					model: 'dana',
+					content: 'Train options for Friday are ready.'
+				}
 			])
 		);
 	});
 	// Which experience a chat opens in, as the server classifies it.
 	await page.route(
 		(url) => /^\/api\/v1\/dana\/chats\/[^/]+\/experience$/.test(url.pathname),
-		(route) => {
+		async (route) => {
 			const id = new URL(route.request().url()).pathname.split('/')[5];
 			mock.calls.push(`GET /dana/chats/${id}/experience`);
+			if (options.slowExperience)
+				await new Promise((resolve) => setTimeout(resolve, options.slowExperience));
 			const agent = id === PRIMARY || id === WORK || mock.channels.some((c) => c.chat_id === id);
 			return json(route, { experience: agent ? 'agent' : 'chat' });
 		}
 	);
 	if (options.history) {
-		const listed = [{ id: REGULAR, title: 'Travel', updated_at: NOW, created_at: NOW - 3600, last_read_at: NOW }];
+		const listed = [
+			{ id: REGULAR, title: 'Travel', updated_at: NOW, created_at: NOW - 3600, last_read_at: NOW }
+		];
 		await page.route(
 			(url) => url.pathname === '/api/v1/chats/' || url.pathname === '/api/v1/chats/list',
-			(route) => json(route, new URL(route.request().url()).searchParams.get('page') === '1' ? listed : [])
+			(route) =>
+				json(route, new URL(route.request().url()).searchParams.get('page') === '1' ? listed : [])
 		);
 	}
 
 	// Workflows: stateful, so a pause shows up in the next list.
-	await page.route((url) => url.pathname.startsWith('/api/v1/dana/workflows'), (route) => {
-		const request = route.request();
-		const url = new URL(request.url());
-		const path = url.pathname.replace('/api/v1/dana', '');
-		mock.calls.push(`${request.method()} ${path}${url.search}`);
-		const match = /^\/workflows\/([^/]+)\/(pause|resume|run|stop|runs)$/.exec(path);
-		if (!match) {
-			const status = url.searchParams.get('status') ?? 'all';
-			return json(route, mock.workflows.filter((w) => status === 'all' || w.status === status));
+	await page.route(
+		(url) => url.pathname.startsWith('/api/v1/dana/workflows'),
+		(route) => {
+			const request = route.request();
+			const url = new URL(request.url());
+			const path = url.pathname.replace('/api/v1/dana', '');
+			mock.calls.push(`${request.method()} ${path}${url.search}`);
+			const match = /^\/workflows\/([^/]+)\/(pause|resume|run|stop|runs)$/.exec(path);
+			if (!match) {
+				const status = url.searchParams.get('status') ?? 'all';
+				return json(
+					route,
+					mock.workflows.filter((w) => status === 'all' || w.status === status)
+				);
+			}
+			const [, id, action] = match;
+			const target = mock.workflows.find((w) => w.id === id);
+			if (!target) return json(route, { detail: 'Not found' }, 404);
+			if (action === 'runs')
+				return json(route, [
+					target.last_run,
+					{
+						id: 'run-0',
+						status: 'error',
+						error: 'The news site did not answer.',
+						chat_id: 'run-chat-0',
+						created_at: NOW - 3600 * 43,
+						summary: '',
+						delivery: { card_status: 'posted', push_status: 'failed' }
+					}
+				]);
+			if (action === 'pause') target.status = 'paused';
+			if (action === 'resume') target.status = 'active';
+			if (action === 'stop') target.status = 'ended';
+			return json(route, target);
 		}
-		const [, id, action] = match;
-		const target = mock.workflows.find((w) => w.id === id);
-		if (!target) return json(route, { detail: 'Not found' }, 404);
-		if (action === 'runs')
-			return json(route, [
-				target.last_run,
-				{
-					id: 'run-0',
-					status: 'error',
-					error: 'The news site did not answer.',
-					chat_id: 'run-chat-0',
-					created_at: NOW - 3600 * 43,
-					summary: '',
-					delivery: { card_status: 'posted', push_status: 'failed' }
-				}
-			]);
-		if (action === 'pause') target.status = 'paused';
-		if (action === 'resume') target.status = 'active';
-		if (action === 'stop') target.status = 'ended';
-		return json(route, target);
-	});
+	);
 
 	return mock;
 };
 
 /** Waits for the shell and the agent to load. */
 export const ready = async (page: Page) => {
-	await page.waitForFunction(() => !!document.querySelector('#sidebar-new-chat-button, #sidebar-toggle-button'));
+	await page.waitForFunction(
+		() => !!document.querySelector('#sidebar-new-chat-button, #sidebar-toggle-button')
+	);
 };

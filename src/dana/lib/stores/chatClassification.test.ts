@@ -2,11 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 vi.mock('$dana/lib/apis/dana', () => ({
-	getChatExperience: vi.fn(async (_token: string, id: string) => (id.startsWith('agent') ? 'agent' : 'chat'))
+	getChatExperience: vi.fn(async (_token: string, id: string) =>
+		id.startsWith('agent') ? 'agent' : 'chat'
+	)
 }));
 
 import { getChatExperience } from '$dana/lib/apis/dana';
-import { classifyChat, knownExperiences, resetClassification } from '$dana/lib/stores/chatClassification';
+import {
+	classifyChat,
+	knownExperiences,
+	resetClassification
+} from '$dana/lib/stores/chatClassification';
 
 describe('classifyChat', () => {
 	afterEach(() => {
@@ -30,9 +36,16 @@ describe('classifyChat', () => {
 		expect(getChatExperience).not.toHaveBeenCalled();
 	});
 
-	it('stays unsure when the server cannot be reached', async () => {
+	it('records a failed answer as null, so navigation falls back instead of waiting', async () => {
 		vi.mocked(getChatExperience).mockRejectedValueOnce(new Error('offline'));
 		expect(await classifyChat('agent-2', 't')).toBeNull();
-		expect(get(knownExperiences)['agent-2']).toBeUndefined();
+		expect(get(knownExperiences)['agent-2']).toBeNull();
+	});
+
+	it('asks again after a failed answer when asked explicitly', async () => {
+		vi.mocked(getChatExperience).mockRejectedValueOnce(new Error('offline'));
+		await classifyChat('agent-3', 't');
+		vi.mocked(getChatExperience).mockResolvedValueOnce('agent');
+		expect(await classifyChat('agent-3', 't')).toBe('agent');
 	});
 });

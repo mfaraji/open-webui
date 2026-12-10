@@ -16,12 +16,22 @@ export const showsPhoneTabBar = (pathname: string | null | undefined): boolean =
 	if (path === '/') return true;
 	if (path.startsWith('/c/')) return path.length > 3;
 	return (
-		path === '/agent' || path.startsWith('/agent/') || path === '/tasks' || path.startsWith('/tasks/')
+		path === '/agent' ||
+		path.startsWith('/agent/') ||
+		path === '/tasks' ||
+		path.startsWith('/tasks/')
 	);
 };
 
 /** Chat's own pages besides its conversations (they keep Chat's sidebar). */
-const CHAT_PAGES = ['/notes', '/workspace', '/automations', '/calendar', '/playground', '/channels'];
+const CHAT_PAGES = [
+	'/notes',
+	'/workspace',
+	'/automations',
+	'/calendar',
+	'/playground',
+	'/channels'
+];
 
 const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
 
@@ -30,7 +40,7 @@ export type ExperienceOptions = {
 	primaryChatId?: string | null;
 	channelChatIds?: Set<string>;
 	/** What the server said about chats (`/dana/chats/{id}/experience`), by chat id. */
-	known?: Record<string, PhoneTab | undefined>;
+	known?: Record<string, PhoneTab | null | undefined>;
 };
 
 /**
@@ -56,11 +66,40 @@ export const experienceOfPath = (
 };
 
 /** The tab to mark and the sidebar to show: the agent for its pages, Tasks and its conversations; Chat otherwise. */
-export const activePhoneTab = (pathname: string | null | undefined, options: ExperienceOptions = {}): PhoneTab => {
+export const activePhoneTab = (
+	pathname: string | null | undefined,
+	options: ExperienceOptions = {}
+): PhoneTab => {
 	const path = pathname ?? '';
 	const certain = experienceOfPath(path, options);
 	if (certain) return certain;
 	if (path.startsWith('/c/') && path.length > 3) return options.isDana ? 'agent' : 'chat';
+	return 'chat';
+};
+
+/**
+ * The experience to show, or null while it cannot be known yet: before the agent has loaded (for
+ * anything but Chat's own pages) and while the server is still classifying an opened conversation.
+ * Nothing experience-specific is rendered while it is null, so the wrong sidebar never flashes.
+ * When classifying failed (offline) the open chat's own look decides, as before.
+ */
+export const settledExperience = (
+	pathname: string | null | undefined,
+	options: ExperienceOptions,
+	agent: { settled: boolean; available: boolean }
+): PhoneTab | null => {
+	const path = pathname ?? '';
+	if (experienceOfPath(path) === 'chat') return 'chat';
+	if (!agent.settled) return null;
+	if (!agent.available) return 'chat';
+	const certain = experienceOfPath(path, options);
+	if (certain) return certain;
+	if (path.startsWith('/c/') && path.length > 3) {
+		const id = path.slice(3);
+		if (id.startsWith('local:')) return 'chat';
+		if (options.known?.[id] === null) return options.isDana ? 'agent' : 'chat';
+		return null;
+	}
 	return 'chat';
 };
 
@@ -97,9 +136,17 @@ export const isTextEntry = (element: Element | null | undefined): boolean => {
 	if (tag === 'TEXTAREA') return true;
 	if (tag === 'INPUT') {
 		const type = ((element as HTMLInputElement).type || 'text').toLowerCase();
-		return !['button', 'checkbox', 'radio', 'range', 'file', 'submit', 'reset', 'image', 'color'].includes(
-			type
-		);
+		return ![
+			'button',
+			'checkbox',
+			'radio',
+			'range',
+			'file',
+			'submit',
+			'reset',
+			'image',
+			'color'
+		].includes(type);
 	}
 	const editable = (element as HTMLElement).isContentEditable;
 	return editable === true || element.getAttribute('contenteditable') === 'true';
@@ -143,5 +190,6 @@ export const lastRegularChat = remembered(LAST_CHAT_KEY, isChatDestination);
 /** The last place in the agent (a conversation or one of its pages), kept for this tab session. */
 export const lastAgentDestination = remembered(
 	LAST_AGENT_KEY,
-	(path) => (path.startsWith('/c/') && path.length > 3) || under(path, '/agent') || under(path, '/tasks')
+	(path) =>
+		(path.startsWith('/c/') && path.length > 3) || under(path, '/agent') || under(path, '/tasks')
 );

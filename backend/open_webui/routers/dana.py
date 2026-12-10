@@ -103,6 +103,22 @@ async def apply_proposal(id: str, form: ApplyForm, user: UserModel = Depends(get
         raise HTTPException(409, str(e))
 
 
+class ResolveForm(BaseModel):
+    outcome: str
+
+
+@router.post('/proposals/{id}/items/{item_id}/resolve', response_model=DanaProposalModel)
+async def resolve_proposal_item(id: str, item_id: str, form: ResolveForm, user: UserModel = Depends(get_verified_user)):
+    """The person settles a change whose outcome was not confirmed, after checking: it went through
+    ('done') or it did not ('failed', which can then be sent again)."""
+    try:
+        return await dana_actions.resolve_item(user.id, id, item_id, form.outcome)
+    except LookupError:
+        raise HTTPException(404, 'Not found')
+    except dana_actions.ProposalError as e:
+        raise HTTPException(409, str(e))
+
+
 @router.post('/proposals/{id}/reject', response_model=DanaProposalModel)
 async def reject_proposal(id: str, user: UserModel = Depends(get_verified_user)):
     try:

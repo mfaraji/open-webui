@@ -84,6 +84,7 @@
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import DelegationCards from '$dana/components/chat/DelegationCards.svelte';
 	import WorkflowResultCard from '$dana/components/chat/WorkflowResultCard.svelte';
+	import ProposalCard from '$dana/components/chat/ProposalCard.svelte';
 	import { handoffNoteOf, workflowResultOf } from '$dana/lib/agentWork';
 	import HandoffNoteCard from '$dana/components/chat/HandoffNoteCard.svelte';
 	import { canSendToDana } from '$dana/lib/chat/handoff';
@@ -1011,6 +1012,10 @@
 								/>{/if}
 							{@const handoffNote = handoffNoteOf(message)}
 							{#if handoffNote}<HandoffNoteCard note={handoffNote} />{/if}
+							<!-- Approvals still waiting in a channel that was deleted, re-shown where they now live. -->
+							{#each message?.meta?.dana?.channel_deleted?.proposals ?? [] as proposalId (proposalId)}
+								<ProposalCard {proposalId} />
+							{/each}
 						{/if}
 
 						<div

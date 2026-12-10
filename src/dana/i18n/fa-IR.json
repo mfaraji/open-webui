@@ -379,5 +379,18 @@
   "Open the work": "باز کردن کار",
   "Delete channel": "حذف کانال",
   "Moves to the main conversation": "به گفتگوی اصلی منتقل می‌شود",
-  "Reports in": "گزارش در"
+  "Reports in": "گزارش در",
+  "Archive “{{name}}”?": "«{{name}}» بایگانی شود؟",
+  "Its ongoing work ({{count}}) keeps running and reporting there. Pause it first if it should stop. The channel stays under Archived and can be restored.": "کارهای در جریانش ({{count}}) همچنان اجرا می‌شوند و همان‌جا گزارش می‌دهند. اگر باید متوقف شوند، اول آن‌ها را مکث کنید. کانال زیر «بایگانی‌شده» می‌ماند و می‌توان آن را بازگرداند.",
+  "Archive": "بایگانی",
+  "Not confirmed: {{unverified}} · Done: {{done}} · {{title}}": "تأییدنشده: {{unverified}} · انجام‌شده: {{done}} · {{title}}",
+  "In progress": "در حال انجام",
+  "Not confirmed": "تأییدنشده",
+  "You confirmed it went through": "شما تأیید کردید که انجام شد",
+  "Confirmed by the integration: {{id}}": "تأییدشده توسط سرویس: {{id}}",
+  "Confirmed by the integration ({{status}})": "تأییدشده توسط سرویس ({{status}})",
+  "It may or may not have happened. Check before sending it again.": "ممکن است انجام شده باشد یا نه. پیش از ارسال دوباره بررسی کنید.",
+  "It went through": "انجام شد",
+  "It didn’t happen": "انجام نشد",
+  "Send again": "ارسال دوباره"
 }

@@ -338,5 +338,18 @@
   "Open the work": "Open the work",
   "Delete channel": "Delete channel",
   "Moves to the main conversation": "Moves to the main conversation",
-  "Reports in": "Reports in"
+  "Reports in": "Reports in",
+  "Archive “{{name}}”?": "",
+  "Its ongoing work ({{count}}) keeps running and reporting there. Pause it first if it should stop. The channel stays under Archived and can be restored.": "",
+  "Archive": "",
+  "Not confirmed: {{unverified}} · Done: {{done}} · {{title}}": "",
+  "In progress": "",
+  "Not confirmed": "",
+  "You confirmed it went through": "",
+  "Confirmed by the integration: {{id}}": "",
+  "Confirmed by the integration ({{status}})": "",
+  "It may or may not have happened. Check before sending it again.": "",
+  "It went through": "",
+  "It didn’t happen": "",
+  "Send again": ""
 }

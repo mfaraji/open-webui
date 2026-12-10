@@ -12,9 +12,13 @@ import { splitDanaContext } from '$dana/lib/chat/danaContext';
 /** `null` until the first successful load: the agent UI stays hidden. */
 export const danaAgent = writable<DanaAgent | null>(null);
 
+/** True once the first load has answered (with the agent, or with an error): until then nobody can
+ *  tell whether a page or conversation is the agent's, so experience-specific navigation waits. */
+export const danaAgentSettled = writable(false);
+
 /** The agent's own name, trimmed; null when it has none (or the agent is not available). */
 export const danaAgentName = derived(danaAgent, ($agent) =>
-	$agent?.available ? ($agent.name?.trim() || null) : null
+	$agent?.available ? $agent.name?.trim() || null : null
 );
 
 /** The open chat is the primary conversation or a chat Dana made (set by the chat navbar). */
@@ -53,14 +57,20 @@ type ChatLike = {
 export const isDanaChat = (
 	chat: ChatLike | undefined,
 	primaryChatId: string | null | undefined,
-	history?: { messages?: Record<string, { role?: string; parentId?: string | null; content?: string } | undefined> } | null
+	history?: {
+		messages?: Record<
+			string,
+			{ role?: string; parentId?: string | null; content?: string } | undefined
+		>;
+	} | null
 ): boolean => {
 	if (!chat) return false;
 	if (chat.id && primaryChatId && chat.id === primaryChatId) return true;
 	if (chat.meta?.dana || chat.chat?.meta?.dana) return true;
 	// The agent's engine only ever runs in the agent's conversations (the server refuses it elsewhere),
 	// so a chat on it is the agent's: this covers the chats its workflows ran in.
-	if ((chat.chat as { models?: string[] } | null | undefined)?.models?.includes('dana')) return true;
+	if ((chat.chat as { models?: string[] } | null | undefined)?.models?.includes('dana'))
+		return true;
 	for (const id in history?.messages ?? {}) {
 		const message = history?.messages?.[id];
 		if (message?.role === 'user' && !message.parentId)
@@ -76,9 +86,13 @@ export const loadDanaAgent = async (token?: string): Promise<DanaAgent | null> =
 	const request = ++loadNumber;
 	try {
 		const agent = await getDanaAgent(token ?? localStorage.token);
-		if (request === loadNumber) danaAgent.set(agent);
+		if (request === loadNumber) {
+			danaAgent.set(agent);
+			danaAgentSettled.set(true);
+		}
 		return agent;
 	} catch {
+		if (request === loadNumber) danaAgentSettled.set(true);
 		// Offline or signed out: keep what is shown; the agent UI stays hidden until a load works.
 		return null;
 	}

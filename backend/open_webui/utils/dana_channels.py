@@ -91,7 +91,14 @@ async def channels(user_id: str) -> list[DanaChannelModel]:
             kept.append(row)
         else:
             log.info('Dana channel %s lost its conversation; removing it', row.id)
-            await _release_work(user_id, row, main_chat_id=None)
+            from open_webui.models.dana import DanaAgents
+
+            agent = await DanaAgents.get(user_id)
+            moved, failed = await _move_workflows(user_id, row)
+            if failed:
+                kept.append(row)  # tried again on the next read
+                continue
+            await _release_work(user_id, row, main_chat_id=agent.primary_chat_id if agent else None)
             await DanaChannels.delete(user_id, row.id)
     return kept
 
@@ -246,39 +253,99 @@ async def set_archived(user, id: str, archived: bool) -> DanaChannelModel:
     return row
 
 
-async def _release_work(user_id: str, row: DanaChannelModel, main_chat_id: Optional[str]) -> dict:
-    """Move the work tied to a channel to the main conversation; returns what moved."""
-    from open_webui.models.dana import DanaTask
-    from open_webui.internal.db import get_async_db_context
-    from open_webui.utils import dana_workflows
-    from sqlalchemy import update
+async def _channel_workflows(user_id: str, channel_id: str) -> list:
+    """Every workflow of the person that reports into this channel (no page limit)."""
+    from sqlalchemy import select
 
-    moved = []
-    for automation in await _workflows(user_id):
-        if _workflow_channel_id(automation) != row.id:
-            continue
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.automations import Automation, AutomationModel
+
+    async with get_async_db_context() as db:
+        rows = (await db.execute(select(Automation).where(Automation.user_id == user_id))).scalars().all()
+    return [AutomationModel.model_validate(row) for row in rows if _workflow_channel_id(row) == channel_id]
+
+
+async def _move_workflows(user_id: str, row: DanaChannelModel) -> tuple[list[dict], list[dict]]:
+    """Point every workflow of the channel at the main conversation. Returns (moved, failed); moving is
+    idempotent, so after a failure the whole deletion can simply be tried again."""
+    from open_webui.utils import dana_workflows
+
+    moved, failed = [], []
+    for automation in await _channel_workflows(user_id, row.id):
+        item = {'id': automation.id, 'name': automation.name, 'status': dana_workflows.status_of(automation)}
         try:
             await dana_workflows.set_channel(user_id, automation.id, None)
-            moved.append({'id': automation.id, 'name': automation.name, 'status': dana_workflows.status_of(automation)})
+            moved.append(item)
         except Exception:
             log.exception('Could not move workflow %s out of channel %s', automation.id, row.id)
-    tasks = 0
-    if main_chat_id:
-        async with get_async_db_context() as db:
-            result = await db.execute(
-                update(DanaTask)
-                .where(DanaTask.user_id == user_id, DanaTask.source_chat_id == row.chat_id)
-                .values(source_chat_id=main_chat_id)
+            failed.append(item)
+    return moved, failed
+
+
+OPEN_PROPOSALS = ('pending', 'partial', 'applying')
+
+
+async def _release_work(user_id: str, row: DanaChannelModel, main_chat_id: Optional[str], session=None) -> dict:
+    """Move what refers to the channel's conversation to the main one: its tasks and its approvals
+    (open ones keep their card, re-shown in the main conversation). With a session: in it, uncommitted."""
+    from sqlalchemy import select, update
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.dana import DanaProposal, DanaTask
+
+    if not main_chat_id:
+        return {'tasks': 0, 'proposals': []}
+
+    async def work(db):
+        tasks = await db.execute(
+            update(DanaTask)
+            .where(DanaTask.user_id == user_id, DanaTask.source_chat_id == row.chat_id)
+            .values(source_chat_id=main_chat_id)
+        )
+        open_ids = (
+            await db.execute(
+                select(DanaProposal.id).where(
+                    DanaProposal.user_id == user_id,
+                    DanaProposal.chat_id == row.chat_id,
+                    DanaProposal.status.in_(OPEN_PROPOSALS),
+                )
             )
-            await db.commit()
-            tasks = result.rowcount or 0
-    return {'workflows': moved, 'tasks': tasks}
+        ).scalars().all()
+        await db.execute(
+            update(DanaProposal)
+            .where(DanaProposal.user_id == user_id, DanaProposal.chat_id == row.chat_id)
+            .values(chat_id=main_chat_id, message_id=None)
+        )
+        return {'tasks': tasks.rowcount or 0, 'proposals': list(open_ids)}
+
+    if session is not None:
+        return await work(session)
+    async with get_async_db_context() as db:
+        result = await work(db)
+        await db.commit()
+        return result
+
+
+class DeleteFailed(ChannelError):
+    """The channel could not be deleted; it is kept as it was (with any work already moved to the main
+    conversation), and deleting it again is safe."""
 
 
 async def delete(app, user, id: str) -> dict:
-    """Delete a channel and its conversation. Its ongoing work is not deleted: workflows and tasks move to
-    the main conversation, and a note there says what moved."""
+    """Delete a channel and its conversation, keeping its work. In order, each step safe to repeat and
+    each leaving a consistent state:
+    1. its workflows are pointed at the main conversation; if any cannot be, nothing is deleted;
+    2. its conversation is deleted; if that fails, the channel is kept as it was;
+    3. in one transaction: its tasks and approvals move to the main conversation and the channel row
+       goes (if this fails, a retry or the next read of the channel list finishes it: see `channels`);
+    4. a second sweep catches a workflow pointed at the channel while this ran;
+    5. a note in the main conversation says what moved and re-shows any approval still waiting.
+    Workflow run history (runs, their own conversations, deliveries) is never touched."""
+    from sqlalchemy import delete as sql_delete
+
+    from open_webui.internal.db import get_async_db_context
     from open_webui.models.chats import Chats
+    from open_webui.models.dana import DanaChannel
     from open_webui.tasks import stop_item_tasks
     from open_webui.utils.dana_agent import ensure_primary
 
@@ -286,27 +353,52 @@ async def delete(app, user, id: str) -> dict:
     if not row:
         raise LookupError('No such channel')
     main_chat_id = await ensure_primary(app, None, user)
-    moved = await _release_work(user.id, row, main_chat_id)
+
+    moved, failed = await _move_workflows(user.id, row)
+    if failed:
+        names = ', '.join(f'"{w["name"]}"' for w in failed)
+        raise DeleteFailed(
+            f'The channel was kept: ongoing work {names} could not be moved to the main conversation. Try again.'
+        )
+
     try:
         await stop_item_tasks(getattr(app.state, 'redis', None), row.chat_id)
     except Exception:
         log.debug('Could not stop the channel conversation tasks', exc_info=True)
-    await DanaChannels.delete(user.id, row.id)
-    await Chats.delete_chat_by_id_and_user_id(row.chat_id, user.id)
-    if moved['workflows'] or moved['tasks']:
+
+    if await Chats.get_chat_by_id(row.chat_id) is not None:
+        await Chats.delete_chat_by_id_and_user_id(row.chat_id, user.id)
+        if await Chats.get_chat_by_id(row.chat_id) is not None:
+            raise DeleteFailed('The channel was kept: its conversation could not be deleted. Try again.')
+
+    try:
+        async with get_async_db_context() as session:
+            released = await _release_work(user.id, row, main_chat_id, session=session)
+            await session.execute(
+                sql_delete(DanaChannel).where(DanaChannel.user_id == user.id, DanaChannel.id == row.id)
+            )
+            await session.commit()
+    except Exception as error:
+        log.exception('Finishing the deletion of channel %s failed', row.id)
+        raise DeleteFailed('The channel conversation was deleted but tidying up failed. Try again.') from error
+
+    late, _ = await _move_workflows(user.id, row)
+    moved += [w for w in late if w['id'] not in {m['id'] for m in moved}]
+    result = {'workflows': moved, 'tasks': released['tasks'], 'proposals': released['proposals']}
+    if moved or result['tasks'] or result['proposals']:
         try:
             await post_note(
                 app,
                 user,
                 main_chat_id,
                 str(uuid5(NAMESPACE_URL, f'dana-channel-deleted:{row.id}')),
-                _moved_text(row.name, moved),
-                {'channel_deleted': {'name': row.name, **moved}},
+                _moved_text(row.name, result),
+                {'channel_deleted': {'name': row.name, **result}},
             )
         except Exception:
             log.exception('Could not post the channel note')
     await _emit(user.id, main_chat_id)
-    return {'deleted': row.name, 'moved_to': 'main conversation', **moved}
+    return {'deleted': row.name, 'moved_to': 'main conversation', **result}
 
 
 def _moved_text(name: str, moved: dict) -> str:
@@ -316,6 +408,8 @@ def _moved_text(name: str, moved: dict) -> str:
         parts.append(f'ongoing work {names} now reports here')
     if moved['tasks']:
         parts.append(f'{moved["tasks"]} task(s) now belong here')
+    if moved.get('proposals'):
+        parts.append(f'{len(moved["proposals"])} approval(s) still waiting are below')
     return f'The "{name}" channel was deleted; ' + ' and '.join(parts) + '.'
 
 
@@ -392,6 +486,11 @@ async def refuse_chat_removal(chat) -> None:
         raise HTTPException(status_code=400, detail=REMOVAL_REFUSED)
     if await DanaChannels.get_by_chat(chat.user_id, chat.id):
         raise HTTPException(status_code=400, detail=REMOVAL_REFUSED)
+    # Delegated work and workflow runs are reached through their task or source, and are kept with it.
+    from open_webui.utils.dana_context import is_agent_chat
+
+    if await is_agent_chat(chat.user_id, chat.id):
+        raise HTTPException(status_code=400, detail=REMOVAL_REFUSED)
 
 
 CHAT_ONLY_REFUSED = "This conversation belongs to your assistant and stays out of Chat"
@@ -406,6 +505,50 @@ async def refuse_in_chat(chat) -> None:
 
     if chat is not None and await is_agent_chat(getattr(chat, 'user_id', None), getattr(chat, 'id', None)):
         raise HTTPException(status_code=400, detail=CHAT_ONLY_REFUSED)
+
+
+RENAME_REFUSED = "Your assistant's conversations are renamed in the assistant, not in Chat"
+
+
+async def refuse_rename(chat, patch) -> None:
+    """Called by the chat update route (which is also the chat page's autosave): a save that changes the
+    title of one of the agent's conversations is refused; every other save passes untouched."""
+    from fastapi import HTTPException
+
+    from open_webui.utils.dana_context import is_agent_chat
+
+    if chat is None or not isinstance(patch, dict) or 'title' not in patch:
+        return
+    if (patch.get('title') or '') == (getattr(chat, 'title', None) or ''):
+        return
+    if await is_agent_chat(chat.user_id, chat.id):
+        raise HTTPException(status_code=400, detail=RENAME_REFUSED)
+
+
+async def delete_chat_only(user_id: str, db=None) -> bool:
+    """Chat's "delete all chats": every conversation of the person except the agent's (and the helper
+    chats those own), one by one through the regular delete so shares, tags and comments go too."""
+    from sqlalchemy import or_, select
+
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.chats import Chat, Chats
+    from open_webui.models.dana import chat_only, dana_chat_ids_select
+
+    parent = Chat.meta['parent_chat_id'].as_string()
+    async with get_async_db_context(db) as session:
+        ids = (
+            await session.execute(
+                select(Chat.id).where(
+                    Chat.user_id == user_id,
+                    chat_only(user_id),
+                    or_(parent.is_(None), parent.not_in(dana_chat_ids_select(user_id))),
+                )
+            )
+        ).scalars().all()
+    ok = True
+    for chat_id in ids:
+        ok = await Chats.delete_chat_by_id_and_user_id(chat_id, user_id) and ok
+    return ok
 
 
 # What the agent is told about where it is

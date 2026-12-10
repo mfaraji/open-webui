@@ -277,3 +277,141 @@ def test_the_channel_routes():
         assert await dana_router.list_channels(user=user) == []
 
     run(go())
+
+
+def test_a_channel_is_kept_when_its_work_cannot_be_moved_and_deleting_again_finishes_the_job(monkeypatch):
+    async def go():
+        user = await new_user()
+        await dana_agent.ensure_primary(fake_request().app, None, user)
+        fitness = await channel(user)
+        made = await make_workflow(user, name='Workout plan', objective='Plan the day', chat_id=fitness.chat_id)
+        real = dana_workflows.set_channel
+        failing = {'on': True}
+
+        async def flaky(user_id, id, channel_id):
+            if failing['on']:
+                raise RuntimeError('database hiccup')
+            return await real(user_id, id, channel_id)
+
+        monkeypatch.setattr(dana_workflows, 'set_channel', flaky)
+        with pytest.raises(dana_channels.DeleteFailed) as kept:
+            await dana_channels.delete(fake_request().app, user, fitness.id)
+        assert 'Workout plan' in str(kept.value)
+        # Nothing was deleted: the channel, its conversation and the workflow's link are all as they were.
+        assert await DanaChannels.get(user.id, fitness.id) is not None
+        assert await Chats.get_chat_by_id(fitness.chat_id) is not None
+        assert dana_workflows.workflow_meta(await Automations.get_by_id(made['id']))['channel_id'] == fitness.id
+        # Trying again once the problem is gone finishes it.
+        failing['on'] = False
+        result = await dana_channels.delete(fake_request().app, user, fitness.id)
+        assert [w['name'] for w in result['workflows']] == ['Workout plan']
+        assert await DanaChannels.get(user.id, fitness.id) is None
+        assert await Chats.get_chat_by_id(fitness.chat_id) is None
+
+    run(go())
+
+
+def test_a_channel_is_kept_when_its_conversation_cannot_be_deleted(monkeypatch):
+    async def go():
+        user = await new_user()
+        main = await dana_agent.ensure_primary(fake_request().app, None, user)
+        fitness = await channel(user)
+        task = await DanaTasks.create(user.id, 'Buy shoes', source_chat_id=fitness.chat_id)
+
+        async def refuses(*args, **kwargs):
+            return False
+
+        monkeypatch.setattr(Chats, 'delete_chat_by_id_and_user_id', refuses)
+        with pytest.raises(dana_channels.DeleteFailed):
+            await dana_channels.delete(fake_request().app, user, fitness.id)
+        # No orphan conversation leaking into Chat: the channel row is still there and still the agent's.
+        assert await DanaChannels.get(user.id, fitness.id) is not None
+        assert await dana_context.is_agent_chat(user.id, fitness.chat_id)
+        assert (await DanaTasks.get_by_id_and_user(task.id, user.id)).source_chat_id == fitness.chat_id
+        assert main != fitness.chat_id
+
+    run(go())
+
+
+def test_deleting_a_channel_keeps_waiting_approvals_history_and_late_work():
+    async def go():
+        app = fake_request().app
+        user = await new_user()
+        main = await dana_agent.ensure_primary(app, None, user)
+        fitness = await channel(user)
+        # An approval still waiting in the channel, and a finished workflow run that reported there.
+        waiting = await dana_actions.create_proposal(
+            user.id, None, 'Add a task', [{'kind': 'task', 'title': 'Stretch'}], chat_id=fitness.chat_id
+        )
+        made = await make_workflow(user, name='Workout plan', objective='Plan the day', chat_id=fitness.chat_id)
+        ran = await run_chat_for(user)
+        run_row = await AutomationRuns.insert(made['id'], 'success', chat_id=ran.id)
+
+        result = await dana_channels.delete(app, user, fitness.id)
+        # The waiting approval now lives in the main conversation, and the note there re-shows it.
+        assert result['proposals'] == [waiting.id]
+        from open_webui.models.dana import DanaProposals
+
+        assert (await DanaProposals.get_by_id_and_user(waiting.id, user.id)).chat_id == main
+        notes = [m for m in (await messages_of(main)).values() if (m.get('meta') or {}).get('dana', {}).get('channel_deleted')]
+        assert len(notes) == 1 and notes[0]['meta']['dana']['channel_deleted']['proposals'] == [waiting.id]
+        # Execution history is kept: the run and its own conversation are untouched.
+        assert await Chats.get_chat_by_id(ran.id) is not None
+        assert run_row is not None
+        # A second delete of the same channel is refused as missing, not half-applied again.
+        with pytest.raises(LookupError):
+            await dana_channels.delete(app, user, fitness.id)
+
+    run(go())
+
+
+def test_an_approved_channel_deletion_applied_twice_is_still_one_deletion():
+    async def go():
+        user = await new_user()
+        await dana_agent.ensure_primary(fake_request().app, None, user)
+        gym = await channel(user, 'Gym')
+        proposal = await dana_actions.create_proposal(user.id, None, 'Delete Gym', [{'kind': 'channel_delete', 'channel': 'Gym'}])
+        item = proposal.items[0]
+        first = await dana_actions._apply_channel_delete(user.id, item['apply'])
+        assert first['deleted'] == 'Gym'
+        # Re-applied after a crash: the outcome is already there, so it is reported as done, not failed.
+        again = await dana_actions._apply_channel_delete(user.id, item['apply'])
+        assert again == {'deleted': True, 'already_deleted': True}
+        assert await DanaChannels.get(user.id, gym.id) is None
+
+    run(go())
+
+
+def test_a_channel_whose_conversation_vanished_hands_its_tasks_to_the_main_conversation():
+    async def go():
+        user = await new_user()
+        main = await dana_agent.ensure_primary(fake_request().app, None, user)
+        fitness = await channel(user)
+        task = await DanaTasks.create(user.id, 'Buy shoes', source_chat_id=fitness.chat_id)
+        await Chats.delete_chat_by_id_and_user_id(fitness.chat_id, user.id)
+        assert await dana_channels.channels(user.id) == []
+        assert (await DanaTasks.get_by_id_and_user(task.id, user.id)).source_chat_id == main
+
+    run(go())
+
+
+def test_work_sent_for_a_deleted_channel_reports_in_the_main_conversation():
+    async def go():
+        from open_webui.models.dana import DanaDelegations
+
+        user = await new_user()
+        main = await dana_agent.ensure_primary(fake_request().app, None, user)
+        fitness = await channel(user)
+        source = await run_chat_for(user)
+        sent = await run_chat_for(user)
+        delegation = await DanaDelegations.create(
+            user.id, source_chat_id=source.id, source_message_id='m1', scope='reply', mode='send', instruction='Plan it',
+            context={'source_title': 'Trip', 'channel_id': fitness.id},
+        )
+        delegation = await DanaDelegations.update(delegation.id, {'dana_chat_id': sent.id, 'summary': 'Planned.'})
+        await dana_channels.delete(fake_request().app, user, fitness.id)
+        await dana_delegation._note_in_channel(delegation)
+        notes = [m for m in (await messages_of(main)).values() if m['content'] == 'Planned.']
+        assert len(notes) == 1
+
+    run(go())
