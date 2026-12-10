@@ -545,3 +545,71 @@ test.describe('agent experience', () => {
 		await expect(sheet.getByText('Dana', { exact: true })).toHaveCount(0);
 	});
 });
+
+test.describe('external actions', () => {
+	const unconfirmed = {
+		id: 'prop-send',
+		user_id: 'u1',
+		chat_id: PRIMARY,
+		message_id: null,
+		title: 'Morning digest',
+		status: 'partial',
+		created_at: 0,
+		updated_at: 0,
+		items: [
+			{
+				id: 'i1',
+				kind: 'integration_call',
+				status: 'unverified',
+				error: 'No answer from the integration (timed out)',
+				show: { title: 'Send the digest on Telegram' }
+			},
+			{
+				id: 'i2',
+				kind: 'integration_call',
+				status: 'done',
+				error: null,
+				evidence: { id: 'msg-77' },
+				show: { title: 'Send the summary by email' }
+			}
+		]
+	};
+
+	for (const locale of ['en-US', 'fa-IR']) {
+		test(`a change without confirmation is never shown as done, and the person settles it (${locale})`, async ({
+			page
+		}, info) => {
+			const mock = await mockApp(page, { proposal: unconfirmed, locale });
+			await page.goto(`/c/${PRIMARY}`);
+			const card = page
+				.locator(`section[aria-label]`)
+				.filter({ hasText: 'Send the digest on Telegram' });
+			await expect(card).toBeVisible();
+			const fa = locale === 'fa-IR';
+			await expect(
+				card.getByText(fa ? 'تأییدنشده' : 'Not confirmed', { exact: true })
+			).toBeVisible();
+			await expect(
+				card.getByText('No answer from the integration', { exact: false })
+			).toBeVisible();
+			// The confirmed one names what confirms it.
+			await expect(card.getByText('msg-77', { exact: false })).toBeVisible();
+			await card.screenshot({ path: join(SHOTS, `proposal-unconfirmed-${locale}-${info.project.name}.png`) });
+			// No "Retry failed": an unconfirmed change is only sent again by an explicit choice.
+			await expect(card.getByRole('button', { name: /Retry failed|تلاش دوباره/ })).toHaveCount(0);
+			await expect(
+				card.getByRole('button', { name: fa ? 'ارسال دوباره' : 'Send again' })
+			).toBeVisible();
+			await card.getByRole('button', { name: fa ? 'انجام شد' : 'It went through' }).click();
+			await expect
+				.poll(() => mock.calls)
+				.toContain('POST /dana/proposals/prop-send/items/i1/resolve');
+			await expect(
+				card.getByText(fa ? 'شما تأیید کردید که انجام شد' : 'You confirmed it went through')
+			).toBeVisible();
+			await expect(
+				card.getByRole('button', { name: fa ? 'ارسال دوباره' : 'Send again' })
+			).toHaveCount(0);
+		});
+	}
+});

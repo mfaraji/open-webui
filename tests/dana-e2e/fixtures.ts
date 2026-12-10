@@ -49,6 +49,8 @@ export type Options = {
 	slowChats?: number;
 	/** Delay (ms) before the server answers which experience a chat belongs to. */
 	slowExperience?: number;
+	/** An approval card in the main conversation, served (and changed) by the mocked proposal routes. */
+	proposal?: Record<string, any>;
 };
 
 export type Channel = Record<string, any>;
@@ -309,10 +311,51 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 							}
 						}
 					}
-				}
+				},
+				...(options.proposal
+					? [
+							{
+								id: 'm3',
+								role: 'assistant',
+								model: 'dana',
+								content: 'Here is what happened.',
+								meta: { dana: { channel_deleted: { proposals: [options.proposal.id] } } }
+							}
+						]
+					: [])
 			])
 		)
 	);
+	if (options.proposal) {
+		let proposal = options.proposal;
+		await page.route(
+			(url) => url.pathname.startsWith(`/api/v1/dana/proposals/${proposal.id}`),
+			async (route) => {
+				const request = route.request();
+				const url = new URL(request.url());
+				mock.calls.push(`${request.method()} ${url.pathname.replace('/api/v1', '')}`);
+				const body = request.postDataJSON?.() ?? null;
+				const resolved = url.pathname.match(/items\/([^/]+)\/resolve$/);
+				if (resolved) {
+					const status = body.outcome === 'done' ? 'done' : 'failed';
+					proposal = {
+						...proposal,
+						items: proposal.items.map((item) =>
+							item.id === resolved[1]
+								? {
+										...item,
+										status,
+										evidence: status === 'done' ? { confirmed_by_person: true } : null
+									}
+								: item
+						)
+					};
+					proposal.status = proposal.items.some((i) => i.status !== 'done') ? 'partial' : 'applied';
+				}
+				return json(route, proposal);
+			}
+		);
+	}
 	await page.route(`**/api/v1/chats/${REGULAR}`, (route) =>
 		json(
 			route,
