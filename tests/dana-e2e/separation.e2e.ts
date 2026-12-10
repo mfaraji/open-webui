@@ -244,3 +244,54 @@ test('neither sidebar is drawn while a deep-linked conversation is being classif
 	}
 	await expect(history(page)).toHaveCount(0);
 });
+
+test('refresh and back keep each page in its own experience and remember where each was left', async ({
+	page
+}, info) => {
+	const phone = info.project.name === 'mobile';
+	const toAgent = () =>
+		phone
+			? page.locator('#dana-phone-tab-agent').click()
+			: page.locator('#dana-agent-shortcut a').click();
+	const inAgent = async () => {
+		if (phone)
+			await expect(page.locator('#dana-phone-tab-agent')).toHaveAttribute('aria-selected', 'true');
+		else await expect(agentNav(page)).toBeVisible();
+		await expect(history(page)).toHaveCount(0);
+	};
+	const inChat = async () => {
+		if (phone)
+			await expect(page.locator('#dana-phone-tab-chat')).toHaveAttribute('aria-selected', 'true');
+		else await expect(history(page)).toBeVisible();
+		await expect(agentNav(page)).toHaveCount(0);
+	};
+
+	await open(page, `/c/${REGULAR}`);
+	await expect(page.getByText('Try Isfahan in May.')).toBeVisible();
+	await toAgent();
+	await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
+	await page.goto(`/c/${FITNESS}`);
+	await inAgent();
+
+	// Refresh: still the agent, still the channel.
+	await page.reload();
+	await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
+	await inAgent();
+
+	// Back: each earlier page comes back in its own experience.
+	await page.goBack();
+	await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
+	await inAgent();
+	await page.goBack();
+	await expect(page).toHaveURL(new RegExp(`/c/${REGULAR}$`));
+	await inChat();
+	await expect(page.getByText('Try Isfahan in May.')).toBeVisible();
+
+	// Going back passed through the main conversation, so that is the agent's last place; it is kept
+	// for the tab (session storage) across a refresh in Chat.
+	await page.reload();
+	await inChat();
+	await toAgent();
+	await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
+	await inAgent();
+});
