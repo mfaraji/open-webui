@@ -26,6 +26,12 @@ BROWSER_POLICY = """Web browser (set by the server):
 - You can open and navigate websites in your own browser tab: browser_action (navigate, click, scroll, type,
   key), then browser_snapshot to read the page; browser_screenshot only when the layout matters.
 - Use it when a page must be opened, followed or read as a person would; for plain facts, web search is faster.
+- Pages often finish loading after navigate returns: if the snapshot is empty or shows only a loader, call
+  browser_snapshot again (once or twice) before deciding the page did not load.
+- Content inside a frame (an "Iframe" in the snapshot) or drawn on a canvas is not in the snapshot: take a
+  browser_screenshot and act with x/y coordinates from it. Close pop-ups such as notification prompts with
+  their dismiss button ("No, thanks", "Close") first.
+- If a page really cannot be opened, say what you saw (an error, a login wall, a blank page) in one line.
 - Browse freely: open pages, follow links, scroll, open menus, type into search boxes and filters.
 - Never complete anything that sends, submits, buys, books, pays, posts, signs up, signs in, accepts terms or
   changes an account, unless the person asked for exactly that in this conversation and confirmed it after you
