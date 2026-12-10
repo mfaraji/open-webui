@@ -96,6 +96,33 @@ html:lang(en) .markdown-prose :where(p, li, blockquote, td, th) {
 	}
 }
 
+/* The composer types at the same size as the messages (16px, 17px on English phones), so what you
+   write reads like what you get back. */
+html:lang(en) .input-prose {
+	font-size: 16px !important;
+	line-height: 1.625;
+}
+
+@media (max-width: 767px) {
+	html:lang(en) .input-prose {
+		font-size: 17px !important;
+		line-height: 24px;
+	}
+}
+
+/* Placeholders (and the suggested follow-up shown in an empty composer) are a light gray, clearly
+   different from typed text: the remapped gray-600 upstream uses is nearly the ink color. Accessibility
+   Mode keeps its own darker placeholder rules. */
+html:not(.high-contrast) .ProseMirror p.is-editor-empty:first-child::before,
+html:not(.high-contrast) :is(input, textarea)::placeholder {
+	color: #8f8f8f;
+}
+
+html.dark:not(.high-contrast) .ProseMirror p.is-editor-empty:first-child::before,
+html.dark:not(.high-contrast) :is(input, textarea)::placeholder {
+	color: #8a8a8a;
+}
+
 .dana-welcome-heading {
 	font-size: clamp(1.75rem, 1.2rem + 1.2vw, 2rem);
 	font-weight: 650;
