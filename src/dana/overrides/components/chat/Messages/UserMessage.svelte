@@ -397,10 +397,13 @@
 				<SubagentResultRow content={message.content} />
 			{:else if message.content !== ''}
 				<div class="w-full">
+					<!-- Your bubble sits on the right in every language (dir="ltr" only places it). -->
 					<div
-						class="flex {chatBubble ? `$justify-start pb-1` : 'w-full'}"
+						class="flex {chatBubble ? `${isOwn ? 'justify-end' : 'justify-start'} pb-1` : 'w-full'}"
+						dir={chatBubble && isOwn ? 'ltr' : undefined}
 					>
 						<div
+							dir={contentDirection($settings?.chatDirection)}
 							class="min-w-0 [overflow-wrap:anywhere] {chatBubble
 								? `max-w-[85%] rounded-[var(--ds-radius-xl)] bg-[var(--dana-bubble)] px-4 py-2 text-[var(--dana-text)] ${
 										message.files ? (isOwn ? 'rounded-se-lg' : 'rounded-ss-lg') : ''
@@ -478,6 +481,7 @@
 
 			{#if edit !== true && !isInternalMessage(message)}
 				<div
+					dir={chatBubble && isOwn ? 'ltr' : undefined}
 					class="buttons flex flex-wrap items-center {chatBubble
 						? isOwn
 							? 'justify-end'

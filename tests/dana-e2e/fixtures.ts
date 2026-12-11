@@ -51,6 +51,8 @@ export type Options = {
 	slowExperience?: number;
 	/** An approval card in the main conversation, served (and changed) by the mocked proposal routes. */
 	proposal?: Record<string, any>;
+	/** Text of your first message in the main conversation (default "Hello"). */
+	ownText?: string;
 };
 
 export type Channel = Record<string, any>;
@@ -293,7 +295,7 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 		json(
 			route,
 			chatBody(PRIMARY, 'Dana', [
-				{ id: 'm1', role: 'user', content: 'Hello', models: ['dana'] },
+				{ id: 'm1', role: 'user', content: options.ownText ?? 'Hello', models: ['dana'] },
 				{
 					id: 'm2',
 					role: 'assistant',
