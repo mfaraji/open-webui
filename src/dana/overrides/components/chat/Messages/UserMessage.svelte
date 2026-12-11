@@ -398,7 +398,7 @@
 			{:else if message.content !== ''}
 				<div class="w-full">
 					<div
-						class="flex {chatBubble ? `$justify-start pb-1` : 'w-full'}"
+						class="flex {chatBubble ? `${isOwn ? 'justify-end' : 'justify-start'} pb-1` : 'w-full'}"
 					>
 						<div
 							class="min-w-0 [overflow-wrap:anywhere] {chatBubble

@@ -613,3 +613,30 @@ test.describe('external actions', () => {
 		});
 	}
 });
+
+test.describe('message sides', () => {
+	// Your messages sit on the end side and the assistant's on the start side:
+	// right/left in English, mirrored in Persian.
+	for (const locale of ['en-US', 'fa-IR']) {
+		test(`your messages and the assistant's sit on opposite sides (${locale})`, async ({ page }) => {
+			await mockApp(page, { locale });
+			await page.goto(`/c/${PRIMARY}`);
+			const mine = page.getByText('Hello', { exact: true }).first();
+			const reply = page.getByText('Three stories about energy prices', { exact: false }).first();
+			await expect(mine).toBeVisible();
+			await expect(reply).toBeVisible();
+			const row = (await page.locator('#message-m1').boundingBox())!;
+			const bubble = (await mine.boundingBox())!;
+			const answer = (await reply.boundingBox())!;
+			const center = row.x + row.width / 2;
+			const mineMid = bubble.x + bubble.width / 2;
+			if (locale === 'fa-IR') {
+				expect(mineMid).toBeLessThan(center);
+				expect(answer.x + answer.width).toBeGreaterThan(mineMid);
+			} else {
+				expect(mineMid).toBeGreaterThan(center);
+				expect(answer.x).toBeLessThan(mineMid);
+			}
+		});
+	}
+});
