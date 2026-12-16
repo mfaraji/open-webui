@@ -74,6 +74,7 @@
 	import RegenerateMenu from '$lib/components/chat/Messages/ResponseMessage/RegenerateMenu.svelte';
 	import StatusHistory from '$lib/components/chat/Messages/ResponseMessage/StatusHistory.svelte';
 	import StreamStallNotice from '$dana/components/chat/Messages/ResponseMessage/StreamStallNotice.svelte';
+	import PushReplyAsk from '$dana/components/chat/Messages/ResponseMessage/PushReplyAsk.svelte';
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import OutputEditView from '$lib/components/chat/Messages/OutputEditView.svelte';
 	import { getOutputText, replaceOutputMessageText, type OutputItem } from '$lib/components/chat/Messages/structuredOutput';
@@ -1106,6 +1107,10 @@
 
 							{#if !message.done && !message.error && !compactPreview}
 								<StreamStallNotice messageId={message.id} canStop={!readOnly} />
+							{/if}
+
+							{#if !message.done && !message.error && !compactPreview && !readOnly && isLastMessage}
+								<PushReplyAsk startedAt={message.timestamp} />
 							{/if}
 
 							{#if message?.error}

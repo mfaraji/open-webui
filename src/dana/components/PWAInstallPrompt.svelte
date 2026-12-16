@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { getContext, onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 
 	type BeforeInstallPromptEvent = Event & {
@@ -9,6 +9,8 @@
 
 	const DISMISSAL_KEY = 'dana-pwa-install-dismissed-at';
 	const DISMISSAL_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+
+	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	let deferredPrompt: BeforeInstallPromptEvent | null = null;
 	let show = false;
@@ -89,16 +91,12 @@
 			aria-describedby="pwa-install-description"
 			transition:fly={{ y: 24, duration: 220 }}
 		>
-			<img
-				src="/static/web-app-manifest-192x192.png"
-				alt=""
-				class="size-12 shrink-0 rounded-xl"
-			/>
+			<img src="/static/web-app-manifest-192x192.png" alt="" class="size-12 shrink-0 rounded-xl" />
 
 			<div class="min-w-0 flex-1">
-				<div id="pwa-install-title" class="text-sm font-semibold">Install Dana AI</div>
+				<div id="pwa-install-title" class="text-sm font-semibold">{$i18n.t('Install Dana')}</div>
 				<div id="pwa-install-description" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-					Add it to your home screen for quick, full-screen access.
+					{$i18n.t('Add it to your home screen for quick, full-screen access.')}
 				</div>
 			</div>
 
@@ -108,13 +106,13 @@
 				disabled={installing}
 				on:click={install}
 			>
-				{installing ? 'Opening…' : 'Install'}
+				{installing ? $i18n.t('Opening…') : $i18n.t('Install')}
 			</button>
 
 			<button
 				type="button"
-				class="-mr-1 shrink-0 rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-				aria-label="Dismiss install prompt"
+				class="-me-1 shrink-0 rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+				aria-label={$i18n.t('Dismiss')}
 				on:click={dismiss}
 			>
 				<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-5">

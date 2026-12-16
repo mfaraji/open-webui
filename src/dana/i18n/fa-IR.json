@@ -393,5 +393,22 @@
   "It may or may not have happened. Check before sending it again.": "ممکن است انجام شده باشد یا نه. پیش از ارسال دوباره بررسی کنید.",
   "It went through": "انجام شد",
   "It didn’t happen": "انجام نشد",
-  "Send again": "ارسال دوباره"
+  "Send again": "ارسال دوباره",
+  "Dana is installed": "دانا نصب شد",
+  "Turn on notifications to know when a reply is ready, even when you're in another app, and to get your reminders.": "اعلان‌ها را روشن کنید تا وقتی پاسخی آماده شد باخبر شوید، حتی وقتی در برنامهٔ دیگری هستید؛ یادآورهایتان هم همین‌طور می‌رسند.",
+  "Turn on notifications": "روشن کردن اعلان‌ها",
+  "Turning on…": "در حال روشن کردن…",
+  "Later": "بعداً",
+  "This may take a while. Want a notification when it's ready?": "شاید کمی طول بکشد. وقتی آماده شد خبرتان کنیم؟",
+  "Turn on": "روشن کن",
+  "Not now": "حالا نه",
+  "Add Dana to your Home Screen to get notified when replies are ready.": "دانا را به صفحهٔ اصلی گوشی اضافه کنید تا وقتی پاسخ‌ها آماده شد خبردار شوید.",
+  "In Safari, tap Share, then Add to Home Screen, and open Dana from there.": "در سافاری روی «اشتراک‌گذاری» و بعد «افزودن به صفحهٔ اصلی» بزنید و دانا را از همان‌جا باز کنید.",
+  "Got it": "متوجه شدم",
+  "Notifications are on": "اعلان‌ها روشن شد",
+  "Notifications are blocked. Allow them for Dana in your phone's settings.": "اعلان‌ها مسدود است. در تنظیمات گوشی، اعلان‌های دانا را مجاز کنید.",
+  "Could not turn on notifications": "روشن کردن اعلان‌ها ممکن نشد",
+  "Install Dana": "نصب دانا",
+  "Add it to your home screen for quick, full-screen access.": "آن را به صفحهٔ اصلی اضافه کنید تا سریع و تمام‌صفحه در دسترس باشد.",
+  "Opening…": "در حال باز شدن…"
 }
