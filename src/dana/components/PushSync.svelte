@@ -7,6 +7,7 @@
 	import type { Socket } from 'socket.io-client';
 	import { socket, user } from '$lib/stores';
 	import { isPageInFront, resync } from '$dana/lib/push';
+	import PushWelcome from '$dana/components/PushWelcome.svelte';
 
 	// Well inside the server's 75 s window, so a page in front never looks stale.
 	const VISIBILITY_REPEAT_MS = 30_000;
@@ -65,3 +66,5 @@
 		};
 	});
 </script>
+
+<PushWelcome />
