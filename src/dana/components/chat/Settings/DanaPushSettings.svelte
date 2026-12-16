@@ -158,7 +158,9 @@
 {#if loaded && serverEnabled}
 	<UserSettingSection title={$i18n.t('Phone notifications')}>
 		<p class="text-[0.6875rem] leading-relaxed text-base-400 dark:text-base-600">
-			{$i18n.t('Get calendar reminders as notifications on this device, even when Dana is closed.')}
+			{$i18n.t(
+				'Get calendar reminders, and a notice when a reply is ready, on this device even when Dana is closed.'
+			)}
 		</p>
 
 		<div class="flex items-center gap-2 text-xs text-base-700 dark:text-base-300" role="status">
@@ -271,7 +273,9 @@
 									>{item.title ||
 										(item.kind === 'test'
 											? $i18n.t('Test notification')
-											: $i18n.t('Reminder'))}</bdi
+											: item.kind === 'chat'
+												? $i18n.t('Reply ready')
+												: $i18n.t('Reminder'))}</bdi
 								>
 							</div>
 							<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">

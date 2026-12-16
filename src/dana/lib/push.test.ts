@@ -4,6 +4,7 @@ import {
 	bufferToBase64Url,
 	getUnsupportedReason,
 	isIOS,
+	isPageInFront,
 	isStandalone,
 	urlBase64ToUint8Array
 } from '$dana/lib/push';
@@ -82,5 +83,13 @@ describe('push display helpers', () => {
 		expect(formatPushTime(ts, 'fa-IR')).toMatch(/[۰-۹]/);
 		expect(formatPushTime(ts, 'en-US')).toMatch(/2026|2025/);
 		expect(formatPushTime(null, 'en-US')).toBe('');
+	});
+});
+
+describe('isPageInFront', () => {
+	it('is in front only when shown and focused', () => {
+		expect(isPageInFront({ visibilityState: 'visible', hasFocus: () => true })).toBe(true);
+		expect(isPageInFront({ visibilityState: 'visible', hasFocus: () => false })).toBe(false);
+		expect(isPageInFront({ visibilityState: 'hidden', hasFocus: () => true })).toBe(false);
 	});
 });

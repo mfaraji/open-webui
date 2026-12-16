@@ -769,6 +769,40 @@ async def heartbeat(sid, data):
         await Users.update_last_active_by_id(user['id'])
 
 
+# Dana: whether this page is in front of the user, so "your reply is ready" skips a chat they are watching.
+# The page repeats the report while it is in front; one older than this counts as not looking (a phone app
+# sent to the background may freeze before it can say so).
+VISIBILITY_REPORT_TTL = 75
+
+
+@sio.on('dana:visibility')
+async def dana_visibility(sid, data):
+    user = await get_socket_session_user(sid)
+    if not user or not isinstance(data, dict):
+        return
+    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+        session = SESSION_POOL.get(sid)
+        if not session:
+            return
+        SESSION_POOL[sid] = {**session, 'visible': data.get('visible') is True, 'visible_at': int(time.time())}
+
+
+def is_user_watching_chat(user_id: str, chat_id: str) -> bool:
+    """Whether one of the user's pages has this chat open and in front of them right now."""
+    now = time.time()
+    for batch in get_session_pool_batches():
+        for _, session in batch:
+            if (
+                session
+                and session.get('id') == user_id
+                and session.get('visible') is True
+                and now - session.get('visible_at', 0) <= VISIBILITY_REPORT_TTL
+                and chat_id in (session.get('chat_ids') or [])
+            ):
+                return True
+    return False
+
+
 @sio.on('join-channels')
 async def join_channel(sid, data):
     auth = data['auth'] if 'auth' in data else None
