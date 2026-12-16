@@ -24,6 +24,7 @@ is `backend/open_webui/genui/catalog_v1.json`; the component tables below are ge
 |---|---|---|
 | `v` | yes | Protocol major version. Only `1` is supported; anything else shows the fallback card. |
 | `title` | no | Accessible name of the view region (≤200 characters). |
+| `brief` | no | Scan-first summary of a news or status briefing: `{"updated": text, "items": [{"headline"*: text, "why"*: text, "source": url}]}`, at most 5 items. Plain values only (no bindings). A host may show the title, `updated` and items above the answer and fold the view and the rest of the answer under a details control; a `source` is linked only when the URL appears in this response's tool results or citations. Hosts that ignore it lose nothing: the view renders as before. |
 | `state` | no | Initial local state: keys match `^[A-Za-z_][A-Za-z0-9_]{0,39}$`; up to `maxStateKeys` keys. |
 | `data` | no | Named datasets, read with `$data` JSON pointers so values are written once. |
 | `actions` | no | Registered actions by name (up to `maxActions`). Components reference them through `on`. |
@@ -73,7 +74,7 @@ Shared value sets:
 | Component | Children | Props (* required) | Purpose |
 |---|---|---|---|
 | `chart` | no | `kind`*: line \| bar \| area \| pie \| doughnut \| scatter<br>`title`: text<br>`labels`: strings<br>`series`*: list of {name: text, data*: values, tone: tone}<br>`stacked`: boolean<br>`horizontal`: boolean<br>`unit`: text<br>`xLabel`: text<br>`yLabel`: text<br>`format`: format<br>`height`: sm \| md \| lg<br>`legend`: boolean | line/bar/area/pie/doughnut/scatter chart |
-| `metric` | no | `label`*: text<br>`value`*: text<br>`unit`: text<br>`format`: format<br>`delta`: text<br>`trend`: up \| down \| flat<br>`sentiment`: positive \| negative \| neutral<br>`icon`: icon<br>`tone`: tone<br>`caption`: text | key number with label, unit and change |
+| `metric` | no | `label`*: text<br>`value`*: text<br>`unit`: text<br>`format`: format<br>`delta`: text<br>`trend`: up \| down \| flat<br>`sentiment`: positive \| negative \| neutral<br>`icon`: icon<br>`tone`: tone<br>`caption`: text<br>`source`: url | key number with label, unit and change; `source` links the figure to the tool result that reports it (shown only when that URL is in this response's research) |
 | `progress` | no | `value`*: number<br>`max`: number<br>`label`: text<br>`tone`: tone<br>`showValue`: boolean<br>`format`: format | progress bar |
 | `gauge` | no | `value`*: number<br>`min`: number<br>`max`: number<br>`label`: text<br>`unit`: text<br>`format`: format<br>`thresholds`: list of {value*: number, tone*: tone} | semicircle gauge |
 | `table` | no | `columns`*: list of {label*: text, align: start \| center \| end, format: format, highlight: boolean}<br>`rows`*: rows<br>`caption`: text<br>`sortable`: boolean<br>`maxRows`: number | sortable table; good for comparisons (true/false cells show as check/cross) |

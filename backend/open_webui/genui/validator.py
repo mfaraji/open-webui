@@ -686,7 +686,7 @@ class _Validator:
 
         root_value = raw.get('root')
         if root_value is None and isinstance(raw.get('type'), str):
-            root_value = {k: v for k, v in raw.items() if k not in ('v', 'title', 'state', 'data', 'actions')}
+            root_value = {k: v for k, v in raw.items() if k not in ('v', 'title', 'brief', 'state', 'data', 'actions')}
         root = self.node(root_value, 'root', 0)
         if not root:
             self.error('root', 'No renderable root node')
@@ -694,7 +694,25 @@ class _Validator:
         spec = {'v': self.catalog['version'], 'state': state, 'data': data, 'actions': actions, 'root': root}
         if isinstance(raw.get('title'), str):
             spec['title'] = raw['title'][:MAX_SHORT_STRING]
+        brief = self.brief(raw.get('brief'))
+        if brief:
+            spec['brief'] = brief
         return spec
+
+    def brief(self, value):
+        """The optional briefing summary: plain values only, since the host renders it outside the view."""
+        if value is None:
+            return None
+        if not isinstance(value, dict):
+            self.warn('brief', 'Expected an object; brief ignored')
+            return None
+        plain = _Validator(self.policy, allow_bindings=False)
+        brief = plain.fields(value, self.catalog['brief']['props'], 'brief')
+        self.issues.extend({**issue, 'severity': 'warning'} for issue in plain.issues)
+        items = [] if brief is INVALID else brief.get('items') or []
+        if not items:
+            return None
+        return {**brief, 'items': items}
 
 
 def _js_string(value: Any) -> str:

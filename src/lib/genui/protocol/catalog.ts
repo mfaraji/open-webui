@@ -76,6 +76,8 @@ export interface Catalog {
 	icons: string[];
 	common: Record<string, PropDef>;
 	components: Record<string, ComponentDef>;
+	/** Envelope field for news/status briefings (see GenUIBrief). */
+	brief: ActionDef;
 	actions: Record<string, ActionDef>;
 }
 

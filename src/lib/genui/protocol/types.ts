@@ -42,9 +42,16 @@ export interface GenUIAction {
 	[prop: string]: unknown;
 }
 
+/** Scan-first summary of a briefing; the host renders it above the answer (catalog `brief`). */
+export interface GenUIBrief {
+	updated?: string;
+	items: { headline: string; why: string; source?: string }[];
+}
+
 export interface GenUISpec {
 	v: number;
 	title?: string;
+	brief?: GenUIBrief;
 	state: Record<string, JsonValue>;
 	data: Record<string, JsonValue>;
 	actions: Record<string, GenUIAction>;
