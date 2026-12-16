@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from datetime import datetime
 from typing import Optional
 
@@ -32,6 +33,27 @@ def reminder_text(title: str, occurrence: datetime, lang: str, description: Opti
     if description:
         body = f'{body}\n{description.strip()[:200]}'
     return title[:120] or ('یادآوری' if lang == 'fa' else 'Reminder'), body
+
+
+def _plain_snippet(text: str, limit: int = 160) -> str:
+    """The start of a reply as one plain line: no code blocks, Markdown markers or thinking."""
+    text = re.sub(r'<details\b.*?</details>', ' ', text or '', flags=re.S | re.I)
+    text = re.sub(r'```.*?(```|$)', ' ', text, flags=re.S)
+    text = re.sub(r'!\[[^\]]*\]\([^)]*\)', ' ', text)
+    text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text)
+    text = re.sub(r'<[^>]+>', ' ', text)
+    text = re.sub(r'(^|\s)(#{1,6}|>|[-*+]|\d+\.)\s+', r'\1', text, flags=re.M)
+    text = re.sub(r'[*_`~|]+', '', text)
+    text = ' '.join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + '…'
+
+
+def reply_ready_text(lang: str, chat_title: Optional[str], content: Optional[str]) -> tuple[str, str]:
+    """Title and body for "your reply is ready": the chat's title, then the start of the reply."""
+    ready = 'پاسخ دانا آماده است' if lang == 'fa' else 'Your reply from Dana is ready'
+    title = (chat_title or '').strip()[:120] or ready
+    snippet = _plain_snippet(content or '')
+    return title, snippet or ready
 
 
 def test_text(lang: str) -> tuple[str, str]:
@@ -97,3 +119,65 @@ async def notify_user(
     if failed:
         log.warning('Push delivery %s for user %s: %s sent, %s failed: %s', kind, user.id, sent, failed, errors)
     return {'status': status, 'sent': sent, 'failed': failed}
+
+
+TITLE_WAIT_SECONDS = 4
+DEFAULT_CHAT_TITLES = {'New Chat', 'گفتگوی جدید', 'چت جدید'}
+
+# Background sends, kept referenced so the event loop does not drop them mid-flight.
+_reply_tasks: set[asyncio.Task] = set()
+
+
+async def notify_reply_ready(request, user, metadata: dict, chat_title: Optional[str], content: Optional[str]):
+    """Tell the user's phones that a chat reply finished, unless they are looking at that chat right now.
+
+    Only for replies the user waits for: workflow runs send their own notification, and a reply followed by
+    another (a sub-agent still working, a queued message) waits for the last one."""
+    chat_id = metadata.get('chat_id')
+    message_id = metadata.get('message_id')
+    if not chat_id or not message_id or metadata.get('automation_id'):
+        return None
+    if not webpush.get_vapid_config() or not await PushSubscriptions.get_by_user(user.id):
+        return None
+
+    from open_webui.socket.main import is_user_watching_chat
+    from open_webui.utils.subagents import has_upcoming_reply
+
+    # The title of a new chat is written just after its first reply; give it a moment.
+    await asyncio.sleep(TITLE_WAIT_SECONDS)
+    if is_user_watching_chat(user.id, chat_id):
+        return None
+    if await has_upcoming_reply(request, user.id, chat_id, message_id):
+        return None
+
+    from open_webui.models.chats import Chats
+
+    chat_title = (await Chats.get_chat_title_by_id(chat_id)) or chat_title
+    if (chat_title or '').strip() in DEFAULT_CHAT_TITLES:
+        chat_title = None
+    title, body = reply_ready_text(user_language(user), chat_title, content)
+    return await notify_user(
+        user,
+        kind='chat',
+        dedupe_key=f'chat:{chat_id}:{message_id}',
+        title=title,
+        body=body,
+        url=f'/c/{chat_id}',
+        # One notification per chat: a newer reply replaces the older one instead of stacking.
+        tag=f'chat:{chat_id}',
+        log_title=title,
+    )
+
+
+def schedule_reply_ready(request, user, metadata: dict, chat_title: Optional[str], content: Optional[str]) -> None:
+    """Send "your reply is ready" without holding up the end of the reply."""
+
+    async def run():
+        try:
+            await notify_reply_ready(request, user, metadata, chat_title, content)
+        except Exception:
+            log.exception('Reply-ready notification failed for chat %s', metadata.get('chat_id'))
+
+    task = asyncio.create_task(run())
+    _reply_tasks.add(task)
+    task.add_done_callback(_reply_tasks.discard)

@@ -207,3 +207,7 @@ export const resync = async (token: string = localStorage.token, force = false):
 		console.warn('Push subscription sync failed', error);
 	}
 };
+
+/** Whether the user is looking at this page: shown, and (where the browser can tell) its window has focus. */
+export const isPageInFront = (doc: Pick<Document, 'visibilityState' | 'hasFocus'>): boolean =>
+	doc.visibilityState === 'visible' && (typeof doc.hasFocus !== 'function' || doc.hasFocus());

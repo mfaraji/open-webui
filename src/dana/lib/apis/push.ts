@@ -23,7 +23,7 @@ export type PushTestResult = { sent: number; failed: number; no_device: boolean 
 
 export type PushDelivery = {
 	id: string;
-	kind: 'reminder' | 'test';
+	kind: 'reminder' | 'test' | 'workflow' | 'chat';
 	title: string | null;
 	occurrence_at: number | null;
 	status: 'sent' | 'failed' | 'no_device';

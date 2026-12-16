@@ -296,6 +296,13 @@ async def publish_chat_finished_event(
         await emit_changes(recipients)
     except Exception:
         log.exception('Chat mention notification failed for %s', chat_id)
+    # Dana: "your reply is ready" on the user's phones when they are not looking at this chat.
+    try:
+        from open_webui.utils.push_notify import schedule_reply_ready
+
+        schedule_reply_ready(request, user, metadata, title, content)
+    except Exception:
+        log.exception('Could not schedule the reply-ready notification for %s', chat_id)
     await publish_event(request, event)
     event_emitter = await get_event_emitter(metadata, update_db=False)
     if event_emitter:
