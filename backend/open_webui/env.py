@@ -968,7 +968,10 @@ if LICENSE_PUBLIC_KEY:
 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
 # https://docs.openwebui.com/license.
 WEBUI_NAME = os.getenv('WEBUI_NAME', 'Open WebUI')
-if WEBUI_NAME != 'Open WebUI':
+# dana-hook: a deployment within LICENSE clause 4(i) (at most 50 end users in any rolling 30 days) may show its
+# own name alone. Off unless the deployment says so; past 50 users the suffix must come back.
+WEBUI_NAME_LICENSE_EXEMPT = os.getenv('WEBUI_NAME_LICENSE_EXEMPT', '').lower() == 'true'
+if WEBUI_NAME != 'Open WebUI' and not WEBUI_NAME_LICENSE_EXEMPT:
     WEBUI_NAME += ' (Open WebUI)'
 
 # LICENSE covers this Open WebUI branding surface, including this favicon
