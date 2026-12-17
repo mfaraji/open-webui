@@ -23,12 +23,8 @@
 		.map((model) => ({
 			id: model.id,
 			name: modelPickerName(model, $i18n.language, $danaAgentName),
-			note: [
-				model.owned_by ? model.owned_by[0].toUpperCase() + model.owned_by.slice(1) : '',
-				model.id === defaultModelId ? $i18n.t('Default') : ''
-			]
-				.filter(Boolean)
-				.join('، ')
+			// Not owned_by: the OpenAI-compatible proxy reports "openai" for every model, Gemini included.
+			note: model.id === defaultModelId ? $i18n.t('Default') : ''
 		}))
 		.filter((item) => !query.trim() || item.name.toLowerCase().includes(query.trim().toLowerCase()));
 	$: if (!show) query = '';
