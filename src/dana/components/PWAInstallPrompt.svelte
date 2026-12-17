@@ -2,6 +2,8 @@
 	import { getContext, onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 
+	import { isIOS } from '$dana/lib/push';
+
 	type BeforeInstallPromptEvent = Event & {
 		prompt: () => Promise<void>;
 		userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
@@ -14,6 +16,9 @@
 
 	let deferredPrompt: BeforeInstallPromptEvent | null = null;
 	let show = false;
+	// iPhone and iPad (Safari, Chrome and every other iOS browser) never fire beforeinstallprompt:
+	// adding to the Home Screen is manual, so this mode shows the steps instead of an Install button.
+	let iosSteps = false;
 	let installing = false;
 
 	const isInstalled = () =>
@@ -51,6 +56,14 @@
 	};
 
 	onMount(() => {
+		let iosTimer: ReturnType<typeof setTimeout> | undefined;
+		if (isIOS(navigator) && !isInstalled() && !wasRecentlyDismissed()) {
+			iosTimer = setTimeout(() => {
+				iosSteps = true;
+				show = true;
+			}, 4000);
+		}
+
 		const handleBeforeInstallPrompt = (event: Event) => {
 			if (!/Android/i.test(navigator.userAgent) || isInstalled()) {
 				return;
@@ -73,6 +86,7 @@
 		window.addEventListener('appinstalled', handleAppInstalled);
 
 		return () => {
+			clearTimeout(iosTimer);
 			window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 			window.removeEventListener('appinstalled', handleAppInstalled);
 		};
@@ -95,11 +109,28 @@
 
 			<div class="min-w-0 flex-1">
 				<div id="pwa-install-title" class="text-sm font-semibold">{$i18n.t('Install Dana')}</div>
-				<div id="pwa-install-description" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-					{$i18n.t('Add it to your home screen for quick, full-screen access.')}
+				<div id="pwa-install-description" class="mt-0.5 text-xs leading-5 text-gray-500 dark:text-gray-400">
+					{#if iosSteps}
+						{$i18n.t('Tap Share')}
+						<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="inline size-4 align-text-bottom"
+							><path d="M12 15V3m0 0L8 7m4-4 4 4" /><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2" /></svg
+						>
+						{$i18n.t('then “Add to Home Screen”. Open Dana from the new icon to get notifications.')}
+					{:else}
+						{$i18n.t('Add it to your home screen for quick, full-screen access.')}
+					{/if}
 				</div>
 			</div>
 
+			{#if iosSteps}
+				<button
+					type="button"
+					class="shrink-0 rounded-xl bg-gray-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+					on:click={dismiss}
+				>
+					{$i18n.t('Got it')}
+				</button>
+			{:else}
 			<button
 				type="button"
 				class="shrink-0 rounded-xl bg-gray-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-gray-700 disabled:cursor-wait disabled:opacity-60 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
@@ -108,6 +139,7 @@
 			>
 				{installing ? $i18n.t('Opening…') : $i18n.t('Install')}
 			</button>
+			{/if}
 
 			<button
 				type="button"
