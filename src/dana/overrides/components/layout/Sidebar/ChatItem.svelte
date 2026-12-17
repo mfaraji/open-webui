@@ -16,7 +16,7 @@
 </script>
 
 <script lang="ts">
-	import { localizeDigits } from '$dana/lib/utils/digits';
+	import { shortTimeAgo } from '$dana/lib/utils/persian';
 	import { visibleControls } from '$lib/stores';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
@@ -119,44 +119,8 @@
 
 	export let onDragEnd = () => {};
 
-	function formatTimeAgo(timestamp: number): string {
-		const now = Date.now();
-		const diff = now - timestamp * 1000; // timestamp is in seconds
-
-		const seconds = Math.floor(diff / 1000);
-		const minutes = Math.floor(seconds / 60);
-		const hours = Math.floor(minutes / 60);
-		const days = Math.floor(hours / 24);
-		const weeks = Math.floor(days / 7);
-		const years = Math.floor(days / 365);
-
-		if (years > 0)
-			return $i18n.t('{{COUNT}}y', {
-				COUNT: localizeDigits(years, $i18n.language),
-				context: 'time_ago'
-			});
-		if (weeks > 0)
-			return $i18n.t('{{COUNT}}w', {
-				COUNT: localizeDigits(weeks, $i18n.language),
-				context: 'time_ago'
-			});
-		if (days > 0)
-			return $i18n.t('{{COUNT}}d', {
-				COUNT: localizeDigits(days, $i18n.language),
-				context: 'time_ago'
-			});
-		if (hours > 0)
-			return $i18n.t('{{COUNT}}h', {
-				COUNT: localizeDigits(hours, $i18n.language),
-				context: 'time_ago'
-			});
-		if (minutes > 0)
-			return $i18n.t('{{COUNT}}m', {
-				COUNT: localizeDigits(minutes, $i18n.language),
-				context: 'time_ago'
-			});
-		return $i18n.t('1m', { context: 'time_ago' });
-	}
+	// The shared locale formatter: never an English abbreviation such as "9m" in Persian.
+	const formatTimeAgo = (timestamp: number): string => shortTimeAgo(timestamp, $i18n.language);
 
 	let chat = null;
 

@@ -381,5 +381,16 @@
   "Continue in {{name}}": "",
   "Send without opening {{name}}": "",
   "Send and open {{name}}": "",
-  "Chat": ""
+  "Chat": "",
+  "Dictate": "",
+  "Voice mode": "",
+  "Send": "",
+  "Model": "",
+  "Summarize today's news": "",
+  "Rewrite this text": "",
+  "Help me make a plan": "",
+  "Last 7 days": "",
+  "Last 30 days": "",
+  "Previous 7 days": "",
+  "Previous 30 days": ""
 }

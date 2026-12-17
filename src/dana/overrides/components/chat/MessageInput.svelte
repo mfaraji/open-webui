@@ -3064,6 +3064,8 @@
 								</div>
 
 								<div class="self-end flex space-x-1 me-1 min-w-0 gap-[0.03125rem]">
+									<!-- The model and its settings read as one control; attachments stay on their own. -->
+									<div class="dana-model-group" role="group" aria-label={$i18n.t('Model')}>
 									{#if $models !== null}
 										<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[16rem]">
 											<ModelSelector
@@ -3085,6 +3087,7 @@
 										bind:params
 										{onParamChange}
 									/>
+									</div>
 
 									{#if isActive && (history.messages[history.currentId]?.user_id ?? $_user?.id) === $_user?.id && prompt === '' && files.length === 0}
 										<div class=" flex items-center">
@@ -3150,7 +3153,7 @@
 																toast.error($i18n.t('Permission denied when accessing microphone'));
 															}
 														}}
-														aria-label={$i18n.t('Voice Input')}
+														aria-label={$i18n.t('Dictate')}
 													>
 														<Mic className="size-[1.125rem]" />
 													</button>
@@ -3233,12 +3236,12 @@
 										{:else}
 											<div class=" flex items-center">
 												<!-- Preserve the former upload label for i18n extraction: $i18n.t('Waiting for upload...') -->
-												<Tooltip content={$i18n.t('Send message')}>
+												<Tooltip content={$i18n.t('Send')}>
 													<button
 														id={inputId === 'chat-input'
 															? 'send-message-button'
 															: `${inputId}-send-message-button`}
-														aria-label={$i18n.t('Send message')}
+														aria-label={$i18n.t('Send')}
 														class="{!(prompt === '' && files.length === 0)
 															? 'bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] '
 															: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 cursor-not-allowed disabled'} transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
