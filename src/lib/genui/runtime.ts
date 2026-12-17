@@ -9,6 +9,8 @@ import type { GenUIAction, GenUIPolicy, GenUISpec, HostComponent, JsonValue, Too
 export interface GenUIHost {
 	t(key: string, vars?: Record<string, unknown>): string;
 	locale(): string;
+	/** Reading direction of a piece of text; the host's own direction when it has no letters. Optional: unset means "auto". */
+	direction?(text: string): 'ltr' | 'rtl';
 	/** Put text into the chat composer without sending it. */
 	fillPrompt(text: string): void;
 	/** Send text as a new user message. Only called after the user confirmed it. */

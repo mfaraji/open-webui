@@ -20,6 +20,17 @@
 	$: sortable = props.sortable !== false;
 	$: limit = typeof props.maxRows === 'number' ? props.maxRows : 50;
 
+	// Direction comes from the table's own words, not the interface language or the surrounding
+	// prose (which can be forced LTR). Column order is unchanged: `dir` mirrors it visually.
+	let dir: 'ltr' | 'rtl' | 'auto' = 'auto';
+	$: dir = rt.host.direction
+		? rt.host.direction(
+				[props.caption, ...columns.map((c) => c.label), ...rows.flat().filter((c) => typeof c === 'string')]
+					.filter((v) => typeof v === 'string')
+					.join(' ')
+			)
+		: 'auto';
+
 	let query = '';
 	$: needle = query.trim().toLocaleLowerCase(rt.host.locale());
 	$: filtered = needle
@@ -68,8 +79,8 @@
 	};
 
 	const ALIGN: Record<string, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
-	const alignFor = (column: Column, sample: unknown) =>
-		ALIGN[column.align ?? (numeric(sample) !== null ? 'end' : 'start')];
+	// Headers and cells share one logical edge; a column only moves when the spec says so.
+	const alignFor = (column: Column) => ALIGN[column.align ?? 'start'];
 
 	const display = (value: unknown, column: Column) =>
 		value === null || value === undefined || value === ''
@@ -95,8 +106,8 @@
 		{/if}
 	</div>
 {/if}
-<div class="genui-surface overflow-x-auto">
-	<table class="w-full border-collapse text-sm">
+<div class="genui-surface overflow-x-auto" {dir}>
+	<table class="w-full border-collapse text-sm" {dir}>
 		{#if props.caption}
 			<caption class="px-3 pt-2 pb-1 text-start text-xs genui-muted" dir="auto">{props.caption}</caption>
 		{/if}
@@ -105,14 +116,14 @@
 				{#each columns as column, index}
 					<th
 						scope="col"
-						class="px-3 {sortable ? 'py-1' : 'py-2'} font-medium whitespace-nowrap {ALIGN[column.align ?? 'start']}"
+						class="px-3 {sortable ? 'py-1' : 'py-2'} font-medium align-bottom {ALIGN[column.align ?? 'start']}"
 						style={column.highlight ? 'background: color-mix(in srgb, var(--g-accent) 10%, transparent)' : undefined}
 						aria-sort={sortIndex === index ? sortDir : sortable ? 'none' : undefined}
 					>
 						{#if sortable}
 							<button
 								type="button"
-								class="inline-flex min-h-6 min-w-6 items-center gap-1 hover:underline"
+								class="inline-flex min-h-6 min-w-6 items-center gap-1 text-start hover:underline"
 								on:click={() => toggleSort(index)}
 							>
 								<span dir="auto">{column.label}</span>
@@ -133,7 +144,7 @@
 					{#each columns as column, index}
 						{@const value = row[index]}
 						<td
-							class="px-3 py-2 align-top {alignFor(column, value)} {numeric(value) !== null || column.format
+							class="px-3 py-2 align-top {alignFor(column)} {numeric(value) !== null || column.format
 								? 'tabular-nums whitespace-nowrap'
 								: ''}"
 							style={column.highlight ? 'background: color-mix(in srgb, var(--g-accent) 7%, transparent); font-weight: 500' : undefined}
@@ -145,7 +156,8 @@
 								<span class="genui-tone-danger genui-toned inline-flex"><Icon name="x" size="sm" /></span>
 								<span class="sr-only">{t('No')}</span>
 							{:else}
-								<span dir="auto"><bdi>{display(value, column)}</bdi></span>
+								<!-- Prose wraps at a readable measure so one long description cannot take the table. -->
+								<span dir="auto" class="inline-block max-w-[26rem]"><bdi>{display(value, column)}</bdi></span>
 							{/if}
 						</td>
 					{/each}
