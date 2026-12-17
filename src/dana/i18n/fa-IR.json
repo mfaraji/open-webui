@@ -435,5 +435,11 @@
   "Previous 7 days": "۷ روز گذشته",
   "Previous 30 days": "۳۰ روز گذشته",
   "Tap Share": "روی «اشتراک‌گذاری»",
-  "then “Add to Home Screen”. Open Dana from the new icon to get notifications.": "بزنید، سپس «افزودن به صفحهٔ اصلی» را انتخاب کنید. برای دریافت اعلان‌ها، دانا را از نماد تازه باز کنید."
+  "then “Add to Home Screen”. Open Dana from the new icon to get notifications.": "بزنید، سپس «افزودن به صفحهٔ اصلی» را انتخاب کنید. برای دریافت اعلان‌ها، دانا را از نماد تازه باز کنید.",
+  "Telltale sign": "نشانهٔ تشخیص",
+  "Send answers": "ارسال پاسخ‌ها",
+  "Answers sent": "پاسخ‌ها ارسال شد",
+  "Sending…": "در حال ارسال…",
+  "Wait for the reply to finish, then send your answers.": "صبر کنید پاسخ کامل شود، بعد پاسخ‌هایتان را بفرستید.",
+  "Your answers could not be sent. Please try again.": "پاسخ‌های شما ارسال نشد. لطفاً دوباره امتحان کنید."
 }

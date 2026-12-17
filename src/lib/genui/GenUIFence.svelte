@@ -38,7 +38,8 @@
 {#if Block}
 	<svelte:component this={Block} {id} {code} />
 {:else if failed}
-	<pre class="whitespace-pre-wrap text-xs opacity-70" dir="ltr">{code}</pre>
+	<!-- Never the protocol JSON: the renderer chunk could not load (offline, stale build). -->
+	<p class="my-2 text-sm opacity-70" role="note">{$i18n?.t("This view couldn't be displayed") ?? "This view couldn't be displayed"}</p>
 {:else}
 	<div
 		class="my-2 h-24 w-full animate-pulse rounded-xl bg-gray-100 dark:bg-gray-850 motion-reduce:animate-none"

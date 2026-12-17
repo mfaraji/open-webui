@@ -2260,8 +2260,21 @@
 
 			if (event.data.text !== '') {
 				if (isSameOrigin) {
+					// dana-hook: a Generative UI questionnaire waits for this result (adapter/openwebui.ts
+					// sendMessage) so it keeps the answers on failure and never sends twice. A reply still
+					// generating would only queue the message, so it is refused here instead.
+					const requestId = (event.data as { requestId?: string }).requestId;
+					const reply = (status: string) =>
+						requestId &&
+						window.postMessage({ type: 'input:prompt:result', requestId, status }, window.origin);
+					const last = history.currentId ? history.messages[history.currentId] : null;
+					if (requestId && last?.role === 'assistant' && !last.done) {
+						reply('busy');
+						return;
+					}
 					await tick();
-					submitHandler(event.data.text);
+					const result = await submitHandler(event.data.text);
+					reply(result?.status ?? 'rejected');
 				} else {
 					eventConfirmationInput = false;
 					eventConfirmationTitle = $i18n.t('Confirm Prompt from Embed');

@@ -30,6 +30,25 @@ export const createOpenWebUIHost = (i18n: Readable<I18n> | undefined): GenUIHost
 	// (Chat.svelte onMessageHandler). Submission happens only after our own confirmation.
 	fillPrompt: (text) => window.postMessage({ type: 'input:prompt', text }, window.origin),
 	submitPrompt: (text) => window.postMessage({ type: 'input:prompt:submit', text }, window.origin),
+	// Same handler, with a request id: Chat.svelte answers with input:prompt:result (dana-hook).
+	sendMessage: (text) =>
+		new Promise((resolve) => {
+			const requestId = `genui-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+			const finish = (outcome: 'sent' | 'busy' | 'failed') => {
+				window.removeEventListener('message', onResult);
+				clearTimeout(timer);
+				resolve(outcome);
+			};
+			const onResult = (event: MessageEvent) => {
+				const data = event.data;
+				if (event.source !== window || data?.type !== 'input:prompt:result' || data.requestId !== requestId) return;
+				finish(data.status === 'submitted' ? 'sent' : data.status === 'busy' ? 'busy' : 'failed');
+			};
+			// Creating the chat and uploading can take a while; a missing answer counts as failed.
+			const timer = setTimeout(() => finish('failed'), 60_000);
+			window.addEventListener('message', onResult);
+			window.postMessage({ type: 'input:prompt:submit', text, requestId }, window.origin);
+		}),
 	copy: (text) => navigator.clipboard.writeText(text),
 	notify: (message, kind = 'info') => {
 		if (kind === 'error') toast.error(message);

@@ -73,7 +73,7 @@ def component_lines(settings: GenUISettings) -> list[str]:
         for name, definition in catalog['components'].items():
             if definition['category'] != category or (allowed is not None and name not in allowed):
                 continue
-            if name == 'form' and not settings.actions.forms:
+            if name in ('form', 'questions') and not settings.actions.forms:
                 continue
             props = ','.join(_prop_sig(k, v) for k, v in definition['props'].items())
             kids = ',children' if definition['children'] else ''
@@ -154,8 +154,14 @@ def _build_cached(_key: str, settings_json: str) -> str:
         ('form', 'several inputs the user must provide at once'),
         ('slider', 'what-if exploration and calculators: inputs bound to state plus $expr results'),
         ('diagram', 'architectures, flows and relationships (mermaid)'),
+        ('causes', 'diagnosing a problem: causes after a short opening, most likely first; unnumbered title, 1-2 '
+         'sentence detail, sign = symptom that sets it apart, image only from a web_search include_images result'),
+        ('questions', "when answers would change the assessment: questions (≤5; choice + a not-sure option, text for "
+         'free answers; labels in their language); it sends itself, no actions'),
     ]
-    fit_lines = [f'  - {text}' for name, text in fits if has(name) and (name != 'form' or settings.actions.forms)]
+    fit_lines = [
+        f'  - {text}' for name, text in fits if has(name) and (name not in ('form', 'questions') or settings.actions.forms)
+    ]
 
     parts = [
         '## Interactive UI (genui)',
@@ -163,7 +169,7 @@ def _build_cached(_key: str, settings_json: str) -> str:
         'JSON object; the chat renders it as native, themed UI. ' + when,
         'When to use a view:',
         '- Write the answer as usual; explanation and caveats stay text. Greetings, conversation, one fact, short '
-        'answers, opinions, advice, code and text-only requests get no view.',
+        'answers, opinions, general advice, code and text-only requests get no view.',
         '- Add a compact view next to that text when part of the answer has 3+ comparable values, items or steps '
         '(forecast, prices, stats, schedule, comparison, plan, multi-field tool results): it replaces the bullets or '
         'table you would write for that part, not the whole answer. Typical fits:',

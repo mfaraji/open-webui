@@ -334,8 +334,9 @@ def test_settings_normalisation_and_policy():
 def test_instructions_follow_settings():
     full = build_instructions(GenUISettings())
     assert '```genui' in full and 'chart(' in full and 'calendar(' in full
-    # rough token budget for the full catalog (~2,150 o200k tokens; +160 for the news-briefing guidance)
-    assert len(full) / 4 < 2200, len(full)
+    # rough token budget for the full catalog (~2,150 o200k tokens; +160 for the news-briefing guidance; +90 for
+    # the troubleshooting causes/questions guidance)
+    assert len(full) / 4 < 2300, len(full)
 
     limited = build_instructions(
         GenUISettings(components=['card', 'text', 'metric'], mode='on_request', actions={'prompt': 'off'})
@@ -601,3 +602,57 @@ def test_invalid_brief_never_breaks_the_view():
 def test_instructions_describe_briefings():
     text = build_instructions(GenUISettings())
     assert '"brief"' in text and '(≤5' in text and 'source' in text
+
+
+# -- troubleshooting: ranked causes and follow-up questions -----------------------------------
+
+CAR = {
+    'v': 1,
+    'root': {
+        'type': 'stack',
+        'children': [
+            {
+                'type': 'causes',
+                'items': [
+                    {
+                        'title': 'میل موج‌گیر',
+                        'detail': 'روی دست‌انداز تق‌تق می‌کند.',
+                        'sign': 'با فرمان تغییر نمی‌کند.',
+                        'image': 'https://img.example.com/a.jpg',
+                    },
+                    {'title': 'سیبک', 'detail': 'لقی', 'image': 'http://img.example.com/b.jpg'},
+                    {'title': 'no detail'},
+                ],
+            },
+            {
+                'type': 'questions',
+                'items': [
+                    {'id': 'car', 'label': 'خودرو، مدل و سال؟', 'kind': 'text'},
+                    {'id': 'side', 'label': 'کدام سمت؟', 'kind': 'choice', 'options': ['چپ', 'راست', 'مطمئن نیستم']},
+                ],
+            },
+        ],
+    },
+}
+
+
+def test_causes_and_questions_validate_and_project():
+    spec, _ = validate_spec(CAR)
+    causes, questions = spec['root']['children']
+    assert [item['title'] for item in causes['items']] == ['میل موج‌گیر', 'سیبک']
+    assert 'image' not in causes['items'][1]  # http is not a safe image
+    assert questions['items'][1]['options'][2] == {'label': 'مطمئن نیستم', 'value': 'مطمئن نیستم'}
+
+    text = project_spec(spec)
+    assert '1. **میل موج‌گیر** — روی دست‌انداز تق‌تق می‌کند.' in text
+    assert '- کدام سمت؟ (چپ / راست / مطمئن نیستم)' in text
+
+    no_forms, _ = validate_spec(CAR, {**default_policy(), 'actions': {**default_policy()['actions'], 'forms': False}})
+    assert [child['type'] for child in no_forms['root']['children']] == ['causes']
+
+
+def test_instructions_describe_troubleshooting_blocks():
+    full = build_instructions(GenUISettings())
+    assert 'causes(' in full and 'questions(' in full and 'diagnosing a problem' in full
+    no_forms = build_instructions(GenUISettings(actions={'forms': False}))
+    assert 'questions(' not in no_forms and "when the user's answers would change" not in no_forms

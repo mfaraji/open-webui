@@ -53,11 +53,28 @@
 		spec: GenUISpec | null;
 		issues: ValidationIssue[];
 		error: string | null;
+		/** Readable Markdown recovered from a block that failed validation, if any. */
+		fallback: string;
 	}
 
 	let parsedCode: string | null = null;
 	let parsedPolicy: GenUIPolicy | null = null;
-	let parsed: Parsed = { spec: null, issues: [], error: null };
+	let parsed: Parsed = { spec: null, issues: [], error: null, fallback: '' };
+
+	// Best effort: whatever text a broken block still carries, as Markdown, so the reader gets the
+	// content instead of an error and never the protocol JSON.
+	function recover(raw: unknown, active: GenUIPolicy): string {
+		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return '';
+		const candidate = raw as Partial<GenUISpec>;
+		if (!candidate.root || typeof candidate.root !== 'object') return '';
+		try {
+			const spec = { state: {}, data: {}, actions: {}, ...candidate } as GenUISpec;
+			const text = projectSpec(spec, { state: spec.state ?? {}, data: spec.data ?? {}, tools: [], policy: active }, host.locale());
+			return stripGenUIFences(text).trim();
+		} catch {
+			return '';
+		}
+	}
 	$: if (policy && (code !== parsedCode || policy !== parsedPolicy)) {
 		// Parse and validate once per (text, policy); later re-lexes of the message are no-ops.
 		parsedCode = code;
@@ -72,13 +89,15 @@
 			return {
 				spec: result.spec,
 				issues: result.issues,
-				error: result.ok ? null : (result.issues.find((issue) => issue.severity === 'error')?.message ?? 'Invalid UI')
+				error: result.ok ? null : (result.issues.find((issue) => issue.severity === 'error')?.message ?? 'Invalid UI'),
+				fallback: result.ok ? '' : recover(raw, active)
 			};
 		} catch (error) {
 			return {
 				spec: null,
 				issues: [],
-				error: error instanceof GenUIParseError ? error.message : 'Could not read this UI block'
+				error: error instanceof GenUIParseError ? error.message : 'Could not read this UI block',
+				fallback: ''
 			};
 		}
 	}
@@ -159,6 +178,12 @@
 >
 	{#if !policy}
 		<div class="genui-skeleton h-24 w-full" role="status" aria-label={t('Loading view')}></div>
+	{:else if (parsed.error || !parsed.spec) && parsed.fallback && host.components.Markdown}
+		<!-- An invalid block still reads as ordinary Markdown; the problem is only noted quietly. -->
+		<div class="genui-fallback" data-genui-fallback>
+			<svelte:component this={host.components.Markdown} id={`${id}-fallback`} content={parsed.fallback} done={true} />
+			<p class="sr-only">{t("This view couldn't be displayed")}</p>
+		</div>
 	{:else if parsed.error || !parsed.spec}
 		<div class="genui-surface px-4 py-3 text-sm" role="note">
 			<div class="flex items-center gap-2 font-medium">
@@ -168,7 +193,6 @@
 			<details class="mt-2">
 				<summary class="cursor-pointer genui-muted text-xs">{t('Details')}</summary>
 				<p class="mt-1 text-xs genui-muted">{parsed.error}</p>
-				<pre class="mt-2 max-h-64 overflow-auto rounded-lg p-2 text-xs" dir="ltr" style="background: var(--g-elevated)">{code}</pre>
 			</details>
 		</div>
 	{:else if showUI && runtime}
