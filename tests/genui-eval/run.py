@@ -4,7 +4,7 @@ Runs inside the Open WebUI image so it uses the production instruction builder a
 
   docker run --rm --network host --env-file ../.env \\
     -v $PWD/backend/open_webui:/app/backend/open_webui:ro -v $PWD/tests/genui-eval:/eval \\
-    -w /eval --entrypoint python ashpazi/open-webui:source run.py --models gemini-4-neon,gpt-6.2-astra
+    -w /eval --entrypoint python ashpazi/open-webui:source run.py --models gemini-4-neon,gpt-6.3-astra
 
 Each (scenario, model, rep) is sent once with the genui instructions; --baseline also sends it
 without them so the instruction overhead (tokens, latency) can be measured. Results go to
