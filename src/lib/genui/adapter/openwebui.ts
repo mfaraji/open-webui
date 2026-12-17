@@ -6,6 +6,8 @@ import { toast } from 'svelte-sonner';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 import Markdown from '$lib/components/chat/Messages/Markdown.svelte';
+import { detectTextDirection } from '$dana/lib/utils/messagePreview';
+import { getLocaleDirection } from '$dana/lib/i18n/locale';
 
 import { DEFAULT_POLICY, normalizePolicy } from '../protocol/policy';
 import type { GenUIPolicy } from '../protocol/types';
@@ -19,6 +21,11 @@ type I18n = { t: (key: string, vars?: Record<string, unknown>) => string; langua
 export const createOpenWebUIHost = (i18n: Readable<I18n> | undefined): GenUIHost => ({
 	t: (key, vars) => (i18n ? get(i18n).t(key, vars) : key),
 	locale: () => (i18n ? get(i18n).language : undefined) || document.documentElement.lang || 'en-US',
+	// Words decide (the app's shared detector); text with no letters falls back to the UI direction.
+	direction: (text) =>
+		/\p{L}/u.test(text)
+			? detectTextDirection(text)
+			: getLocaleDirection((i18n ? get(i18n).language : undefined) || document.documentElement.lang),
 	// Chat.svelte's same-origin message handler fills or submits the composer
 	// (Chat.svelte onMessageHandler). Submission happens only after our own confirmation.
 	fillPrompt: (text) => window.postMessage({ type: 'input:prompt', text }, window.origin),
