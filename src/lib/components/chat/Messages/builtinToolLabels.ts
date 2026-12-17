@@ -1,5 +1,6 @@
 // Fixed labels for Open WebUI's own builtin tools, used when the model wrote none.
 // Each t() call is a literal key so the i18n parser picks it up.
+import { researchLabels } from '$dana/lib/researchTrace'; // dana-hook
 
 type Translate = (key: string) => string;
 type Labels = [running: string, done: string, failed: string];
@@ -200,7 +201,11 @@ export function toolCallLabel(
 	t: Translate
 ): string {
 	const name = attributes?.name ?? '';
-	const fixed = name && attributes?.tool_id === `builtin:${name}` ? labels(t, name) : null;
+	const fixed =
+		name && attributes?.tool_id === `builtin:${name}`
+			? labels(t, name)
+			: // dana-hook: MCP web search, page and clock tools read as what they did
+				researchLabels(t, name);
 	return (
 		(failed && fixed?.[2]) ||
 		(done ? attributes?.display_label : attributes?.running_label) ||

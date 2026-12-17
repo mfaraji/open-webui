@@ -36,6 +36,7 @@
 	import { user } from '$lib/stores';
 
 	import MarkdownTokens from './Markdown/MarkdownTokens.svelte';
+	import BriefingFold from '$dana/components/chat/Messages/BriefingFold.svelte'; // dana-hook
 
 	export let id = '';
 	export let chatId = '';
@@ -125,6 +126,8 @@
 </script>
 
 {#key id}
+	<!-- dana-hook: a finished reply with a genui "brief" opens on the briefing; the rest folds -->
+	<BriefingFold {id} {content} enabled={done && !!messageId && !compactPreview}>
 	<MarkdownTokens
 		{tokens}
 		{id}
@@ -146,4 +149,5 @@
 		{onUpdate}
 		{onPreview}
 	/>
+	</BriefingFold>
 {/key}

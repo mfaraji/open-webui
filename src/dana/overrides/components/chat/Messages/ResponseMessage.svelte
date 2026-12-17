@@ -67,7 +67,7 @@
 	import TimerRow from '$lib/components/chat/Messages/TimerRow.svelte';
 	import { KokoroWorker } from '$lib/workers/KokoroWorker';
 	import FileItem from '$lib/components/common/FileItem.svelte';
-	import FollowUps from '$lib/components/chat/Messages/ResponseMessage/FollowUps.svelte';
+	import FollowUps from '$dana/components/chat/Messages/ResponseMessage/FollowUpChips.svelte';
 	import { experienceCapabilities } from '$dana/lib/experience';
 	import { fade } from 'svelte/transition';
 	import { flyAndScale } from '$lib/utils/transitions';
@@ -1913,7 +1913,7 @@
 					{#if chatId}<DelegationCards {chatId} messageId={message.id} />{/if}
 
 					{#if $experienceCapabilities.followUps && (isLastMessage || (canBranch && ($settings?.keepFollowUpPrompts ?? false))) && message.done && !readOnly && (message?.followUps ?? []).length > 0}
-						<div class="my-2.5" in:fade={{ duration: 100 }}>
+						<div class="mt-3 mb-1" in:fade={{ duration: 100 }}>
 							<FollowUps
 								followUps={message?.followUps}
 								onClick={(prompt) => {

@@ -388,6 +388,12 @@
 				<div
 					class="border border-base-50 dark:border-base-850/30 rounded-2xl my-1.5 p-2.5 space-y-2"
 				>
+					<!-- dana-hook: a labelled MCP/user tool keeps its exact identifier inside the opened call -->
+					{#if displayLabel && attributes.name && !attributes.tool_id}
+						<div class="px-1 font-mono text-[0.6875rem] text-base-400 dark:text-base-500 break-all" dir="ltr">
+							{attributes.name}
+						</div>
+					{/if}
 					{#if view && view.kind !== 'edit'}
 						{@const isTruncated = viewOutput.length > RESULT_PREVIEW_LIMIT && !expandedResult}
 						{#if view.kind === 'command' || viewOutput}

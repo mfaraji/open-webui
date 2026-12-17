@@ -68,7 +68,7 @@
 		<ol class="dana-brief-items" aria-label={$i18n.t('Key developments')}>
 			{#each shown.items as item, index (index)}
 				<li class="dana-brief-item">
-					<p class="dana-brief-headline" dir="auto">
+					<div class="dana-brief-headline" dir="auto">
 						<bdi>{item.headline}</bdi>
 						{#if item.source}
 							<a
@@ -83,8 +83,8 @@
 								})}><bdi dir="ltr">{item.source.host}</bdi></a
 							>
 						{/if}
-					</p>
-					<p class="dana-brief-why" dir="auto">{item.why}</p>
+					</div>
+					<div class="dana-brief-why" dir="auto">{item.why}</div>
 				</li>
 			{/each}
 		</ol>
@@ -136,6 +136,9 @@
 		flex-direction: column;
 	}
 	.dana-brief-item {
+		display: block;
+		margin: 0;
+		padding-inline: 0;
 		padding-block: 0.625rem;
 		border-top: 1px solid var(--color-border, rgb(0 0 0 / 0.08));
 	}
@@ -144,12 +147,14 @@
 		padding-top: 0.25rem;
 	}
 	.dana-brief-headline {
+		display: block;
 		margin: 0;
 		font-weight: 600;
 		line-height: 1.6;
 		overflow-wrap: anywhere;
 	}
 	.dana-brief-why {
+		display: block;
 		margin: 0.125rem 0 0;
 		line-height: 1.75;
 		color: var(--color-muted, #6b6b6b);

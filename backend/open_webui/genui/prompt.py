@@ -199,19 +199,12 @@ def _build_cached(_key: str, settings_json: str) -> str:
             '- Server-backed: a prompt action prepares a follow-up message (e.g. "Refresh the data"); never claim it ran.'
         )
     parts += [
-        'Briefings (news, "what is happening", round-ups of several current developments):',
-        '- Add "brief" to the envelope: {"updated":str,"items":[{"headline":str,"why":str,"source":url}]}, at most 5 '
-        'items, most important first. The chat shows the title, updated time and items first and folds the rest of '
-        'the answer (view and text) under a details control.',
-        '- title names the topic in the reply language (e.g. "Iran and the Middle East at a glance"); updated is when '
-        'the sources say the news is current. headline: a few words; why: one sentence on why it matters.',
-        '- source (items and metrics): the exact URL of the search result or fetched page that reports that claim, '
-        'copied from tool results; omit it when no single result does. Never a homepage, a guessed URL or a '
-        'publisher name.',
-        '- Start the reply with the block, no introduction. After it give each detail once (a table or prose, not '
-        'both) without restating the brief, and add no buttons that only expand this answer.',
-        '- Keep qualifiers with values: metric value is text, e.g. "below $85", "about 0", "کمتر از ۸۵" with unit '
-        '"دلار"; never shorten a qualified figure to a bare number.',
+        'Briefings (news, "what is happening", several current developments): add "brief":{"updated":str,'
+        '"items":[{"headline":str,"why":str,"source":url}]} (≤5, most important first, why = one sentence). The chat '
+        'shows title, updated and items first and folds the rest. title names the topic ("Iran and the Middle East at '
+        'a glance"). No intro; after the block give each detail once (table or prose), no expand-only buttons.',
+        '- source (brief items, metrics): exact URL of the search result or page in tool results reporting that claim, '
+        'else omit; never a homepage or guess. Keep qualifiers in metric value text ("below $85", "کمتر از ۸۵").',
         'Format:',
         f'- Envelope: {{"v":1,"title":str,"brief"?,"state":{{key:value}},"data":{{...}},"actions":{{name:action}},"root":node}}. '
         'Valid compact JSON only (no indentation, comments or trailing commas). Usually one block per answer.',

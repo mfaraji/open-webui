@@ -1,5 +1,6 @@
 <script lang="ts">
-	// "Send conversation to Dana" in the chat's ⋯ menu (Navbar/Menu.svelte hooks it in).
+	// "Continue in Dana" in the chat's ⋯ menu (Navbar/Menu.svelte hooks it in): the whole
+	// conversation goes to Dana, which then opens (the sheet shows that scope first).
 	import { getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -50,7 +51,7 @@
 		}}
 	>
 		<Icon name="handoff" size={14} strokeWidth={1.5} directional />
-		<div class="flex items-center">{$i18n.t('Send conversation to {{name}}', { name })}</div>
+		<div class="flex items-center">{$i18n.t('Continue in {{name}}', { name })}</div>
 	</button>
 	<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 {/if}
