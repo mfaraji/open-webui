@@ -267,49 +267,60 @@ button.dana-sheet-row:hover,
 }
 
 /* ---------- Suggestion cards ---------- */
+/* Starters: compact chips in one row when they fit; they wrap (or stack on very narrow screens). */
 .dana-suggestions {
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
 	gap: var(--ds-space-2);
-	overflow-x: auto;
-	scrollbar-width: none;
 	padding: 2px 0;
 }
-.dana-suggestions::-webkit-scrollbar {
-	display: none;
-}
 .dana-suggestion {
-	flex: none;
-	min-width: 168px;
-	max-width: 260px;
+	flex: 0 1 auto;
+	max-width: 100%;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
-	padding: 12px 14px;
+	padding: 8px 16px;
+	min-height: 40px;
+	justify-content: center;
 	text-align: start;
 	border: 1px solid var(--dana-border);
-	border-radius: var(--ds-radius-lg);
+	border-radius: 9999px;
 	background: transparent;
 	transition: background-color 120ms;
 }
 .dana-suggestion:hover {
 	background: var(--dana-elevated);
 }
+.dana-suggestion:focus-visible {
+	outline: 2px solid var(--dana-focus);
+	outline-offset: 2px;
+}
 .dana-suggestion-title {
-	font-size: 15px;
-	font-weight: 600;
-	line-height: 1.6;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.5;
 	color: var(--dana-text);
 }
 .dana-suggestion-sub {
-	font-size: 14px;
-	line-height: 1.6;
+	font-size: 13px;
+	line-height: 1.5;
 	color: var(--dana-muted);
 }
-@media (min-width: 768px) {
+/* A subtitle makes a two-line card: round it less than a one-line chip. */
+.dana-suggestion:has(.dana-suggestion-sub:not(:empty)) {
+	border-radius: var(--ds-radius-lg);
+}
+@media (pointer: coarse) {
+	.dana-suggestion {
+		min-height: 44px;
+	}
+}
+@media (max-width: 359px) {
 	.dana-suggestions {
-		flex-wrap: wrap;
-		justify-content: center;
-		overflow: visible;
+		flex-direction: column;
+		align-items: stretch;
 	}
 }
 
@@ -490,9 +501,6 @@ button.dana-sheet-row:hover,
 	color: currentColor;
 }
 @media (max-width: 767px) {
-	.dana-empty-suggest {
-		display: none; /* the shortcut tray takes their place on phones */
-	}
 	#message-input-container [aria-label='کنترل‌های مدل'],
 	#message-input-container button[aria-label^='Model controls'],
 	#message-input-container button[aria-label^='Controls'] {
@@ -699,4 +707,15 @@ body > .dana-sheet-scrim {
 	-webkit-backdrop-filter: blur(12px);
 	backdrop-filter: blur(12px);
 	border-bottom: 1px solid var(--ds-border);
+}
+
+/* Composer: the model picker and its settings (sliders) form one control. */
+.dana-model-group {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: 0.125rem;
+	padding-inline: 0.125rem;
+	border: 1px solid var(--dana-border);
+	border-radius: 0.875rem;
 }

@@ -199,8 +199,14 @@ def _build_cached(_key: str, settings_json: str) -> str:
             '- Server-backed: a prompt action prepares a follow-up message (e.g. "Refresh the data"); never claim it ran.'
         )
     parts += [
+        'Briefings (news, "what is happening", several current developments): add "brief":{"updated":str,'
+        '"items":[{"headline":str,"why":str,"source":url}]} (≤5, most important first, why = one sentence). The chat '
+        'shows title, updated and items first and folds the rest. title names the topic ("Iran and the Middle East at '
+        'a glance"). No intro; after the block give each detail once (table or prose), no expand-only buttons.',
+        '- source (brief items, metrics): exact URL of the search result or page in tool results reporting that claim, '
+        'else omit; never a homepage or guess. Keep qualifiers in metric value text ("below $85", "کمتر از ۸۵").',
         'Format:',
-        f'- Envelope: {{"v":1,"title":str,"state":{{key:value}},"data":{{...}},"actions":{{name:action}},"root":node}}. '
+        f'- Envelope: {{"v":1,"title":str,"brief"?,"state":{{key:value}},"data":{{...}},"actions":{{name:action}},"root":node}}. '
         'Valid compact JSON only (no indentation, comments or trailing commas). Usually one block per answer.',
         '- Node: {"type":..., props..., "children":[nodes]}. Any node may add id, '
         'when:{"$state":key,"eq"|"neq"|"in"|"not":...}, a11y:{label,description}, hide:narrow|wide, span. '

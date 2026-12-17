@@ -56,7 +56,7 @@
 	import { chatTimeGroup } from '$dana/lib/utils/persian';
 	import { getLocaleDirection } from '$dana/lib/i18n/locale';
 	import AgentSidebar from '$dana/components/agent/AgentSidebar.svelte';
-	import AgentShortcut from '$dana/components/agent/AgentShortcut.svelte';
+	import Destinations from '$dana/components/layout/Destinations.svelte';
 	import { danaAgent, loadDanaAgent, openChatIsDana, watchDanaAgent } from '$dana/lib/stores/agent';
 	import { loadChannels } from '$dana/lib/stores/channels';
 	import { activeExperience, trackDestinations } from '$dana/lib/stores/activeExperience';
@@ -108,7 +108,6 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Loader from '$lib/components/common/Loader.svelte';
 	import Folder from '$lib/components/common/Folder.svelte';
-	import LanguageToggle from '$dana/components/common/LanguageToggle.svelte';
 	import SidebarSection from '$lib/components/layout/Sidebar/Section.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Folders from '$lib/components/layout/Sidebar/Folders.svelte';
@@ -1366,6 +1365,7 @@
 					<AgentRail />
 				{:else if !experiencePending}
 				<div class="-gap-0.5">
+					<Destinations rail {agentAvailable} />
 					<div class="">
 						<Tooltip content={$i18n.t('New Chat')} placement="right">
 							<a
@@ -1557,8 +1557,6 @@
 						</div>
 					</a>
 					<div class="flex shrink-0 items-center gap-1">
-						<!-- Language handle: always one tap away, not buried in the account menu. -->
-						<LanguageToggle />
 						{#if $config?.features?.enable_notifications}<InboxButton
 								onClose={() => inboxHost.close()}
 							/>{/if}
@@ -1604,6 +1602,8 @@
 				{/if}
 
 				<div class="grid shrink-0 gap-2 border-b border-[var(--dana-border)] px-2 py-3" style:display={inboxOpened || agentMode || experiencePending ? 'none' : undefined}>
+					<!-- Destinations: Chat (open here) and the agent; New chat and Search below are Chat's actions. -->
+					<Destinations {agentAvailable} />
 					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
 						<a
 							id="sidebar-new-chat-button"
@@ -1648,11 +1648,6 @@
 						</button>
 					</div>
 
-					{#if agentAvailable}
-						<div class="px-1">
-							<AgentShortcut />
-						</div>
-					{/if}
 				</div>
 
 				<div

@@ -334,7 +334,8 @@ def test_settings_normalisation_and_policy():
 def test_instructions_follow_settings():
     full = build_instructions(GenUISettings())
     assert '```genui' in full and 'chart(' in full and 'calendar(' in full
-    assert len(full) / 4 < 2000, len(full)  # rough token budget for the full catalog (~1,900 o200k tokens)
+    # rough token budget for the full catalog (~2,150 o200k tokens; +160 for the news-briefing guidance)
+    assert len(full) / 4 < 2200, len(full)
 
     limited = build_instructions(
         GenUISettings(components=['card', 'text', 'metric'], mode='on_request', actions={'prompt': 'off'})
@@ -564,3 +565,39 @@ def test_lenient_recovery_of_common_model_slips():
     assert not [i for i in issues if i['severity'] == 'error']
     assert spec['root']['type'] == 'table'
     assert [c['align'] for c in spec['root']['columns']] == ['end', 'start']
+
+
+def test_brief_is_validated_and_kept():
+    raw = {
+        'v': 1,
+        'title': 'Iran and the Middle East at a glance',
+        'brief': {
+            'updated': '16 Dec 2026',
+            'items': [
+                {'headline': 'UN peacekeepers killed', 'why': 'Raises the risk on the Golan front.', 'source': 'https://example.org/a'},
+                {'headline': 'no why'},
+                {'headline': 'bad source', 'why': 'w', 'source': 'http://example.org/a'},
+            ]
+            + [{'headline': f'h{i}', 'why': 'w'} for i in range(5)],
+        },
+        'root': {'type': 'text', 'value': 'details'},
+    }
+    spec, issues = validate_spec(raw)
+    assert spec is not None
+    items = spec['brief']['items']
+    assert len(items) == 4  # first 5 considered; the one without "why" is dropped
+    assert items[0]['source'] == 'https://example.org/a'
+    assert 'source' not in items[2]  # http is not a safe source
+    assert all(issue['severity'] == 'warning' for issue in issues)
+
+
+def test_invalid_brief_never_breaks_the_view():
+    spec, _ = validate_spec({'v': 1, 'brief': 'oops', 'root': {'type': 'text', 'value': 'x'}})
+    assert spec is not None and 'brief' not in spec
+    spec, _ = validate_spec({'v': 1, 'brief': {'items': []}, 'root': {'type': 'text', 'value': 'x'}})
+    assert spec is not None and 'brief' not in spec
+
+
+def test_instructions_describe_briefings():
+    text = build_instructions(GenUISettings())
+    assert '"brief"' in text and '(≤5' in text and 'source' in text

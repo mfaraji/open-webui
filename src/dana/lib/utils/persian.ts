@@ -27,6 +27,32 @@ export const relativeTime = (value: dayjs.ConfigType, lang?: string | null) =>
 		lang
 	);
 
+/**
+ * Compact age for list rows: "9m", "3h" in English and "۹ دقیقه", "۳ ساعت" in Persian (Intl's
+ * narrow Persian units are still Latin letters, so Persian uses the short form).
+ */
+export const shortTimeAgo = (timestampSeconds: number, lang?: string | null, now = Date.now()) => {
+	const minutes = Math.max(1, Math.floor((now - timestampSeconds * 1000) / 60_000));
+	const hours = Math.floor(minutes / 60);
+	const days = Math.floor(hours / 24);
+	const [value, unit] =
+		days >= 365
+			? [Math.floor(days / 365), 'year']
+			: days >= 7
+				? [Math.floor(days / 7), 'week']
+				: days > 0
+					? [days, 'day']
+					: hours > 0
+						? [hours, 'hour']
+						: [minutes, 'minute'];
+	const persian = isPersian(lang);
+	return new Intl.NumberFormat(persian ? 'fa-IR' : 'en-US', {
+		style: 'unit',
+		unit,
+		unitDisplay: persian ? 'short' : 'narrow'
+	}).format(value);
+};
+
 const PERSIAN_CALENDAR = 'fa-IR-u-ca-persian';
 
 /** Solar Hijri year and month (1-12) for a date, computed with the platform calendar. */

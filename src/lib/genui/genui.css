@@ -173,3 +173,20 @@
 	color: var(--g-muted);
 	margin-block-end: 0.25rem;
 }
+
+/* A claim-level source: the publisher host, linked to the researched page. */
+.genui-source {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	max-width: 100%;
+	align-self: flex-start;
+	font-size: 0.75rem;
+	line-height: 1rem;
+	color: var(--g-muted);
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+	text-underline-offset: 2px;
+	overflow-wrap: anywhere;
+}
+.genui-source:hover { color: var(--g-accent, currentColor); }

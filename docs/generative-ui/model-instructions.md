@@ -57,8 +57,8 @@ The built text is cached per settings hash (16 entries).
 
 ## Size
 
-With every component enabled the default instructions are about 7.7 k characters, roughly
-1,950 tokens (o200k). Restricting components shrinks the component list and guidance; the
+With every component enabled the default instructions are about 8.6 k characters, roughly
+2,150 tokens (o200k); the news-briefing guidance (`brief`) accounts for about 160 of them. Restricting components shrinks the component list and guidance; the
 evaluation measures the real per-request overhead against a baseline without instructions
 (see [compatibility.md](compatibility.md)).
 

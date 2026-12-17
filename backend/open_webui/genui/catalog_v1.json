@@ -157,7 +157,8 @@
 				"sentiment": { "type": "enum", "values": ["positive", "negative", "neutral"] },
 				"icon": { "type": "icon" },
 				"tone": { "type": "tone" },
-				"caption": { "type": "text" }
+				"caption": { "type": "text" },
+				"source": { "type": "url", "desc": "exact URL of the tool result that reports this figure" }
 			}
 		},
 		"progress": {
@@ -450,6 +451,22 @@
 				"bind": { "type": "key", "required": true },
 				"options": { "type": "options", "required": true },
 				"on": { "type": "events", "values": ["change"] }
+			}
+		}
+	},
+	"brief": {
+		"desc": "envelope field: the scan-first summary of a news or status briefing, shown above the view and the rest of the answer, which fold under a details control",
+		"props": {
+			"updated": { "type": "text", "desc": "when the information is current, as stated by the sources" },
+			"items": {
+				"type": "list",
+				"required": true,
+				"maxItems": 5,
+				"fields": {
+					"headline": { "type": "text", "required": true },
+					"why": { "type": "text", "required": true, "desc": "one sentence: why it matters" },
+					"source": { "type": "url", "desc": "exact URL of the tool result that reports this development" }
+				}
 			}
 		}
 	},

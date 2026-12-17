@@ -464,7 +464,7 @@ test.describe('RTL (fa-IR)', () => {
 		if (mobile) {
 			const bar = page.locator('nav.dana-tabbar');
 			await expect(bar).toBeVisible();
-			const chat = bar.getByRole('tab', { name: 'گفتگو' });
+			const chat = bar.getByRole('tab', { name: 'گفت‌وگو' });
 			const agent = bar.getByRole('tab', { name: 'دانا' });
 			await expect(agent).toHaveAttribute('aria-selected', 'true');
 			// Chat comes first, so in RTL it is on the right.

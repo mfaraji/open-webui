@@ -6,6 +6,7 @@ import type {
 	GenUIAction,
 	GenUINode,
 	GenUIPolicy,
+	GenUIBrief,
 	GenUISpec,
 	JsonValue,
 	ValidationIssue,
@@ -578,7 +579,7 @@ class Validator {
 		if (rootValue === undefined && typeof raw.type === 'string') {
 			const node: Record<string, JsonValue> = {};
 			for (const [key, value] of Object.entries(raw)) {
-				if (!['v', 'title', 'state', 'data', 'actions'].includes(key)) node[key] = value;
+				if (!['v', 'title', 'brief', 'state', 'data', 'actions'].includes(key)) node[key] = value;
 			}
 			rootValue = node;
 		}
@@ -589,7 +590,24 @@ class Validator {
 		}
 		const spec: GenUISpec = { v: catalog.version, state, data, actions, root };
 		if (typeof raw.title === 'string') spec.title = raw.title.slice(0, MAX_SHORT_STRING);
+		const brief = this.brief(raw.brief);
+		if (brief) spec.brief = brief;
 		return spec;
+	}
+
+	/** The optional briefing summary: plain values only, since the host renders it outside the view. */
+	brief(value: unknown): GenUIBrief | null {
+		if (value === undefined) return null;
+		if (!isObject(value)) {
+			this.warn('brief', 'Expected an object; brief ignored');
+			return null;
+		}
+		const plain = new Validator(this.policy, false);
+		const brief = plain.fields(value, catalog.brief.props, 'brief');
+		this.issues.push(...plain.issues.map((issue) => ({ ...issue, severity: 'warning' as const })));
+		const items = brief === INVALID ? [] : ((brief.items as GenUIBrief['items'] | undefined) ?? []);
+		if (!items.length) return null;
+		return { ...(brief as Omit<GenUIBrief, 'items'>), items };
 	}
 }
 

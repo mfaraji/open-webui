@@ -52,10 +52,11 @@ Every edit in an upstream file is marked `dana-hook` (`npm run dana:check -- --h
 - `chat/Settings/Account.svelte` (renders `DanaIntegrations`: external MCP access and Telegram, which lost their tab when upstream removed personal Integrations in v0.13.5)
 - `ModelSelector/Selector.svelte`, `ModelSelector/ModelItem.svelte` (search by shown label, exact ID in labels, `dir="auto"` trigger)
 - `Messages/MCPApp.svelte` (tools the server flags as auto-approved skip the generic confirmation)
-- `layout/Navbar/Menu.svelte` (import + one `<SendToDanaMenuItem>` line at the top of the chat ⋯ menu: "Send conversation to Dana"; see Patch inventory; plus import + one `<ChatMemoryMenuItem>` line below it: per-chat memory switch, see Memory visibility (frontend))
+- `layout/Navbar/Menu.svelte` (import + one `<SendToDanaMenuItem>` line at the top of the chat ⋯ menu: "Continue in Dana" (whole conversation, opens Dana; a single reply is "Send to Dana"); see Patch inventory; plus import + one `<ChatMemoryMenuItem>` line below it: per-chat memory switch, see Memory visibility (frontend))
 - `chat/Settings/Personalization.svelte` (import + one `<DanaMemoryVisibility>` line in each saved-memory row; see Memory visibility (frontend))
 - `apis/chats/index.ts`, `stores/chatList.ts` (`excludeDana` view option on `getChatList` → `exclude_dana=true`; the sidebar's chat list pages pass it so the primary conversation and Dana's linked chats stay out of Chats; see Patch inventory)
 - `src/tailwind.css`, `src/app.html` (one line each)
+- News briefings: `chat/Messages/Markdown.svelte` (import + `<BriefingFold>` around `MarkdownTokens`: a finished reply whose genui block has a `brief` opens on the briefing and folds the rest under "More details"), `chat/Messages/builtinToolLabels.ts` (MCP web search/page/clock calls get fixed labels from `src/dana/lib/researchTrace.ts`), `chat/Messages/Markdown/ConsecutiveDetailsGroup.svelte` (a research-only group reads "Search details", running step while active; no raw names in its tooltip), `common/ToolCallDisplay.svelte` (a labelled MCP/user tool shows its exact identifier inside the opened call). Renderer/protocol (owned code, not hooks): `brief` envelope and metric `source` in `catalog_v1.json`, both validators, `prompt.py`, `src/lib/genui/protocol/sources.ts` (a claim links only to a URL this response researched). Tests: `src/dana/lib/briefing.test.ts`, `backend/tests/test_genui.py`, `tests/dana-e2e/briefing.e2e.ts`.
 
 ### Overrides and why
 

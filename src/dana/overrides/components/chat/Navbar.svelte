@@ -118,8 +118,9 @@
 {/snippet}
 
 {#snippet renderTabBarActions()}
-	{#if !$mobile}
-		<!-- Quick model switch; comparing and pinning stay in the composer's dropdown. -->
+	{#if !$mobile && chat?.id}
+		<!-- Quick model switch; comparing and pinning stay in the composer's dropdown. A new chat
+		     names its model once, in the composer. -->
 		<button
 			type="button"
 			class="dana-model-pill"
@@ -245,6 +246,8 @@
 						<div class="dana-topbar-title" id="dana-agent-title">
 							<bdi dir="auto" class="truncate">{agentTitle}</bdi>
 						</div>
+					{:else if !tabbed && !chat?.id}
+						<!-- A new chat picks its model once, in the composer; the bar repeats nothing. -->
 					{:else if !tabbed}
 						<button
 							type="button"

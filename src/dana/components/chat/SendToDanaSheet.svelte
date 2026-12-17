@@ -70,6 +70,12 @@
 		? scopeLabel(request.scope, messages.length, tr, (value) => localizeDigits(value, lang))
 		: '';
 
+	// Labels say what is passed and where you end up: one reply is sent ("Send to Dana", you stay
+	// here); the conversation continues in Dana (its linked chat opens).
+	$: conversation = request?.scope === 'conversation';
+	$: primaryMode = (conversation ? 'continue' : 'send') as DelegationMode;
+	$: title = conversation ? tr('Continue in {{name}}', { name }) : tr('Send to {{name}}', { name });
+
 	const SUGGESTIONS = ['Turn the follow-ups into tasks', 'Find time on my calendar for this'];
 
 	const submit = async (mode: DelegationMode) => {
@@ -109,7 +115,7 @@
 	const onKeydown = (event: KeyboardEvent) => {
 		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
 			event.preventDefault();
-			void submit('send');
+			void submit(primaryMode);
 		}
 	};
 
@@ -122,12 +128,13 @@
 
 <Sheet
 	bind:show
-	title={tr('Send to {{name}}', { name })}
-	label={tr('Send to {{name}}', { name })}
+	{title}
+	label={title}
 	on:close={() => sendToDanaRequest.set(null)}
 >
-	<form class="flex flex-col gap-3 px-3 pb-1" on:submit|preventDefault={() => submit('send')}>
-		<div class="flex flex-wrap items-center gap-1.5" aria-label={tr('What {{name}} will receive', { name })}>
+	<form class="flex flex-col gap-3 px-3 pb-1" on:submit|preventDefault={() => submit(primaryMode)}>
+		<div class="flex flex-wrap items-center gap-1.5" role="group" aria-labelledby="send-to-dana-scope">
+			<span id="send-to-dana-scope" class="text-xs text-muted">{tr('What {{name}} will receive', { name })}:</span>
 			<span
 				class="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-elevated px-2.5 py-1 text-xs"
 			>
@@ -200,18 +207,20 @@
 				type="button"
 				class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
 				disabled={!!busy}
-				on:click={() => submit('continue')}
+				on:click={() => submit(conversation ? 'send' : 'continue')}
 			>
-				{#if busy === 'continue'}<Spinner className="size-4" />{/if}
-				{tr('Continue with {{name}}', { name })}
+				{#if busy && busy !== primaryMode}<Spinner className="size-4" />{/if}
+				{conversation
+					? tr('Send without opening {{name}}', { name })
+					: tr('Send and open {{name}}', { name })}
 			</button>
 			<button
 				type="submit"
 				class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
 				disabled={!!busy}
 			>
-				{#if busy === 'send'}<Spinner className="size-4" />{/if}
-				{tr('Send to {{name}}', { name })}
+				{#if busy === primaryMode}<Spinner className="size-4" />{/if}
+				{title}
 			</button>
 		</div>
 	</form>

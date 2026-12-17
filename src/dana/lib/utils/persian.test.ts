@@ -9,7 +9,8 @@ import {
 	getTimeRangeGroup,
 	isPersian,
 	localizeDigits,
-	relativeTime
+	relativeTime,
+	shortTimeAgo
 } from '$dana/lib/utils/persian';
 
 describe('Persian digits', () => {
@@ -88,5 +89,21 @@ describe('history groups', () => {
 	it('keeps Gregorian grouping for English', () => {
 		const group = getTimeRangeGroup(secondsAgo(500), 'en-US', t, now);
 		expect(group.key).toBe(group.label);
+	});
+});
+
+describe('shortTimeAgo', () => {
+	const now = Date.UTC(2026, 11, 16, 12, 0, 0);
+	const ago = (ms: number) => (now - ms) / 1000;
+	it('never shows English abbreviations in Persian', () => {
+		expect(shortTimeAgo(ago(9 * 60_000), 'fa-IR', now)).toBe('۹ دقیقه');
+		expect(shortTimeAgo(ago(3 * 3_600_000), 'fa-IR', now)).toBe('۳ ساعت');
+		expect(shortTimeAgo(ago(10 * 86_400_000), 'fa-IR', now)).toBe('۱ هفته');
+		expect(shortTimeAgo(ago(9 * 60_000), 'fa-IR', now)).not.toMatch(/[a-z]/i);
+	});
+	it('stays compact in English', () => {
+		expect(shortTimeAgo(ago(9 * 60_000), 'en-US', now)).toBe('9m');
+		expect(shortTimeAgo(ago(20_000), 'en-US', now)).toBe('1m');
+		expect(shortTimeAgo(ago(400 * 86_400_000), 'en-US', now)).toBe('1y');
 	});
 });
