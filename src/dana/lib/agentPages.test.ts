@@ -6,7 +6,7 @@ import { experienceOfPath, showsPhoneTabBar } from '$dana/lib/stores/phoneNav';
 import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 
 describe('agent pages', () => {
-	it('lists Overview first and the operational pages before Memory and Settings', () => {
+	it('lists Today first and the operational pages before Memory and Settings', () => {
 		expect(agentPages.map((page) => page.href)).toEqual([
 			'/agent',
 			'/agent/attention',
@@ -17,7 +17,7 @@ describe('agent pages', () => {
 		]);
 	});
 
-	it('marks Overview only on /agent, the others on their subpages too', () => {
+	it('marks Today only on /agent, the others on their subpages too', () => {
 		expect(isOnPage('/agent', '/agent')).toBe(true);
 		expect(isOnPage('/agent/work', '/agent')).toBe(false);
 		expect(isOnPage('/agent/work', '/agent/work')).toBe(true);

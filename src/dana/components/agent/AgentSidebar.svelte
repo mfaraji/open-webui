@@ -21,7 +21,12 @@
 		updateChannel,
 		type DanaChannel
 	} from '$dana/lib/apis/dana';
-	import { agentOperations, agentOverview, agentSecondaryPages, isOnPage } from '$dana/lib/agentPages';
+	import {
+		agentOperations,
+		agentOverview,
+		agentSecondaryPages,
+		isOnPage
+	} from '$dana/lib/agentPages';
 	import { badgeText } from '$dana/lib/attention';
 	import { attentionCount, watchAttention } from '$dana/lib/stores/attention';
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
@@ -35,6 +40,7 @@
 		channelNameProblem,
 		channelsOpen,
 		danaChannels,
+		ensureEverythingChannel,
 		loadChannels,
 		watchChannels
 	} from '$dana/lib/stores/channels';
@@ -221,9 +227,14 @@
 		stopAttention();
 		stopAttention = watchAttention($socket);
 	}
+	// The person's "Everything" channel is made the first time the list is read without one.
+	const loadAndEnsure = async () => {
+		const channels = await loadChannels();
+		if ($danaAgent?.available) void ensureEverythingChannel(channels, tr('Everything'));
+	};
 	onMount(() => {
-		void loadChannels();
-		return onSocketRestored(() => void loadChannels());
+		void loadAndEnsure();
+		return onSocketRestored(() => void loadAndEnsure());
 	});
 	onDestroy(() => {
 		stopWatching();
@@ -232,7 +243,9 @@
 
 	const rowClass = (current: boolean) =>
 		`group flex min-w-0 grow items-center gap-2 rounded-lg px-2.5 py-1.5 text-start transition pointer-coarse:min-h-11 focus-ring ${
-			current ? 'dana-nav-active bg-black/[0.06] dark:bg-white/[0.08]' : 'hover:bg-gray-100 dark:hover:bg-gray-900'
+			current
+				? 'dana-nav-active bg-black/[0.06] dark:bg-white/[0.08]'
+				: 'hover:bg-gray-100 dark:hover:bg-gray-900'
 		}`;
 	const iconButton =
 		'flex size-7 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-gray-100 hover:text-content pointer-coarse:size-11 dark:hover:bg-gray-900 focus-ring';
@@ -272,7 +285,11 @@
 			on:click={openMain}
 		>
 			<span class="flex size-4 shrink-0 items-center justify-center">
-				{#if opening}<Spinner className="size-3.5" />{:else}<Icon name="sparkle" size={16} strokeWidth={1.5} />{/if}
+				{#if opening}<Spinner className="size-3.5" />{:else}<Icon
+						name="sparkle"
+						size={16}
+						strokeWidth={1.5}
+					/>{/if}
 			</span>
 			<span class="truncate text-[0.8125rem] leading-5">{tr('Conversation')}</span>
 		</a>
@@ -424,24 +441,28 @@
 									role="group"
 									aria-label={tr('Manage {{name}}', { name: channel.name })}
 								>
-									<button
-										type="button"
-										class="dana-channel-action"
-										on:click={() => startRename(channel)}
-										><Icon name="rename" size={14} />{tr('Rename')}</button
-									>
+									{#if !channel.default}
+										<button
+											type="button"
+											class="dana-channel-action"
+											on:click={() => startRename(channel)}
+											><Icon name="rename" size={14} />{tr('Rename')}</button
+										>
+									{/if}
 									<button
 										type="button"
 										class="dana-channel-action"
 										on:click={() => setArchived(channel, true)}
 										><Icon name="folder" size={14} />{tr('Archive')}</button
 									>
-									<button
-										type="button"
-										class="dana-channel-action is-danger"
-										on:click={() => askDelete(channel)}
-										><Icon name="trash" size={14} />{tr('Delete')}</button
-									>
+									{#if !channel.default}
+										<button
+											type="button"
+											class="dana-channel-action is-danger"
+											on:click={() => askDelete(channel)}
+											><Icon name="trash" size={14} />{tr('Delete')}</button
+										>
+									{/if}
 								</div>
 							{/if}
 						{/if}
@@ -497,15 +518,17 @@
 								>
 									<Icon name="refresh" size={15} strokeWidth={1.75} />
 								</button>
-								<button
-									type="button"
-									class={iconButton}
-									aria-label={tr('Delete {{name}}', { name: channel.name })}
-									title={tr('Delete')}
-									on:click={() => askDelete(channel)}
-								>
-									<Icon name="trash" size={15} strokeWidth={1.75} />
-								</button>
+								{#if !channel.default}
+									<button
+										type="button"
+										class={iconButton}
+										aria-label={tr('Delete {{name}}', { name: channel.name })}
+										title={tr('Delete')}
+										on:click={() => askDelete(channel)}
+									>
+										<Icon name="trash" size={15} strokeWidth={1.75} />
+									</button>
+								{/if}
 							</li>
 						{/each}
 					{/if}

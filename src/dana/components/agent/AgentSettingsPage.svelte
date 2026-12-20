@@ -6,7 +6,11 @@
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 
-	import { showSettings } from '$lib/stores';
+	import { settings, showSettings } from '$lib/stores';
+	import { updateUserSettings } from '$lib/apis/users';
+	import { toast } from 'svelte-sonner';
+	import { CALENDAR_SETTING, formatDay, type CalendarPref } from '$dana/lib/dates';
+	import { calendarPref } from '$dana/lib/stores/calendar';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import AgentPageShell from '$dana/components/agent/AgentPageShell.svelte';
 	import AgentUnavailable from '$dana/components/agent/AgentUnavailable.svelte';
@@ -130,6 +134,31 @@
 		}
 	};
 
+	// Dates on the assistant's pages: Gregorian (the default) or Jalali. It changes how dates are shown
+	// and nothing that is stored or scheduled; it applies at once, apart from the form's Save.
+	let savingCalendar = false;
+	const chooseCalendar = async (choice: CalendarPref) => {
+		if (choice === $calendarPref || savingCalendar) return;
+		savingCalendar = true;
+		const before = $settings;
+		settings.set({ ...$settings, [CALENDAR_SETTING]: choice } as typeof $settings);
+		try {
+			await updateUserSettings(danaToken(), { ui: { [CALENDAR_SETTING]: choice } });
+		} catch (e) {
+			settings.set(before);
+			toast.error(
+				typeof e === 'string'
+					? e
+					: e instanceof Error
+						? e.message
+						: $i18n.t('Could not save the calendar')
+			);
+		} finally {
+			savingCalendar = false;
+		}
+	};
+	const today = new Date();
+
 	const sectionClass = 'flex flex-col gap-3 border-t border-border py-5';
 	const sectionTitle = 'text-sm font-semibold';
 	const buttonClass =
@@ -160,7 +189,9 @@
 					<div class="flex items-baseline justify-between gap-2">
 						<label for="agent-name" class="text-sm font-medium">{$i18n.t('Name')}</label>
 						<span
-							class="text-xs {overLimit(form.name.trim(), limits.name) ? 'text-danger' : 'text-muted'}"
+							class="text-xs {overLimit(form.name.trim(), limits.name)
+								? 'text-danger'
+								: 'text-muted'}"
 							aria-live="polite"
 						>
 							<bdi>{count(form.name.length)} / {count(limits.name)}</bdi>
@@ -180,7 +211,9 @@
 				</div>
 				<div class="flex flex-col gap-1.5">
 					<div class="flex items-baseline justify-between gap-2">
-						<label for="agent-personality" class="text-sm font-medium">{$i18n.t('Personality')}</label>
+						<label for="agent-personality" class="text-sm font-medium"
+							>{$i18n.t('Personality')}</label
+						>
 						<span
 							class="text-xs {overLimit(form.personality.trim(), limits.personality)
 								? 'text-danger'
@@ -245,7 +278,9 @@
 				<h2 id="settings-instructions" class={sectionTitle}>{$i18n.t('Standing instructions')}</h2>
 				<div class="flex flex-col gap-1.5">
 					<div class="flex items-baseline justify-between gap-2">
-						<label for="agent-instructions" class="text-sm font-medium">{$i18n.t('Instructions')}</label>
+						<label for="agent-instructions" class="text-sm font-medium"
+							>{$i18n.t('Instructions')}</label
+						>
 						<span
 							class="text-xs {overLimit(form.instructions.trim(), limits.instructions)
 								? 'text-danger'
@@ -267,11 +302,44 @@
 				</div>
 			</section>
 
+			<!-- Dates -->
+			<section class={sectionClass} aria-labelledby="settings-dates">
+				<h2 id="settings-dates" class={sectionTitle}>{$i18n.t('Dates')}</h2>
+				<fieldset class="flex flex-col gap-2" disabled={savingCalendar}>
+					<legend class="pb-1 text-xs leading-5 text-muted">
+						{$i18n.t(
+							'The calendar used for dates on the assistant’s pages. Reminders and schedules are not affected.'
+						)}
+					</legend>
+					{#each [{ id: 'gregorian', label: 'Gregorian' }, { id: 'persian', label: 'Jalali (Solar Hijri)' }] as choice (choice.id)}
+						<label
+							class="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-11"
+						>
+							<input
+								type="radio"
+								name="calendar"
+								class="size-4 accent-(--dana-primary)"
+								checked={$calendarPref === choice.id}
+								on:change={() => chooseCalendar(choice.id === 'persian' ? 'persian' : 'gregorian')}
+							/>
+							<span>{$i18n.t(choice.label)}</span>
+							<span class="ms-auto text-xs text-muted"
+								><bdi
+									>{formatDay(today, lang, choice.id === 'persian' ? 'persian' : 'gregorian')}</bdi
+								></span
+							>
+						</label>
+					{/each}
+				</fieldset>
+			</section>
+
 			{#if error}
 				<p class="break-words pt-3 text-xs text-danger" role="alert" dir="auto">{error}</p>
 			{/if}
 
-			<div class="sticky bottom-0 -mx-1 flex items-center justify-end gap-3 bg-canvas/90 px-1 py-2 backdrop-blur">
+			<div
+				class="sticky bottom-0 -mx-1 flex items-center justify-end gap-3 bg-canvas/90 px-1 py-2 backdrop-blur"
+			>
 				<span class="text-xs text-muted" role="status">
 					{#if saving}
 						{$i18n.t('Saving…')}
@@ -297,7 +365,9 @@
 		<section class={sectionClass} aria-labelledby="settings-approvals">
 			<h2 id="settings-approvals" class={sectionTitle}>{$i18n.t('Permissions and approvals')}</h2>
 			<p class="text-sm leading-6" dir="auto">
-				{$i18n.t('Changes to your tasks and calendar, and actions in external services from scheduled work, are shown to you first. Nothing changes until you approve it.')}
+				{$i18n.t(
+					'Changes to your tasks and calendar, and actions in external services from scheduled work, are shown to you first. Nothing changes until you approve it.'
+				)}
 			</p>
 			<p class="text-xs leading-5 text-muted" dir="auto">
 				{$i18n.t('This always applies and cannot be turned off.')}
@@ -313,7 +383,9 @@
 
 		<!-- Notification preferences -->
 		<section class={sectionClass} aria-labelledby="settings-notifications">
-			<h2 id="settings-notifications" class={sectionTitle}>{$i18n.t('Notification preferences')}</h2>
+			<h2 id="settings-notifications" class={sectionTitle}>
+				{$i18n.t('Notification preferences')}
+			</h2>
 			<div class="flex items-center justify-between gap-3">
 				<div class="min-w-0">
 					<p class="text-sm font-medium">{$i18n.t('Phone notifications')}</p>

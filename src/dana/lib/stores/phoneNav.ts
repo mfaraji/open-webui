@@ -130,13 +130,10 @@ export const agentTabTarget = (
 };
 
 /**
- * Where entering the assistant goes: back to where it was left this session (its last page or
- * conversation), else Overview, its landing page.
+ * Where entering the assistant goes: always Overview, its front page, whatever was open last. Deep
+ * links (a conversation, a page) still open where they point; this is only the way in.
  */
-export const agentEntryTarget = (
-	lastAgentPath: string | null | undefined,
-	options: ExperienceOptions = {}
-): string => agentTabTarget(lastAgentPath, options) ?? '/agent';
+export const agentEntryTarget = (): string => '/agent';
 
 /** A focused element the on-screen keyboard opens for. */
 export const isTextEntry = (element: Element | null | undefined): boolean => {

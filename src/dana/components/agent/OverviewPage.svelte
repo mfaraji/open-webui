@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { danaToken } from '$dana/lib/auth';
-	// Overview: the assistant's front door. It answers three questions: what needs me, what is the
+	// Today: the assistant's front door (the page at /agent). It answers three questions: what needs me, what is the
 	// assistant working on, what did it finish. At the top, a box to hand it new work. Everything
 	// shown is read from the server; a part that cannot be read says so instead of pretending.
 	import { getContext, onDestroy, onMount } from 'svelte';
@@ -9,6 +9,9 @@
 	import { toast } from 'svelte-sonner';
 
 	import { socket, user } from '$lib/stores';
+	import AttentionActions from '$dana/components/agent/AttentionActions.svelte';
+	import { formatDay } from '$dana/lib/dates';
+	import { calendarPref } from '$dana/lib/stores/calendar';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import AgentPageShell from '$dana/components/agent/AgentPageShell.svelte';
@@ -25,7 +28,12 @@
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
 	import { greeting, recentItems, runningNow, upcomingItems } from '$dana/lib/overview';
 	import { openPrimaryConversation } from '$dana/lib/openPrimary';
-	import { danaAgent, danaAgentSettled, displayAgentName, loadDanaAgent } from '$dana/lib/stores/agent';
+	import {
+		danaAgent,
+		danaAgentSettled,
+		displayAgentName,
+		loadDanaAgent
+	} from '$dana/lib/stores/agent';
 	import {
 		attentionCount,
 		attentionItems,
@@ -66,7 +74,9 @@
 	$: shownApprovals = approvals.slice(0, SHOWN_APPROVALS);
 	$: moreApprovals = Math.max(0, approvals.length - shownApprovals.length);
 	$: moreSummary = [
-		failedItems.length ? tr('{{n}} workflows failed', { n: localizeDigits(failedItems.length, lang) }) : '',
+		failedItems.length
+			? tr('{{n}} workflows failed', { n: localizeDigits(failedItems.length, lang) })
+			: '',
 		noticeCount ? tr('{{n}} notifications', { n: localizeDigits(noticeCount, lang) }) : '',
 		moreApprovals ? tr('{{n}} more approvals', { n: localizeDigits(moreApprovals, lang) }) : ''
 	]
@@ -147,7 +157,7 @@
 		}
 	};
 
-	const when = (date: Date) => formatWhen(date, lang);
+	$: when = (date: Date) => formatWhen(date, lang, $calendarPref);
 
 	const headingClass = 'px-1 text-xs font-semibold text-muted';
 	const rowClass =
@@ -156,12 +166,25 @@
 		'inline-flex min-h-8 items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline pointer-coarse:min-h-11 focus-ring';
 </script>
 
-<AgentPageShell title={tr('Overview')} width="max-w-3xl">
+<AgentPageShell title={tr('Today')} width="max-w-3xl">
 	{#if $danaAgentSettled && $danaAgent && !$danaAgent.available}
 		<AgentUnavailable />
 	{:else}
 		<header class="flex flex-col gap-3 pt-2">
-			<h2 class="px-1 text-xl font-semibold leading-8" dir="auto">{hello}</h2>
+			<div class="px-1">
+				<h2 class="text-xl font-semibold leading-8" dir="auto">{hello}</h2>
+				<p class="text-sm text-muted" data-today-date>
+					<bdi>{formatDay(now, lang, $calendarPref)}</bdi>
+				</p>
+				{#if loaded && !errors.proposals && $attentionCount.total > 0}
+					<p class="pt-1 text-sm" data-review-count>
+						{tr('You have {{n}} things to review', {
+							count: $attentionCount.total,
+							n: localizeDigits($attentionCount.total, lang)
+						})}
+					</p>
+				{/if}
+			</div>
 			<form
 				class="flex items-end gap-2 rounded-2xl border border-border bg-surface px-3 py-2 focus-within:border-(--dana-accent)"
 				on:submit|preventDefault={send}
@@ -186,7 +209,11 @@
 					aria-label={tr('Send to {{name}}', { name })}
 					title={tr('Send to {{name}}', { name })}
 				>
-					{#if sending}<Spinner className="size-4" />{:else}<Icon name="send" size={18} strokeWidth={2} />{/if}
+					{#if sending}<Spinner className="size-4" />{:else}<Icon
+							name="send"
+							size={18}
+							strokeWidth={2}
+						/>{/if}
 				</button>
 			</form>
 			<p class="px-1 text-xs text-muted">
@@ -204,11 +231,15 @@
 				</a>
 			</div>
 			{#if !loaded}
-				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}><Spinner className="size-4" /></div>
+				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}>
+					<Spinner className="size-4" />
+				</div>
 			{:else if errors.proposals}
 				<div class="flex flex-wrap items-center justify-between gap-2 px-1" role="alert">
 					<p class="text-sm text-danger" dir="auto">{errors.proposals}</p>
-					<button type="button" class="{linkClass} underline" on:click={() => refreshAttention()}>{tr('Retry')}</button>
+					<button type="button" class="{linkClass} underline" on:click={() => refreshAttention()}
+						>{tr('Retry')}</button
+					>
 				</div>
 			{:else if !approvals.length && !failedItems.length && !noticeCount}
 				<p class="flex items-center gap-2 px-1 py-1 text-sm text-muted" data-empty="attention">
@@ -219,13 +250,17 @@
 				{#if shownApprovals.length}
 					<ul class="flex flex-col gap-3">
 						{#each shownApprovals as item (item.proposal.id)}
-							<li data-attention="approval"><ProposalCard proposalId={item.proposal.id} /></li>
+							<li data-attention="approval" class="flex flex-col gap-2">
+								<ProposalCard proposalId={item.proposal.id} />
+								<AttentionActions {item} />
+							</li>
 						{/each}
 					</ul>
 				{/if}
 				{#if moreSummary}
 					<a href="/agent/attention" class={rowClass}>
-						<span class="mt-0.5 text-muted"><Icon name="alert" size={16} strokeWidth={1.75} /></span>
+						<span class="mt-0.5 text-muted"><Icon name="alert" size={16} strokeWidth={1.75} /></span
+						>
 						<span class="min-w-0 text-sm" dir="auto">{moreSummary}</span>
 					</a>
 				{/if}
@@ -242,11 +277,15 @@
 				</a>
 			</div>
 			{#if !loaded}
-				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}><Spinner className="size-4" /></div>
+				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}>
+					<Spinner className="size-4" />
+				</div>
 			{:else if errors.workflows}
 				<p class="px-1 text-sm text-muted" dir="auto">{errors.workflows}</p>
 			{:else if !running.length && !waiting.length}
-				<p class="px-1 py-1 text-sm text-muted" data-empty="working">{tr('Nothing is running right now.')}</p>
+				<p class="px-1 py-1 text-sm text-muted" data-empty="working">
+					{tr('Nothing is running right now.')}
+				</p>
 			{:else}
 				<ul>
 					{#each running as workflow (workflow.id)}
@@ -262,8 +301,14 @@
 					{/each}
 					{#each waiting.filter((workflow) => !workflow.running) as workflow (workflow.id)}
 						<li>
-							<a href="/agent/attention?proposal={workflow.approval_proposal_ids?.[0] ?? ''}" class={rowClass} data-working="awaiting">
-								<span class="mt-0.5 text-muted"><Icon name="pause" size={16} strokeWidth={1.75} /></span>
+							<a
+								href="/agent/attention?proposal={workflow.approval_proposal_ids?.[0] ?? ''}"
+								class={rowClass}
+								data-working="awaiting"
+							>
+								<span class="mt-0.5 text-muted"
+									><Icon name="pause" size={16} strokeWidth={1.75} /></span
+								>
 								<span class="min-w-0 flex-1">
 									<bdi dir="auto" class="line-clamp-1 text-sm">{workflow.name}</bdi>
 									<span class="block text-xs text-muted">{tr('Waiting for your approval')}</span>
@@ -279,21 +324,37 @@
 		<section class="flex flex-col gap-1" aria-labelledby="overview-upcoming">
 			<h2 id="overview-upcoming" class={headingClass}>{tr('Coming up')}</h2>
 			{#if !loaded || !extrasLoaded}
-				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}><Spinner className="size-4" /></div>
+				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}>
+					<Spinner className="size-4" />
+				</div>
 			{:else if !upcoming.length}
-				<p class="px-1 py-1 text-sm text-muted" data-empty="upcoming">{tr('Nothing is scheduled.')}</p>
+				<p class="px-1 py-1 text-sm text-muted" data-empty="upcoming">
+					{tr('Nothing is scheduled.')}
+				</p>
 			{:else}
 				<ul>
 					{#each upcoming as item (item.kind + item.id)}
 						<li>
 							<a href={item.href} class={rowClass}>
 								<span class="mt-0.5 text-muted"
-									><Icon name={item.kind === 'task' ? 'tasks' : 'calendar'} size={16} strokeWidth={1.5} /></span
+									><Icon
+										name={item.kind === 'task' ? 'tasks' : 'calendar'}
+										size={16}
+										strokeWidth={1.5}
+									/></span
 								>
 								<span class="min-w-0 flex-1">
 									<bdi dir="auto" class="line-clamp-1 text-sm">{item.title}</bdi>
-									<span class="block text-xs {item.kind === 'task' && item.overdue ? 'text-danger' : 'text-muted'}">
-										{item.kind === 'task' ? (item.overdue ? tr('Task, overdue') : tr('Task')) : tr('Scheduled')} · <bdi>{when(item.at)}</bdi>
+									<span
+										class="block text-xs {item.kind === 'task' && item.overdue
+											? 'text-danger'
+											: 'text-muted'}"
+									>
+										{item.kind === 'task'
+											? item.overdue
+												? tr('Task, overdue')
+												: tr('Task')
+											: tr('Scheduled')} · <bdi>{when(item.at)}</bdi>
 									</span>
 								</span>
 							</a>
@@ -310,19 +371,27 @@
 		<section class="flex flex-col gap-1" aria-labelledby="overview-recent">
 			<h2 id="overview-recent" class={headingClass}>{tr('Recently completed')}</h2>
 			{#if !loaded || !extrasLoaded}
-				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}><Spinner className="size-4" /></div>
+				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}>
+					<Spinner className="size-4" />
+				</div>
 			{:else if !recent.length}
-				<p class="px-1 py-1 text-sm text-muted" data-empty="recent">{tr('Nothing has finished yet.')}</p>
+				<p class="px-1 py-1 text-sm text-muted" data-empty="recent">
+					{tr('Nothing has finished yet.')}
+				</p>
 			{:else}
 				<ul>
 					{#each recent as item (item.kind + item.id)}
 						<li>
 							<a href={item.href} class={rowClass}>
-								<span class="mt-0.5 text-(--dana-success)"><Icon name="check" size={16} strokeWidth={2} /></span>
+								<span class="mt-0.5 text-(--dana-success)"
+									><Icon name="check" size={16} strokeWidth={2} /></span
+								>
 								<span class="min-w-0 flex-1">
 									<bdi dir="auto" class="line-clamp-1 text-sm">{item.title}</bdi>
 									{#if item.summary}
-										<span class="line-clamp-2 text-xs leading-5 text-muted" dir="auto">{item.summary}</span>
+										<span class="line-clamp-2 text-xs leading-5 text-muted" dir="auto"
+											>{item.summary}</span
+										>
 									{/if}
 									<span class="block text-xs text-muted"><bdi>{when(item.at)}</bdi></span>
 								</span>

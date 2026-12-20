@@ -33,6 +33,8 @@ log = logging.getLogger(__name__)
 NAME_MAX = 60
 MAX_CHANNELS = 50
 MAIN_NAMES = {'main', 'main conversation', 'اصلی', 'گفتگوی اصلی'}
+DEFAULT_NAME = 'Everything'
+DEFAULT_REFUSED = 'The Everything channel stays; you can archive it instead'
 REMOVAL_REFUSED = 'Manage the main conversation and channels from your assistant'
 
 
@@ -160,11 +162,11 @@ def view(row: DanaChannelModel, workflows: Optional[list] = None) -> dict:
 async def views(user_id: str) -> list[dict]:
     rows = await channels(user_id)
     workflows = await _workflows(user_id) if rows else []
-    return [view(row, workflows) for row in rows]
+    return [{**view(row, workflows), 'default': await is_default(row)} for row in rows]
 
 
 async def channel_view(user_id: str, row: DanaChannelModel) -> dict:
-    return view(row, await _workflows(user_id))
+    return {**view(row, await _workflows(user_id)), 'default': await is_default(row)}
 
 
 # Changing
@@ -224,6 +226,63 @@ async def create(app, request, user, name: str) -> DanaChannelModel:
     return row
 
 
+_default_locks: dict[str, asyncio.Lock] = {}
+
+
+async def is_default(row: DanaChannelModel) -> bool:
+    from open_webui.models.chats import Chats
+
+    chat = await Chats.get_chat_by_id(row.chat_id)
+    return bool(chat and (((chat.chat or {}).get('meta') or {}).get('dana') or {}).get('default'))
+
+
+async def ensure_default(app, request, user, name: Optional[str] = None) -> DanaChannelModel:
+    """The person's "Everything" channel: made the first time it is needed, and never twice (a second call, a
+    second tab or a retry returns the one that exists, even if they archived it). Existing channels are never
+    changed. It is an ordinary channel apart from being kept (it can be archived, not deleted or renamed)."""
+    from open_webui.models.chats import ChatForm, Chats
+    from open_webui.utils.dana_delegation import DANA_MODEL_ID, _dana_model
+
+    lock = _default_locks.setdefault(user.id, asyncio.Lock())
+    async with lock:
+        for row in await channels(user.id):
+            if await is_default(row):
+                return row
+        title = (re.sub(r'\s+', ' ', str(name or '')).strip().lstrip('#').strip() or DEFAULT_NAME)[:NAME_MAX]
+        if re.search(r'[<>{}\x00-\x1f]', title) or title.casefold() in MAIN_NAMES:
+            title = DEFAULT_NAME
+        await _dana_model(app, request, user)
+        if len(await channels(user.id)) >= MAX_CHANNELS:
+            raise ChannelError(f'You can have up to {MAX_CHANNELS} channels; archive or delete one first')
+        taken = {_key(row.name) for row in await channels(user.id)}
+        if _key(title) in taken:
+            # The person already has a channel with this name; theirs stays untouched, ours gets a suffix.
+            title = f'{title} (Dana)'[:NAME_MAX]
+        chat = await Chats.insert_new_chat(
+            str(uuid4()),
+            user.id,
+            ChatForm(
+                chat={
+                    'title': title,
+                    'models': [DANA_MODEL_ID],
+                    'history': {'currentId': None, 'messages': {}},
+                    'messages': [],
+                    'meta': {'dana': {'channel': True, 'default': True}},
+                    'timestamp': int(time.time() * 1000),
+                }
+            ),
+        )
+        if not chat:
+            raise RuntimeError('Could not create the channel conversation')
+        try:
+            row = await DanaChannels.create(user.id, chat.id, title)
+        except Exception:
+            await Chats.delete_chat_by_id_and_user_id(chat.id, user.id)
+            raise
+    await _emit(user.id, chat.id)
+    return row
+
+
 async def rename(user, id: str, name: str) -> DanaChannelModel:
     """Only the name changes: the conversation, its history and the work tied to it stay as they are."""
     from open_webui.models.chats import Chats
@@ -231,6 +290,8 @@ async def rename(user, id: str, name: str) -> DanaChannelModel:
     row = await DanaChannels.get(user.id, id)
     if not row:
         raise LookupError('No such channel')
+    if await is_default(row):
+        raise ChannelError(DEFAULT_REFUSED)
     name = clean_name(name)
     if name == row.name:
         return row
@@ -352,6 +413,8 @@ async def delete(app, user, id: str) -> dict:
     row = await DanaChannels.get(user.id, id)
     if not row:
         raise LookupError('No such channel')
+    if await is_default(row):
+        raise ChannelError(DEFAULT_REFUSED)
     main_chat_id = await ensure_primary(app, None, user)
 
     moved, failed = await _move_workflows(user.id, row)

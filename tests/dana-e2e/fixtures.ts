@@ -238,6 +238,9 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 		mock.calls.push(`${route.request().method()} /dana/agent/primary`);
 		return json(route, { chat_id: PRIMARY });
 	});
+	await page.route('**/api/v1/dana/attention', (route) =>
+		json(route, { states: [], restore_days: 30 })
+	);
 	// Channels: stateful, so a new, renamed or deleted channel shows up in the next list.
 	await page.route(
 		(url) => url.pathname.startsWith('/api/v1/dana/channels'),
@@ -247,6 +250,18 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 			mock.calls.push(`${request.method()} ${path}`);
 			const body = request.postData() ? JSON.parse(request.postData()!) : {};
 			const id = path.split('/')[2];
+			// "Everything" is made by the server on first use; here it is answered without joining the list,
+			// so the other tests keep their channels.
+			if (path === '/channels/default')
+				return json(
+					route,
+					channel({
+						id: 'ch-default',
+						name: body.name || 'Everything',
+						chat_id: 'channel-chat-default',
+						default: true
+					})
+				);
 			if (request.method() === 'GET') return json(route, mock.channels);
 			if (request.method() === 'POST') {
 				const made = channel({

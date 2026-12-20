@@ -9,8 +9,8 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { openAgentExperience } from '$dana/lib/openPrimary';
-	import { activeExperience, experienceOptions } from '$dana/lib/stores/activeExperience';
-	import { agentEntryTarget, lastAgentDestination } from '$dana/lib/stores/phoneNav';
+	import { activeExperience } from '$dana/lib/stores/activeExperience';
+	import { agentEntryTarget } from '$dana/lib/stores/phoneNav';
 	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
@@ -20,12 +20,13 @@
 	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: initial = Array.from(name.trim())[0] ?? '';
 	$: active = $activeExperience === 'agent';
-	// Back to where the agent was left this session, else its main conversation.
-	$: href = agentEntryTarget($lastAgentDestination, $experienceOptions);
+	// The way in is always Overview.
+	$: href = agentEntryTarget();
 
 	const open = async (event: MouseEvent) => {
 		// Modified clicks keep the link's own behaviour (new tab).
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+			return;
 		event.preventDefault();
 		if (opening) return;
 		opening = true;
@@ -56,11 +57,8 @@
 			class="flex size-4 shrink-0 items-center justify-center rounded-full bg-(--dana-accent) text-[0.625rem] font-semibold text-(--dana-on-accent)"
 			aria-hidden="true"
 		>
-			{#if opening}<Spinner className="size-3" />{:else if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon
-					name="sparkle"
-					size={11}
-					strokeWidth={1.75}
-				/>{/if}
+			{#if opening}<Spinner className="size-3" />{:else if initial}<bdi dir="auto">{initial}</bdi
+				>{:else}<Icon name="sparkle" size={11} strokeWidth={1.75} />{/if}
 		</span>
 		<span class="truncate">{$i18n.t('Assistant')}</span>
 	</a>

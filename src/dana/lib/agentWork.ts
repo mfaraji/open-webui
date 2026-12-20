@@ -1,4 +1,5 @@
 // Pure helpers for the agent's Ongoing work screen and the result card in the conversation.
+import { formatDateTime, type CalendarPref } from '$dana/lib/dates';
 import type {
 	AgentWorkflow,
 	WorkflowDelivery,
@@ -50,15 +51,12 @@ export const replaceWorkflow = (items: AgentWorkflow[], updated: AgentWorkflow):
 export const secondsToDate = (seconds: number | null | undefined): Date | null =>
 	seconds ? new Date(seconds * 1000) : null;
 
-/** A short date and time in the reader's locale (fa-IR uses the Solar Hijri calendar). */
-export const formatWhen = (date: Date | null, locale: string): string => {
-	if (!date) return '';
-	try {
-		return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-	} catch {
-		return date.toLocaleString();
-	}
-};
+/**
+ * A short date and time in the reader's locale. Gregorian unless the person chose Jalali (see
+ * `$dana/lib/dates`); Persian digits in fa-IR either way.
+ */
+export const formatWhen = (date: Date | null, locale: string, calendar: CalendarPref = 'gregorian'): string =>
+	formatDateTime(date, locale, calendar);
 
 const WEEKDAY_INDEX: Record<string, number> = { mo: 1, tu: 2, we: 3, th: 4, fr: 5, sa: 6, su: 7 };
 

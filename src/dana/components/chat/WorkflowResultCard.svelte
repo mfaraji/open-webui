@@ -9,6 +9,7 @@
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { formatWhen, secondsToDate, type WorkflowResult } from '$dana/lib/agentWork';
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
+	import { calendarPref } from '$dana/lib/stores/calendar';
 
 	export let result: WorkflowResult;
 	/** The message's time, in seconds. */
@@ -23,7 +24,7 @@
 
 	$: lang = $i18n ? getActiveLocale() : 'en-US';
 	$: failed = result.status === 'error';
-	$: when = formatWhen(secondsToDate(timestamp), lang);
+	$: when = formatWhen(secondsToDate(timestamp), lang, $calendarPref);
 </script>
 
 <section
@@ -40,7 +41,8 @@
 			title={expanded ? $i18n.t('Hide result') : $i18n.t('Show result')}
 			on:click={() => dispatch('toggle')}
 		>
-			<span class="flex shrink-0 transition-transform {expanded ? '' : 'ltr:-rotate-90 rtl:rotate-90'}"
+			<span
+				class="flex shrink-0 transition-transform {expanded ? '' : 'ltr:-rotate-90 rtl:rotate-90'}"
 				><Icon name="chevron-down" size={14} strokeWidth={2} /></span
 			>
 			<Icon name="calendar" size={14} strokeWidth={1.75} />
@@ -49,8 +51,7 @@
 		<span
 			class="inline-flex items-center rounded-full border border-border px-2 py-0.5 font-medium {failed
 				? 'text-danger'
-				: 'text-(--dana-success)'}"
-			>{failed ? $i18n.t('Run failed') : $i18n.t('Run finished')}</span
+				: 'text-(--dana-success)'}">{failed ? $i18n.t('Run failed') : $i18n.t('Run finished')}</span
 		>
 		{#if when}<time class="text-muted"><bdi>{when}</bdi></time>{/if}
 		{#if result.run_chat_id}

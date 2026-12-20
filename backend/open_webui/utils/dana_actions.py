@@ -9,6 +9,7 @@ origin_key so even a crashed apply cannot create one twice.
 import json
 import hashlib
 import logging
+import re
 import time
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
@@ -331,6 +332,69 @@ async def create_proposal(
     )
 
 
+# What an external call will do, in words the card can show before anything happens. Read only from the
+# request itself (the tool's name and the arguments it will be called with); a tool this does not recognise
+# gets no summary, and the card shows the exact request instead. Recipients are never guessed.
+
+_MESSAGE_WORDS = ('mail', 'message', 'draft', 'reply', 'forward', 'email', 'post', 'chat')
+_SEND_VERBS = (('forward', 'forward'), ('reply', 'reply'), ('send', 'send'), ('post', 'send'), ('draft', 'draft'))
+_EVENT_VERBS = (('delete', 'delete'), ('cancel', 'delete'), ('respond', 'respond'), ('update', 'update'), ('create', 'create'))
+_RECIPIENT_KEYS = ('to', 'cc', 'bcc', 'recipient', 'recipients', 'attendees', 'channel', 'channel_id', 'user', 'email')
+_CONTENT_KEYS = ('subject', 'body', 'message', 'text', 'content', 'title', 'summary', 'description', 'attachments', 'files')
+_EDITABLE_MESSAGE = ('subject', 'body', 'message', 'text', 'content')
+_EDITABLE_EVENT = ('title', 'summary', 'description')
+MAX_EDIT_CHARS = 20_000
+PREVIEW_CHARS = 400
+
+
+def _names_in(value: Any, limit: int = 20) -> list[str]:
+    """Strings in an argument that may be one value, a list, or objects with an email/name."""
+    found: list[str] = []
+    if isinstance(value, str):
+        found = [part.strip() for part in value.replace(';', ',').split(',') if part.strip()]
+    elif isinstance(value, (list, tuple)):
+        for entry in value:
+            found.extend(_names_in(entry, limit))
+    elif isinstance(value, dict):
+        for key in ('email', 'address', 'name', 'id'):
+            if isinstance(value.get(key), str) and value[key].strip():
+                found.append(value[key].strip())
+                break
+    return found[:limit]
+
+
+def effects_of(tool: str, arguments: Any) -> Optional[dict]:
+    """{kind: message|calendar, verb, recipients, fields, editable} for a recognised call, else None."""
+    if not isinstance(arguments, dict):
+        return None
+    words = [w for w in re.split(r'[^a-z]+', str(tool or '').lower()) if w]
+    joined = ' '.join(words)
+    if 'event' in words or 'calendar' in words:
+        kind, verbs, editable_keys = 'calendar', _EVENT_VERBS, _EDITABLE_EVENT
+    elif any(word in joined for word in _MESSAGE_WORDS):
+        kind, verbs, editable_keys = 'message', _SEND_VERBS, _EDITABLE_MESSAGE
+    else:
+        return None
+    verb = next((name for word, name in verbs if word in words), None)
+    if verb is None:
+        return None
+    recipients: list[str] = []
+    for key in _RECIPIENT_KEYS:
+        if key in arguments:
+            recipients.extend(_names_in(arguments[key]))
+    fields = [key for key in _CONTENT_KEYS if arguments.get(key) not in (None, '', [], {})]
+    editable = [key for key in editable_keys if isinstance(arguments.get(key), str)]
+    preview = next((arguments[key] for key in ('body', 'message', 'text', 'content', 'description') if isinstance(arguments.get(key), str)), '')
+    return {
+        'kind': kind,
+        'verb': verb,
+        'recipients': list(dict.fromkeys(recipients))[:20],
+        'fields': fields,
+        'preview': preview[:PREVIEW_CHARS],
+        'editable': editable,
+    }
+
+
 async def create_integration_proposal(
     user_id: str,
     timezone: Optional[str],
@@ -363,6 +427,7 @@ async def create_integration_proposal(
             'tool': tool,
             'details': shown if len(shown) <= 2000 else shown[:2000] + ' …',
             'workflow': workflow_name,
+            'effects': effects_of(tool, arguments),
         },
         'status': 'proposed',
         'result': None,
@@ -814,6 +879,53 @@ async def resolve_item(user_id: str, proposal_id: str, item_id: str, outcome: st
         _attempt(item, 'failed', 'You said it did not happen')
     saved = await DanaProposals.save(proposal.id, user_id, items=items, status=proposal_status(items))
     await after_change(saved, applied=True)
+    return saved
+
+
+async def edit_item(user_id: str, proposal_id: str, item_id: str, changes: dict) -> DanaProposalModel:
+    """The person changes the text of a call that has not been sent yet (a subject, a message body, an event
+    title) before approving it. Only text fields the call already has, and only while the proposal is waiting:
+    what is stored here is exactly what will be sent, so the card always shows it. Nothing else can change."""
+    from open_webui.utils.json_codec import JSONCodec
+
+    if not isinstance(changes, dict) or not changes:
+        raise ProposalError('Nothing to change')
+    if not await DanaProposals.get_by_id_and_user(proposal_id, user_id):
+        raise LookupError('Proposal not found')
+    # Hold the proposal while editing so an approval on another device cannot send the old text.
+    if not await DanaProposals.claim(proposal_id, user_id, ('pending',)):
+        raise ProposalError('This proposal can no longer be edited')
+    proposal = await DanaProposals.get_by_id_and_user(proposal_id, user_id)
+    saved = None
+    try:
+        items = [dict(item) for item in proposal.items]
+        item = next((i for i in items if i['id'] == item_id), None)
+        if item is None:
+            raise LookupError('No such item')
+        if item['kind'] != INTEGRATION_CALL or item['status'] != 'proposed':
+            raise ProposalError('This change cannot be edited')
+        arguments = dict((item.get('apply') or {}).get('arguments') or {})
+        allowed = (effects_of(item['apply'].get('tool'), arguments) or {}).get('editable') or []
+        for key, value in changes.items():
+            if key not in allowed:
+                raise ProposalError(f'"{key}" cannot be edited here')
+            if not isinstance(value, str) or len(value) > MAX_EDIT_CHARS:
+                raise ProposalError(f'"{key}" must be text of at most {MAX_EDIT_CHARS} characters')
+            arguments[key] = value
+        shown = JSONCodec.dumps(arguments, ensure_ascii=False)
+        item['apply'] = {**item['apply'], 'arguments': arguments}
+        item['show'] = {
+            **item['show'],
+            'details': shown if len(shown) <= 2000 else shown[:2000] + ' …',
+            'effects': effects_of(item['apply'].get('tool'), arguments),
+        }
+        item['edited'] = True
+        items = [item if i['id'] == item_id else i for i in items]
+        saved = await DanaProposals.save(proposal_id, user_id, items=items, status='pending')
+    finally:
+        if saved is None:  # an error: give the proposal back unchanged
+            await DanaProposals.save(proposal_id, user_id, items=proposal.items, status='pending')
+    await emit(user_id, 'dana:proposal:changed', {'id': saved.id, 'chat_id': saved.chat_id})
     return saved
 
 

@@ -8,6 +8,7 @@
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
+	import { calendarPref } from '$dana/lib/stores/calendar';
 	import { localizeDigits } from '$dana/lib/utils/digits';
 	import { listWorkflowRuns, type AgentWorkflow, type WorkflowRun } from '$dana/lib/apis/dana';
 	import {
@@ -100,9 +101,13 @@
 >
 	<div class="flex items-start justify-between gap-3">
 		<div class="min-w-0">
-			<h2 class="text-sm font-medium" dir="auto"><span class="line-clamp-2">{workflow.name}</span></h2>
+			<h2 class="text-sm font-medium" dir="auto">
+				<span class="line-clamp-2">{workflow.name}</span>
+			</h2>
 			{#if workflow.objective}
-				<p class="mt-0.5 line-clamp-3 text-xs leading-5 text-muted" dir="auto">{workflow.objective}</p>
+				<p class="mt-0.5 line-clamp-3 text-xs leading-5 text-muted" dir="auto">
+					{workflow.objective}
+				</p>
 			{/if}
 		</div>
 		<span class="flex shrink-0 flex-col items-end gap-1">
@@ -112,9 +117,12 @@
 			>
 			{#if execution}
 				<span
-					class="rounded-full bg-elevated px-2 py-0.5 text-xs font-medium {EXECUTION_TONE[execution]}"
+					class="rounded-full bg-elevated px-2 py-0.5 text-xs font-medium {EXECUTION_TONE[
+						execution
+					]}"
 					data-execution-badge={execution}
-					data-running={execution === 'running' ? '' : undefined}>{$i18n.t(EXECUTION_LABEL[execution])}</span
+					data-running={execution === 'running' ? '' : undefined}
+					>{$i18n.t(EXECUTION_LABEL[execution])}</span
 				>
 			{/if}
 		</span>
@@ -148,7 +156,7 @@
 					{#if paused}
 						{$i18n.t('Paused')}
 					{:else if next}
-						<bdi>{formatWhen(next, lang)}</bdi>
+						<bdi>{formatWhen(next, lang, $calendarPref)}</bdi>
 					{:else}
 						{$i18n.t('None scheduled')}
 					{/if}
@@ -171,7 +179,12 @@
 						})}</span
 			>
 			<span class="inline-flex items-center gap-1"
-				>{$i18n.t('Review')}<Icon name="chevron-right" size={14} strokeWidth={2} directional /></span
+				>{$i18n.t('Review')}<Icon
+					name="chevron-right"
+					size={14}
+					strokeWidth={2}
+					directional
+				/></span
 			>
 		</a>
 	{/if}
@@ -181,12 +194,20 @@
 			<ul class="flex flex-col gap-2">
 				{#each runs as run (run.id)}
 					{@const delivered = deliveryState(run.delivery)}
-					<li class="flex flex-col gap-1 rounded-xl bg-elevated px-3 py-2 text-xs" data-run-id={run.id}>
+					<li
+						class="flex flex-col gap-1 rounded-xl bg-elevated px-3 py-2 text-xs"
+						data-run-id={run.id}
+					>
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-							<span class="font-medium {run.status === 'error' ? 'text-danger' : 'text-(--dana-success)'}"
+							<span
+								class="font-medium {run.status === 'error'
+									? 'text-danger'
+									: 'text-(--dana-success)'}"
 								>{run.status === 'error' ? $i18n.t('Run failed') : $i18n.t('Run finished')}</span
 							>
-							<time class="text-muted"><bdi>{formatWhen(secondsToDate(run.created_at), lang)}</bdi></time>
+							<time class="text-muted"
+								><bdi>{formatWhen(secondsToDate(run.created_at), lang, $calendarPref)}</bdi></time
+							>
 							{#if delivered === 'delivered'}
 								<span class="text-muted">· {$i18n.t('Delivered')}</span>
 							{:else if delivered === 'pending'}
@@ -214,7 +235,9 @@
 				{/each}
 			</ul>
 			{#if recentLoading}
-				<div class="flex justify-center text-muted" role="status"><Spinner className="size-4" /></div>
+				<div class="flex justify-center text-muted" role="status">
+					<Spinner className="size-4" />
+				</div>
 			{/if}
 			{#if recentError}
 				<p class="text-xs text-danger" role="alert" dir="auto">{recentError}</p>
@@ -247,7 +270,12 @@
 					/>{/if}
 				{paused ? $i18n.t('Resume') : $i18n.t('work.pause')}
 			</button>
-			<button type="button" class={buttonClass} disabled={!!busy} on:click={() => dispatch('act', 'run')}>
+			<button
+				type="button"
+				class={buttonClass}
+				disabled={!!busy}
+				on:click={() => dispatch('act', 'run')}
+			>
 				{#if busy === 'run'}<Spinner className="size-3.5" />{/if}
 				{$i18n.t('Run now')}
 			</button>
@@ -261,7 +289,12 @@
 				{$i18n.t('work.stop')}
 			</button>
 		{:else}
-			<button type="button" class={buttonClass} disabled={!!busy} on:click={() => dispatch('act', 'resume')}>
+			<button
+				type="button"
+				class={buttonClass}
+				disabled={!!busy}
+				on:click={() => dispatch('act', 'resume')}
+			>
 				{#if busy === 'resume'}<Spinner className="size-3.5" />{/if}
 				{$i18n.t('Resume')}
 			</button>

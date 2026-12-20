@@ -4,6 +4,7 @@ may reach them.
 Run inside the Open WebUI image with a throwaway DATABASE_URL (see test_dana_actions.py).
 """
 
+import asyncio
 import json
 
 import open_webui.config  # noqa: F401  (runs the migrations)
@@ -413,5 +414,53 @@ def test_work_sent_for_a_deleted_channel_reports_in_the_main_conversation():
         await dana_delegation._note_in_channel(delegation)
         notes = [m for m in (await messages_of(main)).values() if m['content'] == 'Planned.']
         assert len(notes) == 1
+
+    run(go())
+
+
+def test_the_everything_channel_is_made_once_and_kept():
+    async def go():
+        user = await new_user()
+        main = await dana_agent.ensure_primary(fake_request().app, None, user)
+        existing = await channel(user, 'Fitness')
+        app = fake_request().app
+        # Two tabs ask at the same moment: one channel, and the person's own channel is untouched.
+        first, second = await asyncio.gather(
+            dana_channels.ensure_default(app, None, user, 'Everything'), dana_channels.ensure_default(app, None, user)
+        )
+        assert first.id == second.id and first.name == 'Everything'
+        rows = await dana_channels.channels(user.id)
+        assert [r.name for r in rows] == ['Fitness', 'Everything'] and rows[0].id == existing.id
+        chat = await Chats.get_chat_by_id_and_user_id(first.chat_id, user.id)
+        assert chat.chat['meta']['dana'] == {'channel': True, 'default': True}
+        # Asking again later (a reload) returns the same one, even after archiving it.
+        await dana_channels.set_archived(user, first.id, True)
+        assert (await dana_channels.ensure_default(app, None, user)).id == first.id
+        assert len(await dana_channels.channels(user.id)) == 2
+        views = await dana_channels.views(user.id)
+        assert {v['name']: v['default'] for v in views} == {'Fitness': False, 'Everything': True}
+        # It cannot be deleted or renamed; archiving is how it is put away.
+        with pytest.raises(dana_channels.ChannelError):
+            await dana_channels.delete(app, user, first.id)
+        with pytest.raises(dana_channels.ChannelError):
+            await dana_channels.rename(user, first.id, 'Other')
+        assert main  # the main conversation is unaffected
+
+    run(go())
+
+
+def test_the_everything_channel_uses_the_given_name_and_never_clashes_with_a_persons_own():
+    async def go():
+        app = fake_request().app
+        user = await new_user()
+        made = await dana_channels.ensure_default(app, None, user, '  #همه‌چیز ')
+        assert made.name == 'همه‌چیز'
+        other = await new_user()
+        theirs = await channel(other, 'Everything')  # they already made one with that name
+        ours = await dana_channels.ensure_default(app, None, other, 'Everything')
+        assert ours.id != theirs.id and theirs.name == 'Everything' and ours.name == 'Everything (Dana)'
+        assert (await dana_channels.get(other.id, theirs.id)).name == 'Everything'
+        # Another person's channel list is never involved.
+        assert await dana_channels.get(user.id, ours.id) is None
 
     run(go())

@@ -19,7 +19,7 @@ from open_webui.models.dana import (
     DanaTasks,
 )
 from open_webui.models.users import UserModel
-from open_webui.utils import dana_actions, dana_agent, dana_delegation, dana_memory
+from open_webui.utils import dana_actions, dana_agent, dana_attention, dana_delegation, dana_memory
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from pydantic import BaseModel, Field
 
@@ -119,6 +119,21 @@ async def resolve_proposal_item(id: str, item_id: str, form: ResolveForm, user: 
         raise HTTPException(409, str(e))
 
 
+class EditItemForm(BaseModel):
+    # Text fields to change on a call that has not been sent: {"body": "..."}; the server decides which are allowed.
+    arguments: dict[str, str] = Field(..., max_length=10)
+
+
+@router.post('/proposals/{id}/items/{item_id}/edit', response_model=DanaProposalModel)
+async def edit_proposal_item(id: str, item_id: str, form: EditItemForm, user: UserModel = Depends(get_verified_user)):
+    try:
+        return await dana_actions.edit_item(user.id, id, item_id, form.arguments)
+    except LookupError:
+        raise HTTPException(404, 'Not found')
+    except dana_actions.ProposalError as e:
+        raise HTTPException(409, str(e))
+
+
 @router.post('/proposals/{id}/reject', response_model=DanaProposalModel)
 async def reject_proposal(id: str, user: UserModel = Depends(get_verified_user)):
     try:
@@ -127,6 +142,60 @@ async def reject_proposal(id: str, user: UserModel = Depends(get_verified_user))
         raise HTTPException(404, 'Proposal not found')
     except dana_actions.ProposalError as e:
         raise HTTPException(409, str(e))
+
+
+# Needs attention: what the person snoozed or dismissed. The items themselves are proposals, workflow runs
+# and inbox notices; this only remembers what was done with them.
+
+
+class AttentionSnoozeForm(BaseModel):
+    item_key: str = Field(..., min_length=3, max_length=dana_attention.MAX_KEY)
+    preset: str = Field(..., max_length=40)
+
+
+class AttentionItemForm(BaseModel):
+    item_key: str = Field(..., min_length=3, max_length=dana_attention.MAX_KEY)
+
+
+def _attention_call_error(e: Exception):
+    if isinstance(e, LookupError):
+        return HTTPException(404, 'Not found')
+    return HTTPException(400, str(e))
+
+
+@router.get('/attention')
+async def attention_states(user: UserModel = Depends(get_verified_user)):
+    return {'states': await dana_attention.states(user.id), 'restore_days': dana_attention.RESTORE_DAYS}
+
+
+@router.post('/attention/snooze')
+async def snooze_attention(form: AttentionSnoozeForm, user: UserModel = Depends(get_verified_user)):
+    try:
+        row = await dana_attention.snooze(user.id, form.item_key, form.preset, user.timezone)
+    except (LookupError, dana_attention.AttentionError) as e:
+        raise _attention_call_error(e)
+    await dana_actions.emit(user.id, 'dana:attention:changed')
+    return {'item_key': row.item_key, 'state': row.state, 'until': row.until}
+
+
+@router.post('/attention/dismiss')
+async def dismiss_attention(form: AttentionItemForm, user: UserModel = Depends(get_verified_user)):
+    try:
+        row = await dana_attention.dismiss(user.id, form.item_key)
+    except (LookupError, dana_attention.AttentionError) as e:
+        raise _attention_call_error(e)
+    await dana_actions.emit(user.id, 'dana:attention:changed')
+    return {'item_key': row.item_key, 'state': row.state, 'until': None}
+
+
+@router.post('/attention/restore')
+async def restore_attention(form: AttentionItemForm, user: UserModel = Depends(get_verified_user)):
+    try:
+        await dana_attention.restore(user.id, form.item_key)
+    except dana_attention.AttentionError as e:
+        raise _attention_call_error(e)
+    await dana_actions.emit(user.id, 'dana:attention:changed')
+    return {'item_key': form.item_key, 'state': None}
 
 
 # Send to Dana / Continue with Dana
@@ -140,6 +209,14 @@ class DelegationForm(BaseModel):
     instruction: str = Field(..., min_length=1, max_length=dana_delegation.MAX_INSTRUCTION)
     # One of the person's channels to report the outcome in; none: the work stays in its own linked chat.
     channel_id: Optional[str] = Field(default=None, max_length=200)
+    # The summary the person reviewed (see /delegations/summary); none: the plain handoff.
+    summary: Optional[dict] = None
+
+
+class SummaryForm(BaseModel):
+    source_chat_id: str = Field(..., min_length=1, max_length=200)
+    source_message_id: str = Field(..., min_length=1, max_length=200)
+    scope: str = Field(..., max_length=20)
 
 
 class DelegationView(BaseModel):
@@ -190,6 +267,15 @@ async def create_delegation(request: Request, form: DelegationForm, user: UserMo
     except (LookupError, dana_delegation.DelegationError) as e:
         _delegation_error(e)
     return _view(delegation)
+
+
+@router.post('/delegations/summary')
+async def draft_delegation_summary(request: Request, form: SummaryForm, user: UserModel = Depends(get_verified_user)):
+    """A draft summary of the conversation to hand over, for the person to read and edit. Creates nothing."""
+    try:
+        return await dana_delegation.summarize(request.app, request, user, **form.model_dump())
+    except (LookupError, dana_delegation.DelegationError) as e:
+        _delegation_error(e)
 
 
 @router.get('/delegations', response_model=list[DelegationView])
@@ -539,6 +625,11 @@ class ChannelForm(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
 
 
+class DefaultChannelForm(BaseModel):
+    # The name to give it when it is first made (the app sends it in the person's language).
+    name: Optional[str] = Field(default=None, max_length=200)
+
+
 class ChannelUpdateForm(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     archived: Optional[bool] = None
@@ -560,6 +651,15 @@ async def list_channels(user: UserModel = Depends(get_verified_user)):
     from open_webui.utils import dana_channels
 
     return await dana_channels.views(user.id)
+
+
+@router.post('/channels/default')
+async def ensure_default_channel(request: Request, form: DefaultChannelForm, user: UserModel = Depends(get_verified_user)):
+    """The "Everything" channel, made on first use and the same one every time after."""
+    from open_webui.utils import dana_channels
+
+    row = await _channel_call(dana_channels.ensure_default, request.app, request, user, form.name)
+    return await dana_channels.channel_view(user.id, row)
 
 
 @router.post('/channels')

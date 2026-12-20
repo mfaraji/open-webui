@@ -92,9 +92,10 @@ describe('times', () => {
 		expect(formatDay('', 'en-US')).toBeNull();
 	});
 
-	it('formats a date and time, Solar Hijri in Persian', () => {
+	it('formats a date and time: Gregorian by default (Persian digits in fa-IR), Solar Hijri when chosen', () => {
 		const date = new Date(Date.UTC(2026, 2, 21, 12, 0));
-		expect(formatWhen(date, 'fa-IR')).toContain('۱۴۰۵');
+		expect(formatWhen(date, 'fa-IR')).toContain('۲۰۲۶');
+		expect(formatWhen(date, 'fa-IR', 'persian')).toContain('۱۴۰۵');
 		expect(formatWhen(null, 'en-US')).toBe('');
 	});
 });
@@ -106,7 +107,9 @@ describe('scheduleText', () => {
 
 	it('writes daily, hourly and monthly schedules', () => {
 		expect(scheduleText({ type: 'daily', at: '08:00' }, 'en-US', t)).toBe('Every day at 8:00 AM');
-		expect(scheduleText({ type: 'daily', interval: 2, at: '09:00' }, 'en-US', t)).toBe('Every 2 days at 9:00 AM');
+		expect(scheduleText({ type: 'daily', interval: 2, at: '09:00' }, 'en-US', t)).toBe(
+			'Every 2 days at 9:00 AM'
+		);
 		expect(scheduleText({ type: 'hourly' }, 'en-US', t)).toBe('Every hour');
 		expect(scheduleText({ type: 'hourly', interval: 3 }, 'en-US', t)).toBe('Every 3 hours');
 		expect(scheduleText({ type: 'monthly', day_of_month: 5, at: '10:00' }, 'en-US', t)).toBe(
@@ -118,7 +121,9 @@ describe('scheduleText', () => {
 		expect(scheduleText({ type: 'weekly', days: ['sa', 'mo'], at: '09:00' }, 'en-US', t)).toBe(
 			'Every Saturday and Monday at 9:00 AM'
 		);
-		expect(scheduleText({ type: 'weekly', days: ['sa'], at: '09:00' }, 'fa-IR', t)).toContain('شنبه');
+		expect(scheduleText({ type: 'weekly', days: ['sa'], at: '09:00' }, 'fa-IR', t)).toContain(
+			'شنبه'
+		);
 		expect(scheduleText({ type: 'weekly', at: '09:00' }, 'en-US', t)).toBe('Every week at 9:00 AM');
 	});
 
@@ -204,7 +209,15 @@ describe('workflowResultOf', () => {
 });
 
 describe('executionStatus', () => {
-	const ok = { id: 'r', status: 'success' as const, error: null, chat_id: null, created_at: 1, summary: '', delivery: null };
+	const ok = {
+		id: 'r',
+		status: 'success' as const,
+		error: null,
+		chat_id: null,
+		created_at: 1,
+		summary: '',
+		delivery: null
+	};
 	it('is scheduled for an active workflow with a next run', () => {
 		expect(executionStatus(wf({ next_run_at: 100 }))).toBe('scheduled');
 		expect(executionStatus(wf({ next_run_at: 100, last_run: ok }))).toBe('scheduled');
@@ -214,14 +227,20 @@ describe('executionStatus', () => {
 	});
 	it('is completed when the last run succeeded and nothing is scheduled', () => {
 		expect(executionStatus(wf({ status: 'ended', last_run: ok }))).toBe('completed');
-		expect(executionStatus(wf({ status: 'paused', next_run_at: null, last_run: ok }))).toBe('completed');
+		expect(executionStatus(wf({ status: 'paused', next_run_at: null, last_run: ok }))).toBe(
+			'completed'
+		);
 	});
 	it('is failed after a failed run', () => {
 		expect(executionStatus(wf({ failing: true, next_run_at: 100 }))).toBe('failed');
 	});
 	it('never looks completed or scheduled while an approval waits', () => {
-		expect(executionStatus(wf({ status: 'ended', last_run: ok, approvals_waiting: 1 }))).toBe('awaiting_approval');
-		expect(executionStatus(wf({ next_run_at: 100, last_run: ok, approvals_waiting: 2, running: true }))).toBe('awaiting_approval');
+		expect(executionStatus(wf({ status: 'ended', last_run: ok, approvals_waiting: 1 }))).toBe(
+			'awaiting_approval'
+		);
+		expect(
+			executionStatus(wf({ next_run_at: 100, last_run: ok, approvals_waiting: 2, running: true }))
+		).toBe('awaiting_approval');
 	});
 	it('says nothing for a workflow that never ran and is not scheduled', () => {
 		expect(executionStatus(wf({}))).toBeNull();

@@ -16,13 +16,7 @@
 	import { goto } from '$app/navigation';
 	import { openAgentExperience } from '$dana/lib/openPrimary';
 	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
-	import { experienceOptions } from '$dana/lib/stores/activeExperience';
-	import {
-		agentEntryTarget,
-		chatTabTarget,
-		lastAgentDestination,
-		lastRegularChat
-	} from '$dana/lib/stores/phoneNav';
+	import { agentEntryTarget, chatTabTarget, lastRegularChat } from '$dana/lib/stores/phoneNav';
 
 	/** The collapsed rail: icons with tooltips instead of rows. */
 	export let rail = false;
@@ -38,7 +32,7 @@
 	// Chat's entry returns to the conversation last read in it.
 	$: chatHref = chatTabTarget('agent', $lastRegularChat);
 	$: inAgent = mode === 'agent';
-	$: agentHref = agentEntryTarget($lastAgentDestination, $experienceOptions);
+	$: agentHref = agentEntryTarget();
 
 	const railButton = (current: boolean) =>
 		`flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition ${
@@ -50,14 +44,16 @@
 	// In the agent, Chat leads back to where it was left; a plain click also closes the phone drawer.
 	const backToChat = (event: MouseEvent) => {
 		event.stopPropagation();
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+			return;
 		event.preventDefault();
 		if ($mobile) showSidebar.set(false);
 		void goto(chatHref);
 	};
 
 	const openAgent = async (event: MouseEvent) => {
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+			return;
 		event.preventDefault();
 		event.stopPropagation();
 		try {
@@ -69,7 +65,12 @@
 </script>
 
 {#if rail}
-	<div class="flex flex-col items-center" id="dana-destinations-rail" role="group" aria-label={$i18n.t('Main sections')}>
+	<div
+		class="flex flex-col items-center"
+		id="dana-destinations-rail"
+		role="group"
+		aria-label={$i18n.t('Main sections')}
+	>
 		<Tooltip content={$i18n.t('Chat')} placement="right">
 			<a
 				href={chatHref}
@@ -99,7 +100,10 @@
 							class="flex size-[18px] items-center justify-center rounded-full bg-(--dana-accent) text-[0.625rem] font-semibold text-(--dana-on-accent)"
 							aria-hidden="true"
 						>
-							{#if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon name="sparkle" size={12} />{/if}
+							{#if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon
+									name="sparkle"
+									size={12}
+								/>{/if}
 						</span>
 					</span>
 				</a>

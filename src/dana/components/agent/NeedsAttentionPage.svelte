@@ -17,11 +17,15 @@
 	import AgentPageShell from '$dana/components/agent/AgentPageShell.svelte';
 	import AgentUnavailable from '$dana/components/agent/AgentUnavailable.svelte';
 	import ProposalCard from '$dana/components/chat/ProposalCard.svelte';
+	import AttentionActions from '$dana/components/agent/AttentionActions.svelte';
 	import { actOnWorkflow, type AgentWorkflow } from '$dana/lib/apis/dana';
-	import { formatWhen, secondsToDate } from '$dana/lib/agentWork';
+	import { secondsToDate } from '$dana/lib/agentWork';
+	import { formatDateTime, formatSnoozeEnd } from '$dana/lib/dates';
+	import { calendarPref } from '$dana/lib/stores/calendar';
 	import {
 		approvalCategoryLabel,
 		attentionOrigin,
+		itemKey,
 		type AttentionItem,
 		type NoticeLike
 	} from '$dana/lib/attention';
@@ -32,8 +36,10 @@
 		attentionCount,
 		attentionItems,
 		attentionState,
-		dismissNotice,
+		dismissedItems,
 		refreshAttention,
+		restoreItem,
+		snoozedItems,
 		watchAttention
 	} from '$dana/lib/stores/attention';
 	import { localizeDigits } from '$dana/lib/utils/digits';
@@ -61,14 +67,23 @@
 		const fresh = approvals.filter((item) => !known.has(item.proposal.id));
 		if (fresh.length) seen = [...seen, ...fresh];
 	}
-	$: shownApprovals = seen.map((entry) => approvals.find((item) => item.proposal.id === entry.proposal.id) ?? entry);
+	$: shownApprovals = seen.map(
+		(entry) => approvals.find((item) => item.proposal.id === entry.proposal.id) ?? entry
+	);
 	$: failed = $attentionItems.filter(
-		(item): item is Extract<AttentionItem, { type: 'workflow_failed' }> => item.type === 'workflow_failed'
+		(item): item is Extract<AttentionItem, { type: 'workflow_failed' }> =>
+			item.type === 'workflow_failed'
 	);
 	$: notices = $attentionItems.filter(
 		(item): item is Extract<AttentionItem, { type: 'notice' }> => item.type === 'notice'
 	);
-	$: empty = loaded && !failedToLoad && !errors.workflows && !shownApprovals.length && !failed.length && !notices.length;
+	$: empty =
+		loaded &&
+		!failedToLoad &&
+		!errors.workflows &&
+		!shownApprovals.length &&
+		!failed.length &&
+		!notices.length;
 
 	let stopWatching = () => {};
 	$: {
@@ -79,7 +94,10 @@
 	onDestroy(() => stopWatching());
 
 	// Bring the approval a link pointed at into view (`/agent/attention?proposal=<id>`).
-	$: if (highlight && loaded) void tick().then(() => document.getElementById(`attention-${highlight}`)?.scrollIntoView({ block: 'center' }));
+	$: if (highlight && loaded)
+		void tick().then(() =>
+			document.getElementById(`attention-${highlight}`)?.scrollIntoView({ block: 'center' })
+		);
 
 	const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -89,7 +107,8 @@
 		try {
 			const key = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 			const result = await actOnWorkflow(danaToken(), workflow.id, 'run', key);
-			if (result.already_running) toast.info(tr('“{{workflow}}” is already running.', { workflow: workflow.name }));
+			if (result.already_running)
+				toast.info(tr('“{{workflow}}” is already running.', { workflow: workflow.name }));
 			else toast.success(tr('{{name}} started “{{workflow}}”.', { name, workflow: workflow.name }));
 			setTimeout(() => void refreshAttention(), 1500);
 		} catch (error) {
@@ -99,29 +118,50 @@
 		}
 	};
 
-	const dismiss = async (notice: NoticeLike) => {
-		if (busy[notice.id]) return;
-		busy = { ...busy, [notice.id]: 'dismiss' };
+	const restore = async (item: AttentionItem) => {
+		const key = itemKey(item);
+		if (busy[key]) return;
+		busy = { ...busy, [key]: 'restore' };
 		try {
-			await dismissNotice(notice.id);
+			await restoreItem(item);
 		} catch (error) {
 			toast.error(message(error));
 		} finally {
-			busy = Object.fromEntries(Object.entries(busy).filter(([id]) => id !== notice.id));
+			busy = Object.fromEntries(Object.entries(busy).filter(([id]) => id !== key));
 		}
 	};
 
+	/** A one-line name for an item set aside. */
+	const titleOf = (item: AttentionItem): string =>
+		item.type === 'approval'
+			? item.proposal.title
+			: item.type === 'workflow_failed'
+				? item.workflow.name
+				: noticeText(item.notice);
+
 	const noticeText = (notice: NoticeLike): string => {
-		const key = danaInboxKey({ event_type: notice.event_type, title: notice.title, data: notice.data as never });
+		const key = danaInboxKey({
+			event_type: notice.event_type,
+			title: notice.title,
+			data: notice.data as never
+		});
 		const label = inboxLabels[key];
 		return label
-			? tr(label, danaInboxParams({ event_type: notice.event_type, title: notice.title, data: notice.data as never }, lang))
+			? tr(
+					label,
+					danaInboxParams(
+						{ event_type: notice.event_type, title: notice.title, data: notice.data as never },
+						lang
+					)
+				)
 			: (notice.title ?? '');
 	};
 
-	const noticeWhen = (notice: NoticeLike) => {
+	$: noticeWhen = (notice: NoticeLike) => {
 		const value = Number(notice.created_at);
-		return Number.isFinite(value) && value > 0 ? formatWhen(new Date(Math.floor(value / 1e6)), lang) : '';
+		return Number.isFinite(value) && value > 0
+			? formatDateTime(new Date(Math.floor(value / 1e6)), lang, $calendarPref)
+			: '';
 	};
 
 	const linkClass =
@@ -136,7 +176,10 @@
 		<AgentUnavailable />
 	{:else}
 		<p class="px-1 text-xs leading-5 text-muted">
-			{tr('Changes {{name}} proposes and problems that need you. Nothing is changed until you approve it.', { name })}
+			{tr(
+				'Changes {{name}} proposes and problems that need you. Nothing is changed until you approve it.',
+				{ name }
+			)}
 		</p>
 
 		{#if !loaded}
@@ -146,9 +189,14 @@
 		{/if}
 
 		{#if loaded && failedToLoad}
-			<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3" role="alert">
+			<div
+				class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3"
+				role="alert"
+			>
 				<p class="min-w-0 text-sm text-danger" dir="auto">{errors.proposals}</p>
-				<button type="button" class={buttonClass} on:click={() => refreshAttention()}>{tr('Retry')}</button>
+				<button type="button" class={buttonClass} on:click={() => refreshAttention()}
+					>{tr('Retry')}</button
+				>
 			</div>
 		{/if}
 
@@ -159,7 +207,10 @@
 		{/if}
 
 		{#if empty}
-			<div class="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-10 text-center" data-empty="attention">
+			<div
+				class="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-10 text-center"
+				data-empty="attention"
+			>
 				<span class="text-(--dana-success)"><Icon name="check" size={28} strokeWidth={1.5} /></span>
 				<p class="text-sm font-medium">{tr('You are all caught up')}</p>
 				<p class="max-w-xs text-xs leading-5 text-muted" dir="auto">
@@ -179,7 +230,9 @@
 						{@const origin = attentionOrigin(item)}
 						<li
 							id="attention-{item.proposal.id}"
-							class="flex flex-col gap-1.5 rounded-xl {highlight === item.proposal.id ? 'ring-2 ring-(--dana-accent)' : ''}"
+							class="flex flex-col gap-1.5 rounded-xl {highlight === item.proposal.id
+								? 'ring-2 ring-(--dana-accent)'
+								: ''}"
 							data-attention="approval"
 						>
 							<div class="flex flex-wrap items-center justify-between gap-x-3 px-1">
@@ -192,6 +245,7 @@
 								{/if}
 							</div>
 							<ProposalCard proposalId={item.proposal.id} />
+							<AttentionActions {item} />
 						</li>
 					{/each}
 				</ul>
@@ -207,20 +261,40 @@
 					{#each failed as item (item.id)}
 						{@const workflow = item.workflow}
 						{@const origin = attentionOrigin(item)}
-						<li class="flex flex-col gap-2 rounded-xl border border-border bg-surface px-4 py-3" data-attention="workflow_failed">
+						<li
+							class="flex flex-col gap-2 rounded-xl border border-border bg-surface px-4 py-3"
+							data-attention="workflow_failed"
+						>
 							<div class="flex items-start justify-between gap-3">
 								<div class="min-w-0">
-									<p class="text-sm font-medium" dir="auto"><bdi class="line-clamp-2">{workflow.name}</bdi></p>
+									<p class="text-sm font-medium" dir="auto">
+										<bdi class="line-clamp-2">{workflow.name}</bdi>
+									</p>
 									{#if workflow.last_run?.error}
-										<p class="mt-0.5 line-clamp-3 text-xs leading-5 text-danger" dir="auto">{workflow.last_run.error}</p>
+										<p class="mt-0.5 line-clamp-3 text-xs leading-5 text-danger" dir="auto">
+											{workflow.last_run.error}
+										</p>
 									{/if}
 								</div>
 								{#if workflow.last_run}
-									<time class="shrink-0 text-xs text-muted"><bdi>{formatWhen(secondsToDate(workflow.last_run.created_at), lang)}</bdi></time>
+									<time class="shrink-0 text-xs text-muted"
+										><bdi
+											>{formatDateTime(
+												secondsToDate(workflow.last_run.created_at),
+												lang,
+												$calendarPref
+											)}</bdi
+										></time
+									>
 								{/if}
 							</div>
 							<div class="flex flex-wrap items-center gap-2">
-								<button type="button" class={buttonClass} disabled={!!busy[workflow.id]} on:click={() => runAgain(workflow)}>
+								<button
+									type="button"
+									class={buttonClass}
+									disabled={!!busy[workflow.id]}
+									on:click={() => runAgain(workflow)}
+								>
 									{#if busy[workflow.id]}<Spinner className="size-3.5" />{/if}
 									{tr('Run again')}
 								</button>
@@ -229,6 +303,7 @@
 									<a href={origin.href} class={linkClass}>{tr('Open full result')}</a>
 								{/if}
 							</div>
+							<AttentionActions {item} flush />
 						</li>
 					{/each}
 				</ul>
@@ -244,26 +319,92 @@
 					{#each notices as item (item.id)}
 						{@const notice = item.notice}
 						{@const origin = attentionOrigin(item)}
-						<li class="flex flex-col gap-1.5 rounded-xl border border-border bg-surface px-4 py-3" data-attention="notice">
+						<li
+							class="flex flex-col gap-1.5 rounded-xl border border-border bg-surface px-4 py-3"
+							data-attention="notice"
+						>
 							<p class="text-sm" dir="auto">{noticeText(notice)}</p>
 							{#if notice.preview}
 								<p class="line-clamp-2 text-xs leading-5 text-muted" dir="auto">{notice.preview}</p>
 							{/if}
 							<div class="flex flex-wrap items-center gap-2">
-								{#if noticeWhen(notice)}<time class="text-xs text-muted"><bdi>{noticeWhen(notice)}</bdi></time>{/if}
+								{#if noticeWhen(notice)}<time class="text-xs text-muted"
+										><bdi>{noticeWhen(notice)}</bdi></time
+									>{/if}
 								{#if origin}
 									<a href={origin.href} class={linkClass}>{tr('Open conversation')}</a>
 								{/if}
-								<button
-									type="button"
-									class="{buttonClass} ms-auto"
-									disabled={!!busy[notice.id]}
-									on:click={() => dismiss(notice)}
-								>
-									{#if busy[notice.id]}<Spinner className="size-3.5" />{/if}
-									{tr('Dismiss')}
-								</button>
 							</div>
+							<AttentionActions {item} flush />
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
+		{#if $snoozedItems.length}
+			<section class="flex flex-col gap-2" aria-labelledby="attention-snoozed">
+				<h2 id="attention-snoozed" class={headingClass}>
+					{tr('Snoozed')} <bdi>{localizeDigits($snoozedItems.length, lang)}</bdi>
+				</h2>
+				<ul class="flex flex-col gap-1" data-section="snoozed">
+					{#each $snoozedItems as entry (itemKey(entry.item))}
+						<li
+							class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-border px-4 py-2.5"
+						>
+							<div class="min-w-0">
+								<p class="line-clamp-1 text-sm" dir="auto"><bdi>{titleOf(entry.item)}</bdi></p>
+								<p class="text-xs text-muted">
+									{tr('Returns {{when}}', {
+										when: formatSnoozeEnd(
+											new Date(Math.floor(entry.until / 1e6)),
+											new Date(),
+											lang,
+											$calendarPref
+										)
+									})}
+								</p>
+							</div>
+							<button
+								type="button"
+								class={buttonClass}
+								disabled={!!busy[itemKey(entry.item)]}
+								on:click={() => restore(entry.item)}
+							>
+								{tr('Bring back now')}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
+		{#if $dismissedItems.length}
+			<section class="flex flex-col gap-2" aria-labelledby="attention-dismissed">
+				<h2 id="attention-dismissed" class={headingClass}>
+					{tr('Dismissed')} <bdi>{localizeDigits($dismissedItems.length, lang)}</bdi>
+				</h2>
+				<p class="px-1 text-xs leading-5 text-muted">
+					{tr('You can restore a dismissed item for {{n}} days.', {
+						n: localizeDigits($attentionState.restoreDays, lang)
+					})}
+				</p>
+				<ul class="flex flex-col gap-1" data-section="dismissed">
+					{#each $dismissedItems as item (itemKey(item))}
+						<li
+							class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-border px-4 py-2.5"
+						>
+							<p class="line-clamp-1 min-w-0 text-sm text-muted" dir="auto">
+								<bdi>{titleOf(item)}</bdi>
+							</p>
+							<button
+								type="button"
+								class={buttonClass}
+								disabled={!!busy[itemKey(item)]}
+								on:click={() => restore(item)}
+							>
+								{tr('Restore')}
+							</button>
 						</li>
 					{/each}
 				</ul>

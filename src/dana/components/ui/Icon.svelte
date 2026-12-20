@@ -62,9 +62,11 @@
 		doc: '<path d="M6 3h9l4 4v14H6Z"/><path d="M14 3v5h5"/>',
 		workspace:
 			'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/>',
-		sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+		sliders:
+			'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
 		chat: '<path d="M12 4a8 8 0 0 0-7 11.9L4 20l4.2-1A8 8 0 1 0 12 4Z"/>',
-		'chat-dotted': '<path d="M12 4a8 8 0 0 0-7 11.9L4 20l4.2-1A8 8 0 1 0 12 4Z" stroke-dasharray="3 3"/>',
+		'chat-dotted':
+			'<path d="M12 4a8 8 0 0 0-7 11.9L4 20l4.2-1A8 8 0 1 0 12 4Z" stroke-dasharray="3 3"/>',
 		calendar:
 			'<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
 		tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
@@ -76,6 +78,7 @@
 			'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
 		inbox:
 			'<path d="M4 13 6.5 5.6A2 2 0 0 1 8.4 4.2h7.2a2 2 0 0 1 1.9 1.4L20 13"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-4.5a2.5 2.5 0 0 1-5 0Z"/>',
+		clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 		hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
 		memory: brain,
 		'memory-off': `${brain}<path d="M4 4l16 16"/>`

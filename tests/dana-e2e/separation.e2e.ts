@@ -41,7 +41,7 @@ const expectAgentSidebarOnly = async (page: Page) => {
 	const nav = agentNav(page);
 	await expect(nav).toBeVisible();
 	for (const name of [
-		'Overview',
+		'Today',
 		'Conversation',
 		'Needs attention',
 		'Fitness',
@@ -80,7 +80,13 @@ test.describe('desktop: two experiences', () => {
 		await agentNav(page).getByRole('link', { name: 'Fitness' }).click();
 		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
 		await expectAgentSidebarOnly(page);
-		for (const href of ['/agent/attention', '/agent/work', '/tasks', '/agent/memory', '/agent/settings']) {
+		for (const href of [
+			'/agent/attention',
+			'/agent/work',
+			'/tasks',
+			'/agent/memory',
+			'/agent/settings'
+		]) {
 			await agentNav(page).locator(`a[href="${href}"]`).click();
 			await expect(page).toHaveURL(new RegExp(`${href}$`));
 			await expectAgentSidebarOnly(page);
@@ -100,7 +106,7 @@ test.describe('desktop: two experiences', () => {
 			.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
 		expect(labels).toEqual([
 			'Chat',
-			'Overview',
+			'Today',
 			'Conversation',
 			'Needs attention',
 			'Ongoing work',
@@ -131,10 +137,10 @@ test.describe('desktop: two experiences', () => {
 		await expect(collapsed.getByRole('link', { name: 'New chat' })).toBeVisible();
 	});
 
-	test('switching returns to the last place in each experience', async ({ page }) => {
+	test('Chat returns to its last place; the assistant always opens on Today', async ({ page }) => {
 		await open(page, `/c/${REGULAR}`);
 		await expect(page.getByText('Try Isfahan in May.')).toBeVisible();
-		// The first switch opens Overview.
+		// The first switch opens Today.
 		await page.locator('#dana-agent-shortcut a').click();
 		await expect(page).toHaveURL(/\/agent$/);
 		await page.locator('#dana-main-conversation').click();
@@ -142,20 +148,20 @@ test.describe('desktop: two experiences', () => {
 		await agentNav(page).getByRole('link', { name: 'Fitness' }).click();
 		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
 
-		// Chat returns to the chat that was open, the agent to the channel.
+		// Chat returns to the chat that was open; the way into the assistant is always Today.
 		await agentNav(page).locator('#dana-back-to-chat').click();
 		await expect(page).toHaveURL(new RegExp(`/c/${REGULAR}$`));
 		await expect(page.getByText('Try Isfahan in May.')).toBeVisible();
-		await expect(page.locator('#dana-agent-shortcut a')).toHaveAttribute('href', `/c/${FITNESS}`);
+		await expect(page.locator('#dana-agent-shortcut a')).toHaveAttribute('href', '/agent');
 		await page.locator('#dana-agent-shortcut a').click();
-		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
+		await expect(page).toHaveURL(/\/agent$/);
 
-		// A page counts as a place too.
+		// A page does not change the way in.
 		await agentNav(page).locator('a[href="/agent/memory"]').click();
 		await agentNav(page).locator('#dana-back-to-chat').click();
 		await expect(page).toHaveURL(new RegExp(`/c/${REGULAR}$`));
 		await page.locator('#dana-agent-shortcut a').click();
-		await expect(page).toHaveURL(/\/agent\/memory$/);
+		await expect(page).toHaveURL(/\/agent$/);
 	});
 
 	test('a link to work sent to the agent opens in the agent before the chat has loaded', async ({

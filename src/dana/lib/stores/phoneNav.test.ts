@@ -264,18 +264,7 @@ describe('settledExperience', () => {
 });
 
 describe('agentEntryTarget', () => {
-	it('lands on Overview when the assistant has not been used this session', () => {
-		expect(agentEntryTarget(null)).toBe('/agent');
-		expect(agentEntryTarget(undefined)).toBe('/agent');
-	});
-
-	it('returns to where the assistant was left', () => {
-		expect(agentEntryTarget('/agent/attention')).toBe('/agent/attention');
-		expect(agentEntryTarget('/tasks')).toBe('/tasks');
-		expect(agentEntryTarget('/c/main', { primaryChatId: 'main' })).toBe('/c/main');
-	});
-
-	it('does not return to a conversation that is no longer known to be the assistant’s', () => {
-		expect(agentEntryTarget('/c/other', { primaryChatId: 'main' })).toBe('/agent');
+	it('always lands on Overview, wherever the assistant was left', () => {
+		expect(agentEntryTarget()).toBe('/agent');
 	});
 });

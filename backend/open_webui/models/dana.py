@@ -998,3 +998,103 @@ class DanaChannelsTable:
 
 
 DanaChannels = DanaChannelsTable()
+
+
+class DanaAttentionState(Base):
+    """What a person did with an item in Needs attention: snoozed until a time, or dismissed (restorable for
+    RESTORE_WINDOW). The item itself stays where it lives (a proposal, a workflow run, a notice); "resolved"
+    is never stored here, it is whatever the source says. `item_key` is `<kind>:<id>`."""
+
+    __tablename__ = 'dana_attention_state'
+
+    id = Column(Text, primary_key=True)
+    user_id = Column(Text, nullable=False, index=True)
+    item_key = Column(Text, nullable=False)
+    state = Column(Text, nullable=False)  # snoozed | dismissed
+    until = Column(BigInteger, nullable=True)  # ns; snoozed only
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+    __table_args__ = (UniqueConstraint('user_id', 'item_key', name='uq_dana_attention_state_item'),)
+
+
+class DanaAttentionStateModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    item_key: str
+    state: str
+    until: Optional[int] = None
+    created_at: int
+    updated_at: int
+
+
+class DanaAttentionStatesTable:
+    async def list(self, user_id: str, db: Optional[AsyncSession] = None) -> list[DanaAttentionStateModel]:
+        async with get_async_db_context(db) as db:
+            rows = (
+                await db.execute(select(DanaAttentionState).where(DanaAttentionState.user_id == user_id))
+            ).scalars()
+            return [DanaAttentionStateModel.model_validate(row) for row in rows]
+
+    async def put(
+        self, user_id: str, item_key: str, state: str, until: Optional[int] = None, db: Optional[AsyncSession] = None
+    ) -> DanaAttentionStateModel:
+        """Sets the state of one item, replacing an earlier one (one row per person and item)."""
+        now = _now()
+        async with get_async_db_context(db) as db:
+            row = await db.scalar(
+                select(DanaAttentionState).where(
+                    DanaAttentionState.user_id == user_id, DanaAttentionState.item_key == item_key
+                )
+            )
+            if row is None:
+                row = DanaAttentionState(
+                    id=str(uuid4()), user_id=user_id, item_key=item_key, state=state, until=until, created_at=now, updated_at=now
+                )
+                db.add(row)
+            else:
+                row.state, row.until, row.updated_at = state, until, now
+            try:
+                await db.commit()
+            except IntegrityError:
+                await db.rollback()
+                row = await db.scalar(
+                    select(DanaAttentionState).where(
+                        DanaAttentionState.user_id == user_id, DanaAttentionState.item_key == item_key
+                    )
+                )
+                if row is None:
+                    raise
+                row.state, row.until, row.updated_at = state, until, now
+                await db.commit()
+            return DanaAttentionStateModel.model_validate(row)
+
+    async def clear(self, user_id: str, item_key: str, db: Optional[AsyncSession] = None) -> bool:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                delete(DanaAttentionState).where(
+                    DanaAttentionState.user_id == user_id, DanaAttentionState.item_key == item_key
+                )
+            )
+            await db.commit()
+            return bool(result.rowcount)
+
+    async def purge(self, user_id: str, *, dismissed_before: int, snoozed_before: int, db: Optional[AsyncSession] = None) -> int:
+        """Forgets dismissals older than the restore window and snoozes that ended long ago."""
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                delete(DanaAttentionState).where(
+                    DanaAttentionState.user_id == user_id,
+                    (
+                        (DanaAttentionState.state == 'dismissed') & (DanaAttentionState.updated_at < dismissed_before)
+                    )
+                    | ((DanaAttentionState.state == 'snoozed') & (DanaAttentionState.until < snoozed_before)),
+                )
+            )
+            await db.commit()
+            return result.rowcount or 0
+
+
+DanaAttentionStates = DanaAttentionStatesTable()

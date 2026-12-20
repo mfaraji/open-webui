@@ -8,7 +8,7 @@ export const AGENT_HOME = '/agent';
 export const AGENT_ATTENTION = '/agent/attention';
 export const AGENT_WORK = '/agent/work';
 
-export const agentOverview = { href: AGENT_HOME, label: 'Overview', icon: 'overview' } as const;
+export const agentOverview = { href: AGENT_HOME, label: 'Today', icon: 'overview' } as const;
 
 /** Between Conversation and Channels. */
 export const agentOperations = [
@@ -23,12 +23,8 @@ export const agentSecondaryPages = [
 	{ href: '/agent/settings', label: 'Settings', icon: 'sliders' }
 ] as const;
 
-/** Every page link, in sidebar order (Overview first), for places that list them flat. */
-export const agentPages = [
-	agentOverview,
-	...agentOperations,
-	...agentSecondaryPages
-] as const;
+/** Every page link, in sidebar order (Today first), for places that list them flat. */
+export const agentPages = [agentOverview, ...agentOperations, ...agentSecondaryPages] as const;
 
 /**
  * Whether `path` is on the page at `href`. Overview is exactly `/agent`: every other agent page is

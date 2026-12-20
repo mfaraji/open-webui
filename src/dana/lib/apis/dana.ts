@@ -70,8 +70,22 @@ export type ProposalShow = {
 	tool?: string;
 	details?: string;
 	workflow?: string;
+	/** integration_call: what the call will do, read from the request; missing for tools it does not recognise. */
+	effects?: CallEffects | null;
 	/** channel_delete: names of the ongoing work that will move to the main conversation. */
 	workflows?: string[];
+};
+
+/** What an external call will do, as the server read it from the request (never guessed). */
+export type CallEffects = {
+	kind: 'message' | 'calendar';
+	verb: 'send' | 'draft' | 'reply' | 'forward' | 'create' | 'update' | 'delete' | 'respond';
+	recipients: string[];
+	/** Which parts of the request carry content (subject, body, attachments...). */
+	fields: string[];
+	preview: string;
+	/** Text fields the person may change before approving. */
+	editable: string[];
 };
 
 export type ProposalItem = {
@@ -83,6 +97,8 @@ export type ProposalItem = {
 	/** What confirms it happened: an id or link from the integration, or the person's own word. */
 	evidence?: { id?: string; link?: string; status?: string; confirmed_by_person?: boolean } | null;
 	show: ProposalShow;
+	/** The person changed the text before approving. */
+	edited?: boolean;
 };
 
 export type DanaProposal = {
@@ -243,7 +259,33 @@ export type DelegationRequest = {
 	mode: DelegationMode;
 	instruction: string;
 	channel_id?: string | null;
+	/** The summary the person reviewed; none sends the plain handoff. */
+	summary?: HandoffSummary | null;
 };
+
+export type HandoffSummary = {
+	context?: string;
+	outcome?: string;
+	decisions?: string[];
+	open_questions?: string[];
+	next_steps?: string[];
+	monitoring?: string[];
+};
+
+export type HandoffDraft = { summary: HandoffSummary; message_count: number; files: string[] };
+
+/** A model-written draft of what is being handed over, to read and edit. Creates nothing. */
+export const draftHandoffSummary = async (
+	token: string,
+	body: { source_chat_id: string; source_message_id: string; scope: DelegationScope }
+): Promise<HandoffDraft> =>
+	parse(
+		await fetch(`${BASE_URL}/delegations/summary`, {
+			method: 'POST',
+			headers: headers(token, true),
+			body: JSON.stringify(body)
+		})
+	);
 
 export const createDelegation = async (
 	token: string,
@@ -541,6 +583,8 @@ export type DanaChannel = {
 	archived: boolean;
 	/** Workflows (not ended) that report in this channel. */
 	ongoing_work: number;
+	/** The "Everything" channel: it can be archived, not renamed or deleted. */
+	default?: boolean;
 	created_at: number;
 	updated_at: number;
 };
@@ -584,3 +628,67 @@ export const deleteChannel = async (token: string, id: string): Promise<ChannelD
 			headers: headers(token)
 		})
 	);
+
+/** The "Everything" channel, made the first time and the same one every time after. */
+export const ensureDefaultChannel = async (token: string, name?: string): Promise<DanaChannel> =>
+	parse(
+		await fetch(`${BASE_URL}/channels/default`, {
+			method: 'POST',
+			headers: headers(token, true),
+			body: JSON.stringify({ name })
+		})
+	);
+
+/** Changes the text of an external call that has not been sent yet, before it is approved. */
+export const editProposalItem = async (
+	token: string,
+	proposalId: string,
+	itemId: string,
+	argumentsToChange: Record<string, string>
+): Promise<DanaProposal> =>
+	parse(
+		await fetch(
+			`${BASE_URL}/proposals/${encodeURIComponent(proposalId)}/items/${encodeURIComponent(itemId)}/edit`,
+			{
+				method: 'POST',
+				headers: headers(token, true),
+				body: JSON.stringify({ arguments: argumentsToChange })
+			}
+		)
+	);
+
+// Needs attention: what the person snoozed or dismissed.
+
+export type SnoozePreset = 'later_today' | 'tomorrow_morning' | 'next_week';
+
+export type AttentionStateEntry = {
+	item_key: string;
+	state: 'snoozed' | 'dismissed';
+	/** Nanoseconds since the epoch; snoozed only. */
+	until: number | null;
+	updated_at: number;
+};
+
+export type AttentionStates = { states: AttentionStateEntry[]; restore_days: number };
+
+export const getAttentionStates = async (token: string): Promise<AttentionStates> =>
+	parse(await fetch(`${BASE_URL}/attention`, { headers: headers(token) }));
+
+const attentionPost = async (token: string, action: string, body: object) =>
+	parse(
+		await fetch(`${BASE_URL}/attention/${action}`, {
+			method: 'POST',
+			headers: headers(token, true),
+			body: JSON.stringify(body)
+		})
+	);
+
+export const snoozeAttention = (token: string, itemKey: string, preset: SnoozePreset) =>
+	attentionPost(token, 'snooze', { item_key: itemKey, preset });
+
+/** Failures and notices only; an approval cannot be dismissed. */
+export const dismissAttention = (token: string, itemKey: string) =>
+	attentionPost(token, 'dismiss', { item_key: itemKey });
+
+export const restoreAttention = (token: string, itemKey: string) =>
+	attentionPost(token, 'restore', { item_key: itemKey });

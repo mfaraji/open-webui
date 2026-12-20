@@ -26,6 +26,11 @@ MAX_INSTRUCTION = 2_000
 STALE_AFTER = 15 * 60 * 1_000_000_000  # ns
 SCOPES = ('reply', 'conversation')
 MODES = ('send', 'continue')
+SUMMARY_LISTS = ('decisions', 'open_questions', 'next_steps', 'monitoring')
+SUMMARY_TEXTS = ('context', 'outcome')
+MAX_SUMMARY_TEXT = 1_500
+MAX_SUMMARY_ITEMS = 10
+MAX_SUMMARY_ITEM = 400
 
 MAX_PARALLEL_RUNS = 2
 _semaphores: dict[int, asyncio.Semaphore] = {}
@@ -39,6 +44,112 @@ def _semaphore() -> asyncio.Semaphore:
 
 class DelegationError(Exception):
     """Something the user can fix; the message is shown on the card or returned as a 400."""
+
+
+# The summary: what the person reviews before a conversation is handed over
+
+
+def clean_summary(raw) -> Optional[dict]:
+    """The summary as the person edited it, bounded; None when it holds nothing."""
+    if not isinstance(raw, dict):
+        return None
+    summary: dict = {}
+    for key in SUMMARY_TEXTS:
+        value = ' '.join(str(raw.get(key) or '').split())[:MAX_SUMMARY_TEXT]
+        if value:
+            summary[key] = value
+    for key in SUMMARY_LISTS:
+        values = raw.get(key)
+        values = values if isinstance(values, list) else []
+        kept = [' '.join(str(v).split())[:MAX_SUMMARY_ITEM] for v in values if isinstance(v, (str, int, float)) and str(v).strip()]
+        if kept:
+            summary[key] = kept[:MAX_SUMMARY_ITEMS]
+    return summary or None
+
+
+def render_summary(summary: Optional[dict]) -> str:
+    summary = clean_summary(summary)
+    if not summary:
+        return ''
+    titles = {
+        'context': 'Context',
+        'outcome': 'What the person wants',
+        'decisions': 'Decisions made',
+        'open_questions': 'Still open',
+        'next_steps': 'Next steps',
+        'monitoring': 'To keep an eye on',
+    }
+    lines = ['Handoff summary (the person reviewed this):']
+    for key in ('context', 'outcome', 'decisions', 'open_questions', 'next_steps', 'monitoring'):
+        value = summary.get(key)
+        if not value:
+            continue
+        if isinstance(value, list):
+            lines.append(f'{titles[key]}:')
+            lines.extend(f'- {item}' for item in value)
+        else:
+            lines.append(f'{titles[key]}: {value}')
+    return '\n'.join(lines)
+
+
+SUMMARY_PROMPT = """Summarise the conversation below so an assistant can take it over. Write in the language the conversation is in.
+Return only JSON in exactly this shape, with short plain sentences and nothing invented:
+{"context": "what this is about", "outcome": "what the person wants to end up true", "decisions": ["..."], "open_questions": ["..."], "next_steps": ["..."], "monitoring": ["things to keep watching, with the condition"]}
+Use an empty list or empty string when the conversation says nothing about a part.
+
+Conversation:
+"""
+
+
+def parse_summary(text: str) -> Optional[dict]:
+    from open_webui.utils.json_codec import JSONCodec
+
+    start, end = (text or '').find('{'), (text or '').rfind('}')
+    if start == -1 or end < start:
+        return None
+    try:
+        return clean_summary(JSONCodec.loads(text[start : end + 1]))
+    except Exception:
+        return None
+
+
+async def summarize(app, request, user, *, source_chat_id: str, source_message_id: str, scope: str) -> dict:
+    """One model call that drafts the summary for the person to review. Read-only: it makes no chat and
+    writes nothing; the agent's own model does it, so it needs nothing the person does not already have."""
+    from open_webui.models.dana import DanaAgents
+    from open_webui.utils import dana_agent
+    from open_webui.utils.chat import generate_chat_completion
+
+    chat = await Chats.get_chat_by_id_and_user_id(source_chat_id, user.id)
+    if not chat:
+        raise LookupError('Chat not found')
+    if ((chat.chat or {}).get('meta') or {}).get('dana'):
+        raise DelegationError('This is already a Dana chat')
+    await _dana_model(app, request, user)
+    names = {mid: m.get('name') for mid, m in (getattr(app.state, 'MODELS', None) or {}).items()}
+    context = build_context({**(chat.chat or {}), 'title': chat.title}, scope, source_message_id, names)
+    model_id = await dana_agent.effective_base(app, user, await DanaAgents.get(user.id))
+    if not model_id:
+        raise DelegationError('No model is available to write the summary')
+    response = await generate_chat_completion(
+        request,
+        form_data={
+            'model': model_id,
+            'messages': [
+                {'role': 'system', 'content': 'You write short, faithful handoff summaries. Return only valid JSON.'},
+                {'role': 'user', 'content': SUMMARY_PROMPT + context['transcript']},
+            ],
+            'stream': False,
+            'metadata': {'task': 'dana_handoff_summary'},
+        },
+        user=user,
+    )
+    message = ((response or {}).get('choices') or [{}])[0].get('message', {}) if isinstance(response, dict) else {}
+    summary = parse_summary(message.get('content') or '')
+    if summary is None:
+        raise DelegationError('The summary could not be written')
+    return {'summary': summary, 'message_count': context.get('message_count', 0), 'files': [f.get('name') for f in context.get('files', []) if isinstance(f, dict) and f.get('name')]}
+
 
 
 # Context
@@ -153,6 +264,9 @@ def context_block(delegation: DanaDelegationModel) -> str:
     context = delegation.context
     title = (context.get('source_title') or '').replace('"', "'")
     transcript = (context.get('transcript') or '').replace('</dana-context>', '</dana-context >')
+    summary = render_summary(context.get('summary')).replace('</dana-context>', '</dana-context >')
+    if summary:
+        transcript = f'{summary}\n\nTranscript:\n{transcript}'
     return f'<dana-context source="{title}" chat="{delegation.source_chat_id}">\n{transcript}\n</dana-context>'
 
 
@@ -227,6 +341,7 @@ async def start(
     mode: str,
     instruction: str,
     channel_id: Optional[str] = None,
+    summary: Optional[dict] = None,
 ) -> DanaDelegationModel:
     instruction = (instruction or '').strip()
     if not instruction:
@@ -246,6 +361,9 @@ async def start(
     names = {mid: m.get('name') for mid, m in (getattr(app.state, 'MODELS', None) or {}).items()}
     context = build_context({**(chat.chat or {}), 'title': chat.title}, scope, source_message_id, names)
     context['files'] = await _readable_files(context['files'], user)
+    reviewed = clean_summary(summary)
+    if reviewed:
+        context['summary'] = reviewed
     if channel_id:
         from open_webui.models.dana import DanaChannels
 

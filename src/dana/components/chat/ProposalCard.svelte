@@ -10,6 +10,7 @@
 	import { socket } from '$lib/stores';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
+	import CallEffectsBlock from '$dana/components/chat/CallEffectsBlock.svelte';
 	import {
 		applyDanaProposal,
 		getDanaProposal,
@@ -335,6 +336,18 @@
 										</div>
 									{/each}
 								</dl>
+							{/if}
+
+							{#if item.kind === 'integration_call'}
+								<CallEffectsBlock
+									{proposalId}
+									{item}
+									{pending}
+									onSaved={(saved) => {
+										requestNumber++;
+										take(saved);
+									}}
+								/>
 							{/if}
 
 							{#if item.status === 'failed' && item.error}

@@ -6,7 +6,7 @@ import { danaToken } from '$dana/lib/auth';
 import { derived, writable } from 'svelte/store';
 import type { Socket } from 'socket.io-client';
 
-import { listChannels, type DanaChannel } from '$dana/lib/apis/dana';
+import { ensureDefaultChannel, listChannels, type DanaChannel } from '$dana/lib/apis/dana';
 import { listenDanaEvents } from '$dana/lib/danaEvents';
 
 /** localStorage key for the sidebar's Channels section (`'true'` / `'false'`). */
@@ -50,7 +50,9 @@ export const channelNameProblem = (
 	if (!clean) return 'A channel needs a name';
 	if (clean.length > CHANNEL_NAME_MAX) return 'Keep the channel name short';
 	if (/[<>{}]/.test(clean)) return 'A channel name cannot contain < > { }';
-	if ((channels ?? []).some((channel) => channel.id !== exceptId && key(channel.name) === key(clean)))
+	if (
+		(channels ?? []).some((channel) => channel.id !== exceptId && key(channel.name) === key(clean))
+	)
 		return 'There is already a channel with this name';
 	return null;
 };
@@ -67,6 +69,28 @@ export const loadChannels = async (token?: string): Promise<DanaChannel[] | null
 	} catch {
 		return null;
 	}
+};
+
+let ensuring: Promise<void> | null = null;
+
+/**
+ * Makes sure the person has their "Everything" channel: the server makes it the first time and
+ * returns the same one every time after, so asking again (another tab, a reload) is harmless. Runs
+ * only when the channel list was read and has none, and never twice at once.
+ */
+export const ensureEverythingChannel = (
+	channels: DanaChannel[] | null,
+	name: string
+): Promise<void> => {
+	if (!channels || channels.some((channel) => channel.default)) return Promise.resolve();
+	if (ensuring) return ensuring;
+	ensuring = ensureDefaultChannel(danaToken(), name)
+		.then(() => void loadChannels())
+		.catch(() => {})
+		.finally(() => {
+			ensuring = null;
+		});
+	return ensuring;
 };
 
 /** Reloads on `dana:channels:changed`; `onChange` runs after each reload. Returns the stop function. */
@@ -112,6 +136,7 @@ export const channelsOpen = (() => {
 })();
 
 /** Chat ids of every channel, archived ones too. */
-export const channelChatIds = derived(danaChannels, ($channels) =>
-	new Set(($channels ?? []).map((channel) => channel.chat_id))
+export const channelChatIds = derived(
+	danaChannels,
+	($channels) => new Set(($channels ?? []).map((channel) => channel.chat_id))
 );

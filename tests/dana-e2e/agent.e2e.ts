@@ -22,14 +22,16 @@ const sidebarVisible = (page: Page) => page.locator('a#sidebar-new-chat-button')
 test.describe('desktop sidebar', () => {
 	test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', 'desktop layout'));
 
-	test('the pinned shortcut opens Overview in one click, the Conversation one more', async ({ page }) => {
+	test('the pinned shortcut opens Today in one click, the Conversation one more', async ({
+		page
+	}) => {
 		const mock = await open(page, '/');
 		const shortcut = page.locator('#dana-agent-shortcut a');
 		await expect(shortcut).toBeVisible();
 		await expect(shortcut).toContainText('Assistant');
 		await shortcut.click();
 		await expect(page).toHaveURL(/\/agent$/);
-		await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 		await page.locator('#dana-main-conversation').click();
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
 		expect(mock.calls.filter((c) => c === 'POST /dana/agent/primary')).toHaveLength(1);
@@ -46,7 +48,7 @@ test.describe('desktop sidebar', () => {
 		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
 		await page.locator('#dana-agent-shortcut a').click();
 		await expect(page).toHaveURL(/\/agent$/);
-		// With the agent: Overview, Conversation, channels and its pages; no chat history, no New Chat.
+		// With the agent: Today, Conversation, channels and its pages; no chat history, no New Chat.
 		const nav = page.locator('#dana-agent-sidebar');
 		await expect(nav).toBeVisible();
 		await expect(page.locator('a#sidebar-new-chat-button')).toBeHidden();
@@ -173,12 +175,12 @@ test.describe('desktop sidebar', () => {
 		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
 	});
 
-	test('/agent is Overview, the conversation stays reachable, and /agent/workflows goes to Ongoing work', async ({
+	test('/agent is Today, the conversation stays reachable, and /agent/workflows goes to Ongoing work', async ({
 		page
 	}) => {
 		await open(page, '/agent');
 		await expect(page).toHaveURL(/\/agent$/);
-		await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 		await page.goto(`/c/${PRIMARY}`);
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
 		await page.goto('/agent/workflows');
@@ -285,7 +287,15 @@ test.describe('phone tab bar', () => {
 		await page.getByRole('button', { name: 'Open Sidebar' }).first().click();
 		const nav = page.locator('#dana-agent-sidebar');
 		await expect(nav).toBeVisible();
-		for (const name of ['Overview', 'Conversation', 'Needs attention', 'Ongoing work', 'Tasks', 'Memory', 'Settings'])
+		for (const name of [
+			'Today',
+			'Conversation',
+			'Needs attention',
+			'Ongoing work',
+			'Tasks',
+			'Memory',
+			'Settings'
+		])
 			await expect(nav.getByText(name, { exact: true })).toBeVisible();
 		await nav.getByRole('link', { name: 'Fitness' }).click();
 		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
@@ -604,7 +614,9 @@ test.describe('external actions', () => {
 			).toBeVisible();
 			// The confirmed one names what confirms it.
 			await expect(card.getByText('msg-77', { exact: false })).toBeVisible();
-			await card.screenshot({ path: join(SHOTS, `proposal-unconfirmed-${locale}-${info.project.name}.png`) });
+			await card.screenshot({
+				path: join(SHOTS, `proposal-unconfirmed-${locale}-${info.project.name}.png`)
+			});
 			// No "Retry failed": an unconfirmed change is only sent again by an explicit choice.
 			await expect(card.getByRole('button', { name: /Retry failed|تلاش دوباره/ })).toHaveCount(0);
 			await expect(

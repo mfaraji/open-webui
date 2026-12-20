@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { DanaChannel } from '$dana/lib/apis/dana';
+import * as api from '$dana/lib/apis/dana';
 import {
 	activeChannels,
 	archivedChannels,
 	channelNameProblem,
-	channelOfChat
+	channelOfChat,
+	ensureEverythingChannel
 } from '$dana/lib/stores/channels';
 import { activePhoneTab } from '$dana/lib/stores/phoneNav';
 
@@ -63,5 +65,37 @@ describe('agent navigation for channels', () => {
 		expect(activePhoneTab('/c/chat-a', { channelChatIds: ids })).toBe('agent');
 		expect(activePhoneTab('/c/other', { channelChatIds: ids })).toBe('chat');
 		expect(activePhoneTab('/c/other', { channelChatIds: ids, isDana: true })).toBe('agent');
+	});
+});
+
+
+describe('ensureEverythingChannel', () => {
+	const made = { ...channel('e', 'Everything'), default: true };
+
+	it('asks the server for the channel only when the list was read and has none', async () => {
+		const ensure = vi.spyOn(api, 'ensureDefaultChannel').mockResolvedValue(made);
+		vi.spyOn(api, 'listChannels').mockResolvedValue([...list, made]);
+		await ensureEverythingChannel(null, 'Everything');
+		await ensureEverythingChannel([...list, made], 'Everything');
+		expect(ensure).not.toHaveBeenCalled();
+		await ensureEverythingChannel(list, 'Everything');
+		expect(ensure).toHaveBeenCalledTimes(1);
+		expect(ensure.mock.calls[0][1]).toBe('Everything');
+	});
+
+	it('never asks twice at once, and a failure leaves the sidebar as it was', async () => {
+		let release: (value: DanaChannel) => void = () => {};
+		const ensure = vi
+			.spyOn(api, 'ensureDefaultChannel')
+			.mockReset()
+			.mockImplementation(() => new Promise<DanaChannel>((resolve) => (release = resolve)));
+		vi.spyOn(api, 'listChannels').mockResolvedValue(list);
+		const first = ensureEverythingChannel(list, 'Everything');
+		const second = ensureEverythingChannel(list, 'Everything');
+		expect(ensure).toHaveBeenCalledTimes(1);
+		release(made);
+		await Promise.all([first, second]);
+		ensure.mockRejectedValueOnce(new Error('offline'));
+		await expect(ensureEverythingChannel(list, 'Everything')).resolves.toBeUndefined();
 	});
 });

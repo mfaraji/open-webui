@@ -27,13 +27,10 @@ export const openPrimaryConversation = async (
 };
 
 /**
- * Switches to the agent: back to the last of its conversations or pages this session, else its
- * Overview (the landing page; the main conversation is one tap away).
+ * Switches to the agent: always its Overview (the main conversation is one tap away).
  */
 export const openAgentExperience = async (): Promise<void> => {
-	const { experienceOptions } = await import('$dana/lib/stores/activeExperience');
-	const { agentEntryTarget, lastAgentDestination } = await import('$dana/lib/stores/phoneNav');
-	const target = agentEntryTarget(get(lastAgentDestination), get(experienceOptions));
+	const { agentEntryTarget } = await import('$dana/lib/stores/phoneNav');
 	if (get(mobile)) showSidebar.set(false);
-	await goto(target);
+	await goto(agentEntryTarget());
 };
