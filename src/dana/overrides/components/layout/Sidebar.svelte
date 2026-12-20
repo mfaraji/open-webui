@@ -554,6 +554,12 @@
 		$settings,
 		pinnedItems.some((id) => getMenuItemMeta(id) && isMenuItemVisible(id)));
 
+	// Notes (Library), Workspace, Automations and the other destinations the person can open: the
+	// bottom tools, in their saved order (New chat and Search are drawn as actions, not tools).
+	$: toolItems = pinnedItems.filter(
+		(id) => id !== 'newChat' && id !== 'search' && getMenuItemMeta(id) && isMenuItemVisible(id)
+	);
+
 	const initPinnedMenuSortable = () => {
 		const el = document.getElementById('pinned-menu-items-list');
 		if (el && !$mobile) {
@@ -591,7 +597,7 @@
 		models: $i18n.t('Models'),
 		channels: $i18n.t('Channels'),
 		folders: $i18n.t('Folders'),
-		chats: $i18n.t('Chats')
+		chats: $i18n.t('Recent chats')
 	};
 
 	$: hiddenSections = $settings?.sidebarSectionHidden ?? [];
@@ -1433,6 +1439,23 @@
 	const isWindows = /Windows/i.test(navigator.userAgent);
 </script>
 
+<!-- One icon per workspace tool, shared by the tools grid and the collapsed rail. -->
+{#snippet toolIcon(itemId: string, cls: string)}
+	{#if itemId === 'library'}
+		<NotesIcon className={cls} strokeWidth="1.5" />
+	{:else if itemId === 'workspace'}
+		<WorkspaceIcon className={cls} strokeWidth="1.5" />
+	{:else if itemId === 'automations'}
+		<ClockIcon className={cls} strokeWidth="1.5" />
+	{:else if itemId === 'calendar'}
+		<CalendarIcon className={cls} strokeWidth="1.5" />
+	{:else if itemId === 'tasks'}
+		<TasksIcon className={cls} strokeWidth="1.5" />
+	{:else if itemId === 'playground'}
+		<CodeIcon className={cls} strokeWidth="1.5" />
+	{/if}
+{/snippet}
+
 <!-- Which sections show; in every section's ⋯ menu and the user menu, the way back once all are hidden. -->
 {#snippet sectionChecklist()}
 	<DropdownSub
@@ -1635,14 +1658,17 @@
 	/>
 
 	{#if !$mobile && !$showSidebar}
+		<!-- Collapsed: a 56px icon rail with a tooltip on every action (expand, New chat, Search,
+			Chat/Assistant, the workspace tools, profile). Its state is kept in localStorage.sidebar. -->
 		<div
-			class="w-[calc(42px*var(--app-text-scale,1))] shrink-0 pt-0.5 pb-1 px-1 flex flex-col justify-between text-base-700 dark:text-base-300 hover:bg-base-50/30 dark:hover:bg-base-800/30 h-full z-10 transition-all border-e-[0.5px] border-base-50 dark:border-base-850/30"
+			class="w-[calc(56px*var(--app-text-scale,1))] shrink-0 pt-1 pb-1.5 px-1.5 flex flex-col justify-between items-center text-base-700 dark:text-base-300 hover:bg-base-50/30 dark:hover:bg-base-800/30 h-full z-10 transition-all border-e-[0.5px] border-base-50 dark:border-base-850/30"
 			id="sidebar"
 			role="navigation"
 			aria-label={$i18n.t(inboxOpened ? 'Notifications' : 'Chat history')}
 		>
+			<!-- svelte-ignore a11y-click-events-have-key-events -->
 			<div
-				class="flex flex-col flex-1 {isWindows ? 'cursor-pointer' : 'cursor-[e-resize]'}"
+				class="flex flex-col items-center gap-0.5 flex-1 w-full {isWindows ? 'cursor-pointer' : 'cursor-[e-resize]'}"
 				role="presentation"
 				on:click={async () => {
 					showSidebar.set(!$showSidebar);
@@ -1650,7 +1676,7 @@
 					closeSidebarButton?.focus();
 				}}
 			>
-				<div class="pb-0.5">
+				<div class="pb-1">
 					<Tooltip
 						content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 						placement="right"
@@ -1658,13 +1684,13 @@
 						<button
 							bind:this={openSidebarButton}
 							id="sidebar-open-button"
-							class="flex size-8.5 shrink-0 items-center justify-center transition group {isWindows
+							class="flex size-9 shrink-0 items-center justify-center rounded-lg transition group focus-ring {isWindows
 								? 'cursor-pointer'
 								: 'cursor-[e-resize]'}"
 							aria-label={`${$i18n.t('Open Sidebar')}${$config?.features?.enable_notifications && $inboxCount ? ` · ${$i18n.t('Notifications')} (${$inboxCount})` : ''}`}
 						>
 							<div
-								class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+								class="self-center relative flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 							>
 								<!-- LICENSE covers this Open WebUI sidebar logo.
 							Do not alter, remove, obscure, or replace it except as LICENSE permits:
@@ -1686,134 +1712,107 @@
 					<!-- In the agent the rail carries only the agent's places. -->
 					<AgentRail />
 				{:else if !experiencePending}
-				<div class="-gap-0.5">
 					<Destinations rail {agentAvailable} />
-					{#each pinnedItems as itemId (itemId)}
-						{@const meta = getMenuItemMeta(itemId)}
-						{#if itemId === 'newChat'}
-							<div class="">
-								<Tooltip content={$i18n.t('New Chat')} placement="right">
-									<a
-										class=" cursor-pointer flex h-7.5 w-8 items-center justify-center transition group"
-										href="/"
-										draggable="false"
-										on:click={async (e) => {
-											e.stopImmediatePropagation();
-											e.preventDefault();
+					<Tooltip content={$i18n.t('New Chat')} placement="right">
+						<a
+							class="cursor-pointer flex size-9 items-center justify-center rounded-lg transition group focus-ring"
+							href="/"
+							draggable="false"
+							on:click={async (e) => {
+								e.stopImmediatePropagation();
+								e.preventDefault();
 
-											newChatHandler();
-										}}
-										aria-label={$i18n.t('New Chat')}
-									>
-										<div
-											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-										>
-											<EditPencilIcon className="size-3.75" strokeWidth="1.5" />
-										</div>
-									</a>
-								</Tooltip>
+								newChatHandler();
+							}}
+							aria-label={$i18n.t('New Chat')}
+						>
+							<div
+								class="self-center flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+							>
+								<EditPencilIcon className="size-4" strokeWidth="1.5" />
 							</div>
-						{:else if itemId === 'search'}
-							<div>
-								<Tooltip content={$i18n.t('Search')} placement="right">
-									<button
-										class=" cursor-pointer flex h-7.5 w-8 items-center justify-center transition group"
-										on:click={(e) => {
-											e.stopImmediatePropagation();
-											e.preventDefault();
+						</a>
+					</Tooltip>
+					<Tooltip content={$i18n.t('Search chats')} placement="right">
+						<button
+							class="cursor-pointer flex size-9 items-center justify-center rounded-lg transition group focus-ring"
+							on:click={(e) => {
+								e.stopImmediatePropagation();
+								e.preventDefault();
 
-											showSearch.set(true);
-										}}
-										draggable="false"
-										aria-label={$i18n.t('Search')}
-									>
-										<div
-											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-										>
-											<SearchIcon className="size-3.75" strokeWidth="1.5" />
-										</div>
-									</button>
-								</Tooltip>
+								showSearch.set(true);
+							}}
+							draggable="false"
+							aria-label={$i18n.t('Search chats')}
+						>
+							<div
+								class="self-center flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+							>
+								<SearchIcon className="size-4" strokeWidth="1.5" />
 							</div>
-						{:else if meta && isMenuItemVisible(itemId)}
-							<div class="">
-								<Tooltip content={$i18n.t(meta.label)} placement="right">
-									<a
-										class=" cursor-pointer flex h-7.5 w-8 items-center justify-center transition group"
-										href={meta.href}
-										on:click={async (e) => {
-											e.stopImmediatePropagation();
-											e.preventDefault();
-											goto(meta.href);
-											itemClickHandler();
-										}}
-										draggable="true"
-										aria-label={$i18n.t(meta.label)}
-									>
-										<div
-											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-										>
-											{#if itemId === 'library'}
-												<NotesIcon className="size-3.75" strokeWidth="1.5" />
-											{:else if itemId === 'workspace'}
-												<WorkspaceIcon className="size-3.75" strokeWidth="1.5" />
-											{:else if itemId === 'automations'}
-												<ClockIcon className="size-3.75" strokeWidth="1.5" />
-											{:else if itemId === 'calendar'}
-												<CalendarIcon className="size-3.75" strokeWidth="1.5" />
-											{:else if itemId === 'tasks'}
-												<TasksIcon className="size-3.75" strokeWidth="1.5" />
-											{:else if itemId === 'playground'}
-												<CodeIcon className="size-3.75" strokeWidth="1.5" />
-											{/if}
-										</div>
-									</a>
-								</Tooltip>
-							</div>
-						{/if}
-					{/each}
-				</div>
+						</button>
+					</Tooltip>
 				{/if}
 			</div>
 
-			<div>
-				<div>
-					<div class=" flex justify-center items-center">
-						{#if $user !== undefined && $user !== null}
-							<UserMenu role={$user?.role} profile={$config?.features?.enable_user_status ?? true}>
-								<svelte:fragment slot="sidebar">{@render sectionChecklist()}</svelte:fragment>
-								<button
-									type="button"
-									class=" cursor-pointer flex size-8.5 items-center justify-center transition group"
-									aria-label={$i18n.t('User menu')}
+			<div class="flex w-full flex-col items-center gap-0.5">
+				{#if !agentMode && !experiencePending}
+					<!-- Notes (Library), Workspace and Automations, with the same active state as the open sidebar. -->
+					{#each toolItems as itemId (itemId)}
+						{@const meta = getMenuItemMeta(itemId)}
+						<Tooltip content={meta.label} placement="right">
+							<a
+								class="cursor-pointer flex size-9 items-center justify-center rounded-lg transition group focus-ring"
+								href={meta.href}
+								draggable="false"
+								aria-label={meta.label}
+								aria-current={itemId === activeMenuItemId ? 'page' : undefined}
+							>
+								<div
+									class="self-center flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition {itemId ===
+									activeMenuItemId
+										? 'bg-black/[0.06] text-(--dana-primary) dark:bg-white/[0.08]'
+										: 'group-hover:bg-base-100 dark:group-hover:bg-base-900'}"
 								>
-									<div
-										class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-									>
-										<img
-											src={`${WEBUI_API_BASE_URL}/users/${$user?.id}/profile/image`}
-											class="size-5.5 object-cover rounded-full"
-											alt={$i18n.t('Open User Profile Menu')}
-											aria-label={$i18n.t('Open User Profile Menu')}
-										/>
+									{@render toolIcon(itemId, 'size-4')}
+								</div>
+							</a>
+						</Tooltip>
+					{/each}
+				{/if}
 
-										{#if $config?.features?.enable_user_status}
-											<div class="absolute -bottom-0.5 -end-0.5">
-												<span class="relative flex size-2.5">
-													<span
-														class="relative inline-flex size-2.5 rounded-full {true
-															? 'bg-green-500'
-															: 'bg-base-300 dark:bg-base-700'} border-2 border-base-0 dark:border-base-900"
-													></span>
-												</span>
-											</div>
-										{/if}
-									</div>
-								</button>
-							</UserMenu>
-						{/if}
-					</div>
-				</div>
+				{#if $user !== undefined && $user !== null}
+					<Tooltip content={$i18n.t('User menu')} placement="right">
+						<UserMenu role={$user?.role} profile={$config?.features?.enable_user_status ?? true}>
+							<svelte:fragment slot="sidebar">{@render sectionChecklist()}</svelte:fragment>
+							<button
+								type="button"
+								class="cursor-pointer flex size-9 items-center justify-center rounded-lg transition group focus-ring"
+								aria-label={$i18n.t('User menu')}
+							>
+								<div
+									class="self-center relative flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+								>
+									<img
+										src={`${WEBUI_API_BASE_URL}/users/${$user?.id}/profile/image`}
+										class="size-5.5 object-cover rounded-full"
+										alt={$i18n.t('Open User Profile Menu')}
+									/>
+
+									{#if $config?.features?.enable_user_status}
+										<div class="absolute -bottom-0.5 -end-0.5">
+											<span class="relative flex size-2.5">
+												<span
+													class="relative inline-flex size-2.5 rounded-full bg-green-500 border-2 border-base-0 dark:border-base-900"
+												></span>
+											</span>
+										</div>
+									{/if}
+								</div>
+							</button>
+						</UserMenu>
+					</Tooltip>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -1845,13 +1844,11 @@
 			>
 				<div
 					class="sidebar {$mobile
-						? 'px-0.75 pt-1 pb-1 -mb-2'
-						: 'px-1 pt-0.5 pb-0.5'} flex shrink-0 justify-between space-x-1 text-base-600 dark:text-base-400 sticky top-0 z-10"
+						? 'px-2.5 pt-1.5 pb-1'
+						: 'px-2.5 pt-1 pb-1'} flex shrink-0 items-center justify-between gap-1 text-base-600 dark:text-base-400 sticky top-0 z-10"
 				>
 					<a
-						class="flex items-center rounded-xl size-8.5 {$mobile
-							? 'h-full'
-							: 'shrink-0'} justify-center hover:bg-base-100 dark:hover:bg-base-900 transition no-drag-region"
+						class="flex items-center rounded-lg size-9 shrink-0 justify-center hover:bg-base-100 dark:hover:bg-base-900 transition no-drag-region"
 						href="/"
 						draggable="false"
 						aria-label={$i18n.t('New Chat')}
@@ -1889,7 +1886,7 @@
 						>
 							<button
 								bind:this={closeSidebarButton}
-								class="flex size-[1.875rem] justify-center items-center rounded-lg hover:bg-base-100 dark:hover:bg-base-900 transition {isWindows
+								class="flex size-8 justify-center items-center rounded-lg hover:bg-base-100 dark:hover:bg-base-900 transition focus-ring {isWindows
 									? 'cursor-pointer'
 									: 'cursor-[w-resize]'}"
 								on:click={async () => {
@@ -1906,11 +1903,6 @@
 						</Tooltip>
 					</div>
 
-					<div
-						class="{!inboxOpened && scrollTop > 0
-							? 'visible'
-							: 'invisible'} sidebar-bg-gradient-to-b bg-linear-to-b from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mb-6"
-					></div>
 				</div>
 
 				{#if $config?.features?.enable_notifications}
@@ -1924,53 +1916,49 @@
 					{/key}
 				{/if}
 
-				<div class="grid shrink-0 gap-2 border-b border-[var(--dana-border)] px-2 py-3" style:display={inboxOpened || agentMode || experiencePending ? 'none' : undefined}>
-					<!-- Destinations: Chat (open here) and the agent; New chat and Search below are Chat's actions. -->
+				<!-- Fixed at the top: the Chat/Assistant switcher, New chat (primary) and Search (secondary).
+					In the agent, its own sidebar carries the switcher and the other two have no place. -->
+				<div class="grid shrink-0 gap-1.5 px-2.5 pb-2 pt-1" style:display={inboxOpened || agentMode || experiencePending ? 'none' : undefined}>
 					<Destinations {agentAvailable} />
-					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
-						<a
-							id="sidebar-new-chat-button"
-							class="group grow flex items-center gap-2 rounded-xl px-3 py-2 min-h-10 pointer-coarse:min-h-11 font-medium bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] shadow-sm transition focus-ring"
-							href="/"
-							draggable="false"
-							on:click={newChatHandler}
-							aria-label={$i18n.t('New Chat')}
-						>
-							<div class="self-center flex size-4 shrink-0 items-center justify-center">
-								<EditPencilIcon className=" size-4" strokeWidth="1.75" />
+					<a
+						id="sidebar-new-chat-button"
+						class="group flex h-9 items-center gap-2 rounded-lg px-2.5 font-medium bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition focus-ring pointer-coarse:min-h-11"
+						href="/"
+						draggable="false"
+						on:click={newChatHandler}
+						aria-label={$i18n.t('New Chat')}
+					>
+						<div class="self-center flex size-4 shrink-0 items-center justify-center">
+							<EditPencilIcon className="size-4" strokeWidth="1.75" />
+						</div>
+
+						<div class="flex min-w-0 flex-1 self-center">
+							<div class="self-center truncate text-sm leading-5">{$i18n.t('New Chat')}</div>
+						</div>
+
+						<HotkeyHint name="newChat" className=" hover-reveal !text-[var(--dana-on-primary)] " />
+					</a>
+
+					<button
+						id="sidebar-search-button"
+						class="group flex h-8 items-center gap-2 rounded-lg px-2.5 text-start text-base-600 dark:text-base-400 hover:bg-base-100 dark:hover:bg-base-900 transition focus-ring pointer-coarse:min-h-11"
+						on:click={() => {
+							showSearch.set(true);
+						}}
+						draggable="false"
+						aria-label={$i18n.t('Search chats')}
+					>
+						<div class="self-center flex size-4 shrink-0 items-center justify-center">
+							<SearchIcon strokeWidth="1.5" className="size-4" />
+						</div>
+
+						<div class="flex min-w-0 flex-1 self-center">
+							<div class="self-center truncate text-[0.8125rem] leading-5">
+								{$i18n.t('Search chats')}
 							</div>
-
-							<div class="flex flex-1 self-center translate-y-[0.5px]">
-								<div class=" self-center text-sm leading-5">{$i18n.t('New Chat')}</div>
-							</div>
-
-							<HotkeyHint name="newChat" className=" hover-reveal !text-[var(--dana-on-primary)] " />
-						</a>
-					</div>
-
-					<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
-						<button
-							id="sidebar-search-button"
-							class="group grow flex items-center gap-2 rounded-xl border border-[var(--dana-border)] bg-[var(--dana-surface)] px-3 py-2 pointer-coarse:min-h-11 hover:bg-gray-100 dark:hover:bg-gray-900 transition focus-ring"
-							on:click={() => {
-								showSearch.set(true);
-							}}
-							draggable="false"
-							aria-label={$i18n.t('Search chats')}
-						>
-							<div class="self-center flex size-4 shrink-0 items-center justify-center">
-								<SearchIcon strokeWidth="1.5" className="size-4" />
-							</div>
-
-							<div class="flex flex-1 self-center translate-y-[0.5px]">
-								<div class=" self-center text-[0.8125rem] leading-5">
-									{$i18n.t('Search chats')}
-								</div>
-							</div>
-							<HotkeyHint name="search" className=" hover-reveal " />
-						</button>
-					</div>
-
+						</div>
+						<HotkeyHint name="search" className=" hover-reveal " />
+					</button>
 				</div>
 
 				<div
@@ -2306,7 +2294,7 @@
 								{:else}
 									<SidebarSection
 										id="sidebar-chats"
-										name={$i18n.t('Chats')}
+										name={$i18n.t('Recent chats')}
 										on:change={async (e) => {
 											selectedFolder.set(null);
 										}}
@@ -2475,7 +2463,7 @@
 																		class="w-full ps-2.5 text-xs text-base-500 dark:text-base-500 font-normal {idx ===
 																		0
 																			? ''
-																			: 'pt-4'} pb-1"
+																			: 'pt-3'} pb-1"
 																	>
 																		{chatTimeGroup(chat, $i18n.language, $i18n.t).label}
 																		<!-- localisation keys for time_range to be recognized from the i18next parser (so they don't get automatically removed):
@@ -2565,8 +2553,10 @@
 					{/if}
 				</div>
 
+				<!-- Fixed at the bottom, below (not over) the scrolling conversations: the selection bar, the
+					three workspace tools and the profile menu. -->
 				<div
-					class="px-1 pt-1 pb-[max(0.375rem,calc(env(safe-area-inset-bottom)/2))] sticky bottom-0 z-10 -mt-2 sidebar"
+					class="px-2.5 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom)/2))] shrink-0 z-10 sidebar bg-base-50 dark:bg-base-950"
 				>
 					{#if !inboxOpened && $selectedChatIds.size > 0}
 						<div
@@ -2620,99 +2610,65 @@
 							</div>
 						</div>
 					{/if}
-					<div
-						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
-					></div>
-					<div class="pb-1" role="group" aria-label={$i18n.t('Tools')} hidden={agentMode || experiencePending}>
-						{#if hasVisiblePinnedItems}
-							<div
-								class="px-3 pt-1 pb-0.5 text-[0.6875rem] font-medium text-gray-500 dark:text-gray-400"
-							>
-								{$i18n.t('Tools')}
-							</div>
-						{/if}
-						<div id="pinned-menu-items-list">
-							{#each pinnedItems as itemId (itemId)}
+					{#if hasVisiblePinnedItems && !agentMode && !experiencePending}
+						<div
+							id="pinned-menu-items-list"
+							class="grid grid-cols-3 gap-1 pb-1.5"
+							role="group"
+							aria-label={$i18n.t('Workspace tools')}
+						>
+							{#each toolItems as itemId (itemId)}
 								{@const meta = getMenuItemMeta(itemId)}
-								{#if meta && isMenuItemVisible(itemId)}
-									<div
-										class="px-1 flex justify-center text-gray-700 dark:text-gray-300"
-										data-id={itemId}
-									>
-										<a
-											id="sidebar-{itemId}-button"
-											class="grow flex items-center gap-2 rounded-xl px-3 py-1.5 pointer-coarse:min-h-11 transition focus-ring {itemId ===
-											activeMenuItemId
-												? ($settings?.highContrastMode ?? false)
-													? 'bg-black/[0.035] dark:bg-white/[0.06]'
-													: 'bg-black/[0.035] dark:bg-white/[0.045]'
-												: 'hover:bg-gray-100 dark:hover:bg-gray-900'}"
-											href={meta.href}
-											on:click={itemClickHandler}
-											draggable="false"
-											aria-label={$i18n.t(meta.label)}
-										>
-											<div class="self-center flex size-4 shrink-0 items-center justify-center">
-												{#if itemId === 'library'}
-													<NotesIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'workspace'}
-													<WorkspaceIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'automations'}
-													<ClockIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'calendar'}
-													<CalendarIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'tasks'}
-													<TasksIcon className="size-4" strokeWidth="1.5" />
-												{:else if itemId === 'playground'}
-													<CodeIcon className="size-4" strokeWidth="1.5" />
-												{/if}
-											</div>
-
-											<div class="flex self-center translate-y-[0.5px]">
-												<div class=" self-center text-[0.8125rem] leading-5">
-													{$i18n.t(meta.label)}
-												</div>
-											</div>
-										</a>
-									</div>
-								{/if}
+								<a
+									id="sidebar-{itemId}-button"
+									data-id={itemId}
+									class="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition focus-ring pointer-coarse:min-h-12 {itemId ===
+									activeMenuItemId
+										? 'bg-black/[0.045] font-medium text-(--dana-primary) dark:bg-white/[0.06]'
+										: 'text-base-600 hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-900'}"
+									href={meta.href}
+									on:click={itemClickHandler}
+									draggable="false"
+									aria-label={meta.label}
+									aria-current={itemId === activeMenuItemId ? 'page' : undefined}
+								>
+									{@render toolIcon(itemId, 'size-4 shrink-0')}
+									<span class="max-w-full truncate text-[0.6875rem] leading-4">{meta.label}</span>
+								</a>
 							{/each}
 						</div>
-					</div>
+					{/if}
 					<div class="flex flex-col">
 						{#if $user !== undefined && $user !== null}
 							<UserMenu
 								role={$user?.role}
 								profile={$config?.features?.enable_user_status ?? true}
-								className="w-[calc(var(--sidebar-width)-1rem)]"
+								className="w-[calc(var(--sidebar-width)-1.25rem)]"
 								style={$mobile ? `--sidebar-width: ${mobileWidth}px;` : ''}
 							>
 								<svelte:fragment slot="sidebar">{@render sectionChecklist()}</svelte:fragment>
 								<button
 									type="button"
-									class=" flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"
+									class="flex h-9 items-center rounded-lg px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition focus-ring"
 								>
-									<div class=" self-center me-3 relative flex-shrink-0">
+									<div class=" self-center me-2.5 relative flex-shrink-0">
 										<img
 											src={`${WEBUI_API_BASE_URL}/users/${$user?.id}/profile/image`}
 											class="size-5.5 object-cover rounded-full"
 											alt={$i18n.t('Open User Profile Menu')}
-											aria-label={$i18n.t('Open User Profile Menu')}
 										/>
 
 										{#if $config?.features?.enable_user_status}
 											<div class="absolute -bottom-0.5 -end-0.5">
 												<span class="relative flex size-2.5">
 													<span
-														class="relative inline-flex size-2.5 rounded-full {true
-															? 'bg-green-500'
-															: 'bg-base-300 dark:bg-base-700'} border-2 border-base-0 dark:border-base-900"
+														class="relative inline-flex size-2.5 rounded-full bg-green-500 border-2 border-base-0 dark:border-base-900"
 													></span>
 												</span>
 											</div>
 										{/if}
 									</div>
-									<div class=" self-center font-normal truncate">{$user?.name}</div>
+									<div class="self-center font-normal truncate text-start" dir="auto">{$user?.name}</div>
 								</button>
 							</UserMenu>
 						{/if}

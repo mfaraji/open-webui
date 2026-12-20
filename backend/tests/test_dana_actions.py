@@ -345,7 +345,7 @@ def test_dana_tools_replace_direct_calendar_writes_only_when_turned_on():
 
     source = inspect.getsource(tools.get_builtin_tools)
     assert "is_builtin_tool_enabled('dana', False)" in source
-    assert '[search_calendar_events, find_free_slots]' in source
+    assert '[list_calendars, search_calendar_events, find_free_slots]' in source
 
 
 def test_propose_tool_returns_the_card_contents_and_saves_nothing():

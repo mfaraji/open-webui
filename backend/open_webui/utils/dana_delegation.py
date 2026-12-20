@@ -412,7 +412,7 @@ async def run(app, delegation_id: str, user_msg_id: str, assistant_msg_id: str, 
         async with _semaphore():
             user = await Users.get_user_by_id(delegation.user_id)
             auth = await Auths.get_auth_by_id(delegation.user_id)
-            if not user or not auth or not auth.active or user.role not in ('user', 'admin'):
+            if not user or not auth or user.archived_at or user.role not in ('user', 'admin'):
                 raise DelegationError('Your account can no longer run Dana')
             delegation = await _set(delegation.id, status='running')
             token = create_token(

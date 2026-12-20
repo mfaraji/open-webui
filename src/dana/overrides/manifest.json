@@ -55,6 +55,10 @@
 		"upstreamBlob": "0bd2abd9aa5bb380fb15b0d33e46568d2cef0323",
 		"reason": "redesign target (Phase 3); today's fork behaviour"
 	},
+	"src/lib/components/layout/Sidebar/Section.svelte": {
+		"upstreamBlob": "a5f4c18b5123af0f18745720944686e30a8d1e48",
+		"reason": "sidebar redesign: visible chevron, reveal-on-hover actions, RTL"
+	},
 	"src/lib/components/layout/Sidebar/UserMenu.svelte": {
 		"upstreamBlob": "74ec7d5caff7aeef0c5f50554735b6668b9d36a1",
 		"reason": "redesign target (Phase 3); today's fork behaviour"

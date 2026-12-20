@@ -34,7 +34,7 @@
 		loadChannels,
 		watchChannels
 	} from '$dana/lib/stores/channels';
-	import { chatTabTarget, lastRegularChat } from '$dana/lib/stores/phoneNav';
+	import Destinations from '$dana/components/layout/Destinations.svelte';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -194,14 +194,6 @@
 		}
 	};
 
-	const backToChat = (event: MouseEvent) => {
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
-			return;
-		event.preventDefault();
-		closeDrawer();
-		void goto(chatTabTarget('agent', $lastRegularChat));
-	};
-
 	// A channel deleted elsewhere (another device, or by approving its card): leave its page.
 	const followChanges = (channels: DanaChannel[] | null) => {
 		const open = path.startsWith('/c/') ? path.slice(3) : null;
@@ -225,7 +217,7 @@
 	onDestroy(() => stopWatching());
 
 	const rowClass = (current: boolean) =>
-		`group flex min-w-0 grow items-center gap-2 rounded-xl px-3 py-1.5 text-start transition pointer-coarse:min-h-11 focus-ring ${
+		`group flex min-w-0 grow items-center gap-2 rounded-lg px-2.5 py-1.5 text-start transition pointer-coarse:min-h-11 focus-ring ${
 			current ? 'bg-black/[0.045] dark:bg-white/[0.06]' : 'hover:bg-gray-100 dark:hover:bg-gray-900'
 		}`;
 	const iconButton =
@@ -237,20 +229,12 @@
 	class="flex flex-col gap-3 px-2 py-2 text-gray-700 dark:text-gray-300"
 	aria-label={tr('{{name}} navigation', { name })}
 >
-	<div class="flex flex-col gap-0.5">
-		<a
-			href={chatTabTarget('agent', $lastRegularChat)}
-			draggable="false"
-			id="dana-back-to-chat"
-			class={rowClass(false)}
-			on:click={backToChat}
-		>
-			<span class="flex size-4 shrink-0 items-center justify-center"
-				><Icon name="chat" size={16} strokeWidth={1.5} /></span
-			>
-			<span class="truncate text-[0.8125rem] leading-5">{tr('Chat')}</span>
-		</a>
+	<!-- The mode switcher stays at the top while the rest scrolls. -->
+	<div class="sticky top-0 z-10 -mx-2 -mt-2 bg-base-50 px-2.5 pb-1.5 pt-2 dark:bg-base-950">
+		<Destinations mode="agent" agentAvailable />
+	</div>
 
+	<div class="flex flex-col gap-0.5">
 		<a
 			href={primaryId ? `/c/${primaryId}` : '/agent'}
 			draggable="false"

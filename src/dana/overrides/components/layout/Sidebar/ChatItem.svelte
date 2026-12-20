@@ -16,7 +16,6 @@
 </script>
 
 <script lang="ts">
-	import { shortTimeAgo } from '$dana/lib/utils/persian';
 	import { getAccessToken } from '$lib/stores/session';
 	import { visibleControls } from '$lib/stores';
 	import { toast } from 'svelte-sonner';
@@ -126,9 +125,32 @@
 
 	export let onDragEnd = () => {};
 
-	// Reactive so the label re-renders on language change: the template calls it untracked.
-	// The shared locale formatter: never an English abbreviation such as "9m" in Persian.
-	$: formatTimeAgo = (timestamp: number): string => shortTimeAgo(timestamp, $i18n.language);
+	/** Gives a truncated title its full text as a tooltip (and none while it fits). */
+	function overflowTitle(node: HTMLElement, text: string) {
+		let current = text;
+		const sync = () => {
+			if (node.scrollWidth > node.clientWidth + 1) node.setAttribute('title', current);
+			else node.removeAttribute('title');
+		};
+		const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync);
+		observer?.observe(node);
+		sync();
+		return {
+			update(next: string) {
+				current = next;
+				sync();
+			},
+			destroy: () => observer?.disconnect()
+		};
+	}
+
+	// Keyboard: the Menu key or Shift+F10 on a row opens its actions, like a right-click would.
+	const openMenuFromKeyboard = (event: KeyboardEvent) => {
+		if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+		if (!menuButtonElement) return;
+		event.preventDefault();
+		menuButtonElement.click();
+	};
 
 	let chat = null;
 
@@ -235,7 +257,7 @@
 			? id === $page.params.id
 			: (id === $chatId && !$selectedFolder) || id === $activeChatTabId);
 	// app.css insets chat rows further than other sidebar rows; beside those, start where they do.
-	$: chatItemClass = ` w-full flex justify-between rounded-xl px-2 py-1.5 ${showIcon ? 'ps-2!' : ''} ${
+	$: chatItemClass = ` w-full flex justify-between rounded-lg px-2 py-1.5 ${showIcon ? 'ps-2!' : ''} ${
 		current || confirmEdit
 			? ($settings?.highContrastMode ?? false)
 				? 'bg-base-1000/[0.035] dark:bg-base-0/[0.06] selected'
@@ -711,6 +733,7 @@
 	>
 		<div
 			dir="auto"
+			use:overflowTitle={title}
 			class="[text-align:match-parent] self-center overflow-hidden w-full h-5 truncate {unread
 				? 'font-normal text-base-800 dark:text-base-200'
 				: ''}"
@@ -727,15 +750,8 @@
 		</span>
 	{/if}
 
-	<!-- Time ago indicator -->
-	{#if (updatedAt ?? createdAt) && !showInlineActions && !($mobile && (!readonly || canRename))}
-		<div
-			class="shrink-0 self-center text-[0.625rem] text-base-400 dark:text-base-500 ps-2"
-			aria-hidden="true"
-		>
-			{formatTimeAgo((updatedAt ?? createdAt) as number)}
-		</div>
-	{/if}
+	<!-- No per-row time: the list's date headings (Yesterday, Previous 7 days, …) already say when.
+		The time stays in the row's accessible description above. -->
 {/snippet}
 
 {#if showShareChatModal}
@@ -791,6 +807,7 @@
 	on:focusout={() => {
 		focusWithin = false;
 	}}
+	on:keydown={openMenuFromKeyboard}
 >
 	{#if confirmEdit}
 		<div
