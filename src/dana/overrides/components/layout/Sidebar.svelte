@@ -117,6 +117,7 @@
 	import Loader from '$lib/components/common/Loader.svelte';
 	import NewFolderAlt from '$lib/components/icons/NewFolderAlt.svelte';
 	import FolderOpen from '$lib/components/icons/FolderOpen.svelte';
+	import { searchArtifacts, type Artifact } from '$lib/apis/artifacts';
 	import SidebarSection from '$lib/components/layout/Sidebar/Section.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Folders from '$lib/components/layout/Sidebar/Folders.svelte';
@@ -163,7 +164,7 @@
 	const toLibrary = (items: string[]) => [
 		...new Set(items.map((id) => (id === 'notes' || id === 'canvas' ? 'library' : id)))
 	];
-	const SIDEBAR_SECTIONS = ['pinned', 'teams', 'models', 'channels', 'folders', 'chats'];
+	const SIDEBAR_SECTIONS = ['pinned', 'teams', 'models', 'channels', 'folders', 'artifacts', 'chats'];
 
 	let scrollTop = 0;
 
@@ -302,6 +303,27 @@
 			)
 		: [];
 
+	// The latest saved artifacts (Library > Artifacts), listed in their own section.
+	const RECENT_ARTIFACTS = 5;
+	let recentArtifacts: Artifact[] = [];
+	let showArtifacts = false;
+	let artifactsLoadedFor = '';
+	const loadRecentArtifacts = async () => {
+		if (!$canUseArtifacts) {
+			recentArtifacts = [];
+			return;
+		}
+		const result = await searchArtifacts(getAccessToken(), {
+			order_by: 'updated_at',
+			direction: 'desc'
+		}).catch(() => null);
+		if (result) recentArtifacts = result.items.slice(0, RECENT_ARTIFACTS);
+	};
+	// Refreshed when the person moves between pages (a new artifact is saved from a chat).
+	$: if ($user && $canUseArtifacts && artifactsLoadedFor !== $page.url.pathname) {
+		artifactsLoadedFor = $page.url.pathname;
+		void loadRecentArtifacts();
+	}
 	let showPinned = true;
 	let showPinnedModels = true;
 	let showChannels = false;
@@ -597,6 +619,7 @@
 		models: $i18n.t('Models'),
 		channels: $i18n.t('Channels'),
 		folders: $i18n.t('Folders'),
+		artifacts: $i18n.t('Artifacts'),
 		chats: $i18n.t('Recent chats')
 	};
 
@@ -631,6 +654,9 @@
 					$config?.features?.enable_folders &&
 					($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))
 				);
+			case 'artifacts':
+				// Only with a saved artifact, and only for those the Library lets in.
+				return $canUseArtifacts && recentArtifacts.length > 0;
 			default:
 				return true;
 		}
@@ -1919,7 +1945,7 @@
 				<!-- Fixed at the top: the Chat/Assistant switcher, New chat (primary) and Search (secondary).
 					In the agent, its own sidebar carries the switcher and the other two have no place. -->
 				<div class="grid shrink-0 gap-1.5 px-2.5 pb-2 pt-1" style:display={inboxOpened || agentMode || experiencePending ? 'none' : undefined}>
-					<Destinations {agentAvailable} />
+					{#if !agentMode}<Destinations {agentAvailable} />{/if}
 					<a
 						id="sidebar-new-chat-button"
 						class="group flex h-9 items-center gap-2 rounded-lg px-2.5 font-medium bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition focus-ring pointer-coarse:min-h-11"
@@ -2105,6 +2131,46 @@
 												</div>
 											{/if}
 										{/if}
+									</SidebarSection>
+								{:else if sectionId === 'artifacts'}
+									<SidebarSection
+										id="sidebar-artifacts"
+										bind:open={showArtifacts}
+										name={$i18n.t('Artifacts')}
+										dragAndDrop={false}
+									>
+										<svelte:fragment slot="action">
+											{@render sectionMoreMenu('artifacts')}
+										</svelte:fragment>
+										<div role="list">
+											{#each recentArtifacts as artifact (artifact.id)}
+												<div role="listitem">
+													<a
+														href="/artifacts/{artifact.id}"
+														draggable="false"
+														class="flex h-8 w-full items-center rounded-lg px-2 transition focus-ring hover:bg-base-100 dark:hover:bg-base-900 {$page.url.pathname ===
+														`/artifacts/${artifact.id}`
+															? 'bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
+															: ''}"
+														aria-current={$page.url.pathname === `/artifacts/${artifact.id}`
+															? 'page'
+															: undefined}
+														title={artifact.title}
+														on:click={itemClickHandler}
+													>
+														<span dir="auto" class="min-w-0 flex-1 truncate [text-align:match-parent]"
+															>{artifact.title}</span
+														>
+													</a>
+												</div>
+											{/each}
+											<a
+												href="/library/artifacts"
+												draggable="false"
+												class="flex h-8 w-full items-center rounded-lg px-2 text-xs text-base-500 transition hover:bg-base-100 hover:text-base-700 focus-ring dark:text-base-400 dark:hover:bg-base-900 dark:hover:text-base-200"
+												on:click={itemClickHandler}>{$i18n.t('See all')}</a
+											>
+										</div>
 									</SidebarSection>
 								{:else if sectionId === 'folders'}
 									<SidebarSection
