@@ -3,6 +3,7 @@
 	import { getContext } from 'svelte';
 	import { settings, WEBUI_NAME } from '$lib/stores';
 	import { WEBUI_VERSION } from '$lib/constants';
+	import { pickSuggestions } from '$dana/lib/utils/promptSuggestions'; // dana-hook
 
 	const i18n = getContext('i18n');
 
@@ -17,6 +18,8 @@
 	export let hideWhenTyping = false;
 	/** Selecting a suggestion only fills the draft for editing; it never sends it. */
 	export let fillOnly = false;
+	/** Show at most this many (phones); null shows them all. */
+	export let max: number | null = null;
 
 	let sortedPrompts = [];
 
@@ -67,7 +70,13 @@
 		const prompts = [...(suggestionPrompts ?? [])];
 		// A short, curated list (such as the three Persian starters) keeps its order; longer
 		// lists keep the upstream behavior of showing them in a random order.
-		sortedPrompts = prompts.length > 3 ? prompts.sort(() => Math.random() - 0.5) : prompts;
+		// With a limit (phones) the list keeps its order, so the first ones are the curated ones.
+		sortedPrompts =
+			max !== null
+				? pickSuggestions(prompts, max)
+				: prompts.length > 3
+					? prompts.sort(() => Math.random() - 0.5)
+					: prompts;
 	}
 </script>
 

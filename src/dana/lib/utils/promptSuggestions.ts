@@ -46,3 +46,16 @@ export const DANA_STARTERS = [
 	'Rewrite this text',
 	'Help me make a plan'
 ] as const;
+
+/** How many starters a phone shows: the empty chat must leave room for the composer. */
+export const PHONE_SUGGESTION_LIMIT = 2;
+
+/**
+ * The prompts to show. With a limit (phones) the first N are taken in the given order, so what the
+ * list's author put first is what people see; without one the list is returned as is.
+ */
+export const pickSuggestions = <T>(prompts: T[] | null | undefined, max: number | null = null): T[] => {
+	const list = [...(prompts ?? [])];
+	if (max === null || max === undefined || !Number.isFinite(max)) return list;
+	return list.slice(0, Math.max(0, Math.floor(max)));
+};

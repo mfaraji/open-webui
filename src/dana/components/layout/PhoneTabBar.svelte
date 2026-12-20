@@ -13,6 +13,7 @@
 	import { mobile, showSidebar } from '$lib/stores';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { openAgentExperience } from '$dana/lib/openPrimary';
+	import { watchKeyboard } from '$dana/lib/utils/viewport';
 	import { activeExperience } from '$dana/lib/stores/activeExperience';
 	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import {
@@ -57,7 +58,11 @@
 	};
 	onMount(() => {
 		typing = isTextEntry(document.activeElement);
-		return () => clearTimeout(blurTimer);
+		const stopKeyboard = watchKeyboard();
+		return () => {
+			clearTimeout(blurTimer);
+			stopKeyboard();
+		};
 	});
 
 	const openChat = async () => {
@@ -117,14 +122,19 @@
 <style>
 	:global(:root) {
 		--dana-tabbar-h: 3.5rem;
+		--dana-nav-h: 0px;
+		--dana-kb: 0px;
+	}
+	:global(html.dana-tabbar-on) {
+		--dana-nav-h: calc(var(--dana-tabbar-h) + env(safe-area-inset-bottom, 0px));
 	}
 
 	/* The bar lives outside the shell, fixed to the bottom. The shell and the chat inside it are each
-	   sized to the full screen (`h-screen max-h-[100dvh]`), so both are shortened by the bar's height:
-	   padding the shell alone would leave the chat's composer under the bar. */
-	:global(html.dana-tabbar-on .app .h-screen.max-h-\[100dvh\]) {
-		height: calc(100dvh - var(--dana-tabbar-h) - env(safe-area-inset-bottom, 0px));
-		max-height: calc(100dvh - var(--dana-tabbar-h) - env(safe-area-inset-bottom, 0px));
+	   sized to the full screen (`h-screen max-h-[100dvh]`), so both end above the bar (--dana-nav-h)
+	   and above the keyboard where the browser does not resize the page for it (--dana-kb, iOS). */
+	:global(html:is(.dana-tabbar-on, .dana-kb-on) .app .h-screen.max-h-\[100dvh\]) {
+		height: calc(100dvh - var(--dana-nav-h) - var(--dana-kb));
+		max-height: calc(100dvh - var(--dana-nav-h) - var(--dana-kb));
 	}
 
 	.dana-tabbar {

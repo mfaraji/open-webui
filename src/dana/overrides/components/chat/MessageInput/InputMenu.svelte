@@ -24,6 +24,7 @@
 	import Viewfinder from '$lib/components/icons/Viewfinder.svelte';
 	import Note from '$lib/components/icons/Note.svelte';
 	import Clip from '$lib/components/icons/Clip.svelte';
+	import Sparkles from '$lib/components/icons/Sparkles.svelte';
 	import ChatBubbleOval from '$lib/components/icons/ChatBubbleOval.svelte';
 	import Refresh from '$lib/components/icons/Refresh.svelte';
 	import ClockRotateRight from '$lib/components/icons/ClockRotateRight.svelte';
@@ -43,8 +44,25 @@
 
 	import { experienceCapabilities } from '$dana/lib/experience'; // dana-hook: the agent's menu only gives context
 	import { agentMenuItems } from '$dana/lib/composerMenu'; // dana-hook
+	import { getChatContext } from '$lib/components/chat/context'; // dana-hook: phone model row
+	import { modelSheetOpen } from '$dana/lib/stores/chatChrome'; // dana-hook
+	import { modelPickerName } from '$dana/lib/utils/modelNames'; // dana-hook
+	import { danaAgentName } from '$dana/lib/stores/agent'; // dana-hook
+	import { chatPickable } from '$dana/lib/experience'; // dana-hook
 
 	const i18n: any = getContext('i18n');
+	const { models: chatModels } = getChatContext(); // dana-hook
+
+	// Phones choose the model here (the composer has no room for a pill); the sheet is ModelSheet.
+	$: modelRowLabel =
+		selectedModels.filter(Boolean).length > 1
+			? $i18n.t('{{count}} models', { count: selectedModels.filter(Boolean).length })
+			: (() => {
+					const model = chatPickable($chatModels).find((m) => m.id === selectedModels[0]);
+					return model
+						? modelPickerName(model, $i18n.language, $danaAgentName)
+						: $i18n.t('Select a model');
+				})();
 
 	export let chatId: string = '';
 	export let files = [];
@@ -309,6 +327,31 @@
 							<span>{$i18n.t('Upload Files')}</span>
 						</button>
 					{/if}
+				</div>
+			{/if}
+
+			{#if tab === '' && $mobile && $experienceCapabilities.modelSelection}
+				<div in:fly={{ x: -20, duration: 150 }}>
+					<button
+						role="menuitem"
+						type="button"
+						id="dana-model-row"
+						class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
+						on:click={() => {
+							show = false;
+							modelSheetOpen.set(true);
+						}}
+					>
+						<Sparkles className="size-3.5 shrink-0" strokeWidth="1.5" />
+						<div class="flex items-center w-full justify-between min-w-0 gap-2">
+							<div class="line-clamp-1">{$i18n.t('Model')}</div>
+							<div class="flex items-center gap-2 min-w-0 text-base-500">
+								<bdi dir="auto" class="text-xs truncate">{modelRowLabel}</bdi>
+								<ChevronRight />
+							</div>
+						</div>
+					</button>
+					<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
 				</div>
 			{/if}
 

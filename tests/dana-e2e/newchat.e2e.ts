@@ -63,26 +63,31 @@ for (const locale of ['fa-IR', 'en-US'] as const) {
 
 		// The model is named once: in the composer, not in the header.
 		await expect(page.locator('.dana-model-pill')).toHaveCount(0);
-		// Phones use the composer's own model button (dana-composer-model), desktop the selector.
-		const picker = page.locator('form #model-selector-model-button, form .dana-composer-model').first();
-		await expect(picker).toBeVisible();
-		await expect(page.locator('form')).toContainText('GPT Mini');
-		await expect(page.locator('.dana-model-group')).toBeVisible();
+		// Desktop picks in the composer's selector; phones pick in the first row of the + menu.
+		if (mobile) {
+			await expect(page.locator('.dana-composer-model')).toHaveCount(0);
+			await expect(page.locator('.dana-model-group')).toBeHidden();
+		} else {
+			await expect(page.locator('form #model-selector-model-button').first()).toBeVisible();
+			await expect(page.locator('form')).toContainText('GPT Mini');
+			await expect(page.locator('.dana-model-group')).toBeVisible();
+		}
 
 		// Three starters; each fills and focuses the composer and never sends.
 		const starters = page.locator('.dana-suggestions .dana-suggestion');
-		await expect(starters).toHaveCount(3);
-		for (const [i, text] of s.starters.entries()) await expect(starters.nth(i)).toHaveText(text);
+		await expect(starters).toHaveCount(mobile ? 2 : 3); // phones show two
+		for (const [i, text] of s.starters.slice(0, mobile ? 2 : 3).entries())
+			await expect(starters.nth(i)).toHaveText(text);
 		if (!mobile) {
 			const boxes = await Promise.all([0, 1, 2].map((i) => starters.nth(i).boundingBox()));
 			expect(new Set(boxes.map((b) => Math.round(b!.y))).size).toBe(1); // one row on desktop
 		}
 		await page.screenshot({ path: `/e2e/specs/screenshots/newchat-${locale}-${info.project.name}.png` });
 
-		// Before a draft: dictation and live voice, labelled apart; no Send.
+		// Before a draft: dictation, and Send waiting. Voice mode stays hidden while realtime voice is off.
 		await expect(page.getByRole('button', { name: s.dictate, exact: true })).toBeVisible();
-		await expect(page.getByRole('button', { name: s.voice, exact: true })).toBeVisible();
-		await expect(page.getByRole('button', { name: s.send, exact: true })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: s.voice, exact: true })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: s.send, exact: true })).toBeDisabled();
 
 		await starters.nth(1).click();
 		const editor = page.locator('#chat-input');

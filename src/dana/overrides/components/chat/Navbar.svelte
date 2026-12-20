@@ -225,7 +225,7 @@
 									? agentTitle
 									: chat?.id
 										? title || chat?.chat?.title || $i18n.t('New Chat')
-										: $i18n.t('Dana')}</bdi
+										: $i18n.t('New Chat')}</bdi
 							>
 						</div>
 					{:else if !tabbed && !$experienceCapabilities.modelSelection}

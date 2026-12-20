@@ -145,7 +145,6 @@
 	import StatusDetails from '$lib/components/chat/StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { machineIdOf } from '$lib/utils/machines';
-	import ComposerShortcuts from '$dana/components/chat/ComposerShortcuts.svelte';
 
 	const { models, temporary, getCurrentDirectory } = getChatContext();
 
@@ -1004,10 +1003,8 @@
 	let showCallButton = false;
 	$: showCallButton =
 		($_user?.role === 'admin' || ($_user?.permissions?.chat?.call ?? true)) &&
-		(callActive ||
-			$config?.audio?.realtime?.enabled ||
-			($config?.audio?.stt?.engine !== 'web' &&
-				($_user?.role === 'admin' || ($_user?.permissions?.chat?.stt ?? true))));
+		// dana-hook: voice mode is only offered when realtime voice is on; dictation (the mic) is separate.
+		(callActive || !!$config?.audio?.realtime?.enabled);
 
 	$: if (webSearchCapableModels.length < selectedModelIds.length) webSearchEnabled = false;
 	$: if (imageGenerationCapableModels.length < selectedModelIds.length)
@@ -2321,24 +2318,6 @@
 							</div>
 						{/if}
 
-						{#if $mobile && inputId === 'chat-input' && !history?.currentId}
-							<ComposerShortcuts
-								onFiles={() => filesInputElement?.click()}
-								showWebSearch={showWebSearchButton}
-								{webSearchEnabled}
-								onWebSearch={() => {
-									webSearchEnabled = !webSearchEnabled;
-									onWebSearchToggle(webSearchEnabled);
-								}}
-								showTools={showToolsButton}
-								onTools={async () => {
-									showInputMenu = true;
-									await tick();
-									inputMenuTab = 'tools';
-								}}
-							/>
-						{/if}
-
 						<div
 							id={inputId === 'chat-input' ? 'message-input-container' : `${inputId}-wrapper`}
 							data-composer-id={inputId}
@@ -2796,7 +2775,7 @@
 										<button
 											type="button"
 											id="input-menu-button"
-											class="bg-transparent hover:bg-base-100/40 text-base-700 dark:text-base-0 dark:hover:bg-base-800/40 rounded-full size-[1.875rem] pointer-coarse:size-11 flex justify-center items-center focus-ring shrink-0"
+											class="bg-transparent hover:bg-base-100/40 text-base-700 dark:text-base-0 dark:hover:bg-base-800/40 rounded-full size-[1.875rem] max-md:size-11 pointer-coarse:size-11 flex justify-center items-center focus-ring shrink-0"
 											aria-label={$i18n.t('More')}
 											title={$i18n.t('More')}
 										>
@@ -3142,6 +3121,7 @@
 
 								<div class="self-end flex space-x-1 me-1 min-w-0 gap-[0.03125rem]">
 									<!-- The model and its settings read as one control; attachments stay on their own. -->
+									{#if $experienceCapabilities.modelSelection || $experienceCapabilities.modelControls}
 									<div class="dana-model-group" role="group" aria-label={$i18n.t('Model')}>
 									{#if $models !== null}
 										<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[16rem]">
@@ -3167,6 +3147,7 @@
 										/>
 									{/if}
 									</div>
+									{/if}
 
 									{#if isActive && (history.messages[history.currentId]?.user_id ?? $_user?.id) === $_user?.id && prompt === '' && files.length === 0}
 										<div class=" flex items-center">
@@ -3175,7 +3156,7 @@
 													id="stop-response-button"
 													type="button"
 													aria-label={$i18n.t('Stop response')}
-													class="bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center focus-ring"
+													class="bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 max-md:size-11 pointer-coarse:size-11 flex items-center justify-center focus-ring"
 													on:click={(e) => {
 														stopResponse();
 														if (e.detail === 0) focus();
@@ -3205,7 +3186,7 @@
 														id={inputId === 'chat-input'
 															? 'voice-input-button'
 															: `${inputId}-voice-input-button`}
-														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 pointer-coarse:p-3 self-center me-0.5 focus-ring"
+														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full size-[2.25rem] max-md:size-11 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
 														type="button"
 														on:click={() => {
 															recording = true;
@@ -3225,7 +3206,7 @@
 													content={callActive ? $i18n.t('Call in progress') : $i18n.t('Voice mode')}
 												>
 													<button
-														class=" bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
+														class=" bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 max-md:size-11 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
 														class:call-active={callActive}
 														type="button"
 														on:click={async () => {
@@ -3301,7 +3282,7 @@
 														aria-label={$i18n.t('Send')}
 														class="{!(prompt === '' && files.length === 0)
 															? 'bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] '
-															: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 cursor-not-allowed disabled'} transition rounded-full size-9 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
+															: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 cursor-not-allowed disabled'} transition rounded-full size-9 max-md:size-11 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
 														type="submit"
 														disabled={prompt === '' && files.length === 0}
 														on:mousedown|preventDefault

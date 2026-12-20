@@ -367,10 +367,17 @@ button.dana-sheet-row:hover,
 		min-height: 44px;
 	}
 }
-@media (max-width: 359px) {
+@media (max-width: 767px) {
+	/* Phones show two starters, one per row, title only. */
 	.dana-suggestions {
 		flex-direction: column;
 		align-items: stretch;
+	}
+	.dana-suggestion {
+		min-height: var(--ds-touch-target);
+	}
+	.dana-suggestion-sub {
+		display: none;
 	}
 }
 
@@ -390,90 +397,124 @@ button.dana-sheet-row:hover,
 	font-weight: 600;
 }
 @media (max-width: 767px) {
-	/* Phone: the greeting centres in the free space, the cards and composer sit at the bottom. */
+	/* Phone: header space is reserved (the bar floats over transcripts but not over this page); the
+	   greeting centres in what is left and yields first; suggestions and the composer stay at the
+	   bottom, above the tab bar. Nothing is centred past the top or pushed past the bottom. */
 	.dana-empty {
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		min-height: 60dvh;
+		min-height: 0;
 		max-width: none;
 		margin: 0;
-		padding: 0;
+		padding: var(--dana-header-h) 0 0;
 	}
 	.dana-empty-hero {
-		flex: 1;
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow: hidden;
 		justify-content: center;
-		padding-inline: 32px;
+		padding-inline: 16px;
+	}
+	.dana-empty-hero h1 {
+		font-size: clamp(1.375rem, 7vw, 1.625rem);
 	}
 	.dana-empty-suggest {
 		order: 1;
+		flex: none;
 		margin: 0;
 		padding: 0 var(--ds-space-3) 10px;
 	}
 	.dana-empty-composer {
 		order: 2;
-		padding: 0 var(--ds-space-3) 16px;
+		flex: none;
+		padding: 0 var(--ds-space-3) 8px;
 	}
 	.dana-empty-composer > div:first-child {
 		display: none; /* the soft halo is for the centred desktop composer */
 	}
 }
+/* Short screens (small phones, or the keyboard is up): the greeting's extras and the cards go. */
+@media (max-width: 767px) and (max-height: 640px) {
+	.dana-empty-extra {
+		display: none;
+	}
+}
+@media (max-width: 767px) and (max-height: 420px) {
+	.dana-empty-suggest {
+		display: none;
+	}
+}
+@media (max-width: 767px) {
+	:root {
+		--dana-header-h: 3.5rem;
+	}
+}
 
-/* ---------- Composer on phones, two rows (ChatGPT-style) ----------
-   Row 1: the message field, full width.
-   Row 2: [+] [tool badges…] ……… [model ⌄] [dictate] [voice or send]. */
+/* ---------- Composer on phones: one row ----------
+   [+] [message field, grows] [dictate] [send]. Attachments, the @-mentioned model and the active
+   tool chips each sit on their own full-width row above it. The model is chosen in the + menu. */
 @media (max-width: 767px) {
 	#message-input-container {
 		position: relative;
 		z-index: 1;
 		flex-direction: row;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: 2px;
-		padding: 6px;
-		border-radius: 28px;
+		align-items: flex-end;
+		gap: 0;
+		padding: 4px;
+		border-radius: 26px;
 		box-sizing: border-box;
 	}
-	/* Attachments, the @-mentioned model, the message field: each its own full-width row. */
 	#message-input-container > * {
 		flex: 0 0 100%;
 		min-width: 0;
 	}
-	/* The footer dissolves so its groups share the second row. */
+	/* The footer dissolves so its groups share the field's row. */
 	#message-input-container > div:last-child {
 		display: contents;
 	}
 	#message-input-container > div:has(#chat-input-container) {
-		order: 1;
-		padding: 8px 10px 2px;
+		order: 2;
+		flex: 1 1 0;
+		align-self: center;
+		padding: 4px 4px;
 	}
 	/* Start group: the + button. */
 	#message-input-container > div:last-child > div:first-child {
-		order: 2;
+		order: 1;
 		flex: none;
+		align-self: flex-end;
 		margin: 0;
 	}
 	#message-input-container > div:last-child > div:first-child > div[class*='w-[0.0625rem]'] {
 		display: none;
 	}
-	/* Tool badges (web search on, Generative UI…) sit beside the + button. */
+	/* Active tools (web search on, Generative UI…): a row above the field, only when there are any. */
 	#message-input-container > div:last-child > div:nth-child(2) {
-		order: 3;
-		flex: 0 1 auto;
+		order: 0;
+		flex: 0 0 100%;
 		min-width: 0;
-		overflow: hidden;
+		overflow-x: auto;
+		padding: 8px 8px 0;
+	}
+	#message-input-container > div:last-child > div:nth-child(2) > div {
+		gap: 8px;
 	}
 	#message-input-container > div:last-child > div:nth-child(2):empty {
 		display: none;
 	}
-	/* End group: model, dictate and voice/send, pushed to the end edge. */
+	/* End group: dictate and send, at the end edge, level with the last line of the field. */
 	#message-input-container > div:last-child > div:last-child {
-		order: 4;
+		order: 3;
 		flex: none;
-		align-self: center;
+		align-self: flex-end;
 		margin: 0;
-		margin-inline-start: auto;
-		gap: 2px;
+		gap: 0;
+	}
+	/* The model lives in the + menu on phones. */
+	#message-input-container .dana-model-group {
+		display: none;
 	}
 	/* The page is a light grey so the white composer reads as a card. */
 	html:not(.dark) body,
@@ -485,26 +526,31 @@ button.dana-sheet-row:hover,
 	}
 }
 
-/* Phone composer: the model pill (opens the model sheet). */
-.dana-composer-model {
-	display: flex;
-	align-items: center;
-	gap: 2px;
-	min-width: 0;
-	max-width: 9rem;
-	height: var(--ds-touch-target);
-	padding-inline: 10px 6px;
-	border-radius: 999px;
-	font-size: 15px;
-	color: var(--dana-muted);
+/* Small header actions (status, chat menu, memory) get a 44px box; their icons stay as they are. */
+@media (max-width: 767px), (pointer: coarse) {
+	nav.sticky .dana-topbar-center ~ div button:not(.dana-topbar-button) {
+		min-width: var(--ds-touch-target);
+		min-height: var(--ds-touch-target);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
 }
-.dana-composer-model svg {
-	flex: none;
-	width: 16px;
-	height: 16px;
-}
-.dana-composer-model:active {
-	background: var(--dana-elevated);
+
+/* A 44px hit area around a small control without growing its visual. */
+@media (max-width: 767px), (pointer: coarse) {
+	#message-input-container > div:last-child > div:nth-child(2) button {
+		position: relative;
+	}
+	#message-input-container > div:last-child > div:nth-child(2) button::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, var(--ds-touch-target));
+		height: max(100%, var(--ds-touch-target));
+		transform: translate(-50%, -50%);
+	}
 }
 
 /* Phone top bar: the chat's title in the centre. */
@@ -516,46 +562,6 @@ button.dana-sheet-row:hover,
 	font-weight: 600;
 	color: var(--dana-text);
 	display: flex;
-}
-
-/* Phone, empty chat: shortcut tray tucked behind the top of the composer. */
-.dana-shortcuts {
-	position: relative;
-	z-index: 0;
-	display: flex;
-	justify-content: space-around;
-	gap: 4px;
-	margin: 0 14px -26px;
-	padding: 6px 8px 32px;
-	border-radius: 24px 24px 0 0;
-	background: var(--dana-elevated);
-}
-.dana-shortcut {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-height: var(--ds-touch-target);
-	padding-inline: 10px;
-	border-radius: 14px;
-	font-size: 15px;
-	color: var(--dana-text);
-}
-.dana-shortcut svg {
-	color: var(--dana-muted);
-}
-.dana-shortcut[aria-pressed='true'] {
-	font-weight: 600;
-	color: var(--dana-info);
-}
-.dana-shortcut[aria-pressed='true'] svg {
-	color: currentColor;
-}
-@media (max-width: 767px) {
-	#message-input-container [aria-label='کنترل‌های مدل'],
-	#message-input-container button[aria-label^='Model controls'],
-	#message-input-container button[aria-label^='Controls'] {
-		display: none;
-	}
 }
 
 /* ---------- Menus as bottom sheets on phones (Dropdown `sheet` mode) ---------- */
@@ -752,11 +758,6 @@ body > .dana-sheet-scrim {
 	line-height: 1.5;
 	color: var(--dana-muted);
 	text-transform: none;
-}
-
-/* Dark: the tray steps back from the composer's fill. */
-.dark .dana-shortcuts {
-	background: var(--dana-surface);
 }
 
 /* Chat header: an opaque canvas strip with a hairline edge, so the title never sits on top of the

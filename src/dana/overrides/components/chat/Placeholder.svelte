@@ -15,7 +15,8 @@
 
 	import { hasConfiguredName, modelPickerName } from '$dana/lib/utils/modelNames';
 	import { danaAgentName } from '$dana/lib/stores/agent';
-	import { config, user, selectedFolder } from '$lib/stores';
+	import { PHONE_SUGGESTION_LIMIT } from '$dana/lib/utils/promptSuggestions'; // dana-hook
+	import { config, mobile, user, selectedFolder } from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
 		resolveLocalizedModelPromptSuggestions,
@@ -263,7 +264,7 @@
 			<div class="w-full flex flex-col justify-center items-center">
 				<!-- The model is chosen from the composer toolbar; the hero only welcomes the user. -->
 				{#if models.length > 1}
-					<div class="flex shrink-0 justify-center mb-3">
+					<div class="dana-empty-extra flex shrink-0 justify-center mb-3">
 						<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
 							{#each models as model, modelIdx}
 								<Tooltip content={modelPickerName(model, $i18n.language, $danaAgentName)} placement="top">
@@ -300,7 +301,7 @@
 					{$i18n.t('How can I help you?')}
 				</h1>
 
-				<div class="flex mt-1 mb-2">
+				<div class="dana-empty-extra flex mt-1 mb-2">
 					<div in:fade={{ duration: 100, delay: 50 }}>
 						{#if selectedModelDescription}
 							<Tooltip
@@ -371,6 +372,7 @@
 				{onSelect}
 				hideWhenTyping
 				fillOnly
+				max={$mobile ? PHONE_SUGGESTION_LIMIT : null}
 			/>
 		</div>
 	{/if}

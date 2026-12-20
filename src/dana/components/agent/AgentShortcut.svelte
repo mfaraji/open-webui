@@ -7,6 +7,7 @@
 	import { toast } from 'svelte-sonner';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { mobile } from '$lib/stores';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { openAgentExperience } from '$dana/lib/openPrimary';
 	import { activeExperience } from '$dana/lib/stores/activeExperience';
@@ -20,6 +21,10 @@
 	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: initial = Array.from(name.trim())[0] ?? '';
 	$: active = $activeExperience === 'agent';
+	// Phones name the agent (as the bottom tab does) and keep "Assistant" as the tooltip; larger screens
+	// keep the role as the label and the agent's name as the tooltip.
+	$: label = $mobile ? name : ($i18n.t('Assistant') as string);
+	$: tooltip = $mobile ? ($i18n.t('Assistant') as string) : name;
 	// The way in is always Overview.
 	$: href = agentEntryTarget();
 
@@ -50,7 +55,7 @@
 			: 'text-base-600 hover:bg-black/[0.04] dark:text-base-400 dark:hover:bg-white/[0.05]'}"
 		aria-current={active ? 'page' : undefined}
 		aria-busy={opening}
-		title={name}
+		title={tooltip}
 		on:click={open}
 	>
 		<span
@@ -60,6 +65,6 @@
 			{#if opening}<Spinner className="size-3" />{:else if initial}<bdi dir="auto">{initial}</bdi
 				>{:else}<Icon name="sparkle" size={11} strokeWidth={1.75} />{/if}
 		</span>
-		<span class="truncate">{$i18n.t('Assistant')}</span>
+		<bdi dir="auto" class="truncate">{label}</bdi>
 	</a>
 </div>

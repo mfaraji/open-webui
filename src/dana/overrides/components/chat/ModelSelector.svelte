@@ -116,24 +116,7 @@
 />
 
 {#if $mobile}
-	<!-- Phones: the composer's pill opens the model sheet (ChatGPT-style; the top bar stays free). -->
-	<button
-		type="button"
-		class="dana-composer-model"
-		aria-haspopup="dialog"
-		on:click={() => modelSheetOpen.set(true)}
-	>
-		<bdi dir="auto" class="truncate">{pillLabel}</bdi>
-		<svg
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg
-		>
-	</button>
+	<!-- Phones: the model is the first row of the composer's + menu, which opens the sheet above. -->
 {:else}
 	<div class="flex min-w-0 max-w-full flex-col items-start">
 		<div class="flex min-w-0 max-w-full">
