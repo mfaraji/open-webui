@@ -350,9 +350,10 @@ export const fileTabId = (machineId: string, path: string) =>
 
 // Queries selecting an editor resource identify a tab; view queries stay within it.
 export function pageTabKey(url: URL): string | null {
+	// dana-hook: /tasks is Dana's own page (agent tasks), not upstream's folder Tasks, so it never opens as a tab.
 	if (url.pathname.startsWith('/workspace/functions')) return null;
 	if (
-		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|canvases(?:\/|$)|artifacts(?:\/|$)|library(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$))/.test(
+		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|canvases(?:\/|$)|artifacts(?:\/|$)|library(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$))/.test(
 			url.pathname
 		)
 	)
