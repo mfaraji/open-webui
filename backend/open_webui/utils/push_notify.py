@@ -145,7 +145,7 @@ async def notify_reply_ready(request, user, metadata: dict, chat_title: Optional
 
     # The title of a new chat is written just after its first reply; give it a moment.
     await asyncio.sleep(TITLE_WAIT_SECONDS)
-    if is_user_watching_chat(user.id, chat_id):
+    if await is_user_watching_chat(user.id, chat_id):
         return None
     if await has_upcoming_reply(request, user.id, chat_id, message_id):
         return None

@@ -950,10 +950,10 @@ async def dana_visibility(sid, data):
         SESSION_POOL[sid] = {**session, 'visible': data.get('visible') is True, 'visible_at': int(time.time())}
 
 
-def is_user_watching_chat(user_id: str, chat_id: str) -> bool:
+async def is_user_watching_chat(user_id: str, chat_id: str) -> bool:
     """Whether one of the user's pages has this chat open and in front of them right now."""
     now = time.time()
-    for batch in get_session_pool_batches():
+    async for batch in get_session_pool_batches():
         for _, session in batch:
             if (
                 session

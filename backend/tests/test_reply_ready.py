@@ -38,25 +38,29 @@ def test_long_reply_is_cut():
 @pytest.fixture
 def pool(monkeypatch):
     sessions = {}
-    monkeypatch.setattr(socket_main, 'get_session_pool_batches', lambda: [list(sessions.items())])
+    async def batches():
+        yield list(sessions.items())
+
+    monkeypatch.setattr(socket_main, 'get_session_pool_batches', batches)
     return sessions
 
 
 def test_watching_needs_this_chat_in_front_and_a_fresh_report(pool):
+    watching = lambda u, c: asyncio.run(socket_main.is_user_watching_chat(u, c))
     now = int(time.time())
     pool['a'] = {'id': 'u1', 'chat_ids': ['c1'], 'visible': True, 'visible_at': now}
-    assert socket_main.is_user_watching_chat('u1', 'c1')
-    assert not socket_main.is_user_watching_chat('u1', 'c2')  # another chat
-    assert not socket_main.is_user_watching_chat('u2', 'c1')  # someone else
+    assert watching('u1', 'c1')
+    assert not watching('u1', 'c2')  # another chat
+    assert not watching('u2', 'c1')  # someone else
 
     pool['a'] = {'id': 'u1', 'chat_ids': ['c1'], 'visible': False, 'visible_at': now}
-    assert not socket_main.is_user_watching_chat('u1', 'c1')  # app in the background
+    assert not watching('u1', 'c1')  # app in the background
 
     pool['a'] = {'id': 'u1', 'chat_ids': ['c1'], 'visible': True, 'visible_at': now - 600}
-    assert not socket_main.is_user_watching_chat('u1', 'c1')  # froze before it could say so
+    assert not watching('u1', 'c1')  # froze before it could say so
 
     pool['a'] = {'id': 'u1', 'chat_ids': ['c1']}
-    assert not socket_main.is_user_watching_chat('u1', 'c1')  # never reported
+    assert not watching('u1', 'c1')  # never reported
 
 
 @pytest.fixture
