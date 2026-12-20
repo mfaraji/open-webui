@@ -446,6 +446,16 @@ async def _write_tts_cache(
         await f.write(JSONCodec.dumps(payload))
 
 
+def _unwrap_nested_wav(audio: bytes) -> bytes:
+    """dana-hook: LiteLLM wraps Gemini's WAV in a second WAV header, so the inner header plays as a click
+    at the start of every clip. When the data chunk itself begins with 'RIFF....WAVE', return that inner file."""
+    if audio[:4] == b'RIFF' and audio[8:12] == b'WAVE':
+        at = audio.find(b'data', 12, 200)
+        if at != -1 and audio[at + 8 : at + 12] == b'RIFF' and audio[at + 16 : at + 20] == b'WAVE':
+            return audio[at + 8 :]
+    return audio
+
+
 async def _tts_openai(request, payload, file_path, file_body_path, user):
     """Generate speech via an OpenAI-compatible TTS endpoint."""
     payload['model'] = await Config.get('audio.tts.model')
@@ -473,7 +483,7 @@ async def _tts_openai(request, payload, file_path, file_body_path, user):
         )
         r.raise_for_status()
 
-        audio_data = await r.read()
+        audio_data = _unwrap_nested_wav(await r.read())
         content_type = r.headers.get('Content-Type', 'audio/mpeg')
 
         if USE_SLIM:
