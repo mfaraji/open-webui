@@ -146,6 +146,18 @@ async def bind(metadata: Optional[dict], form_data: Optional[dict] = None) -> st
 
         raise HTTPException(status_code=403, detail=AGENT_ONLY_MESSAGE)
     await dana_memory.bind(metadata, form_data)
+    if value == AGENT and run_ is None:
+        # The agent's conversations get every app the person may use and has connected, whatever the browser
+        # selected; their permissions are applied where the tools are resolved (dana_policy.guard_agent_chat).
+        from open_webui.utils import dana_policy
+
+        try:
+            await dana_policy.prepare_chat(metadata, form_data)
+        except Exception:
+            log.exception('Could not prepare the apps of the agent conversation; it gets none')
+            for holder in (metadata, form_data):
+                if isinstance(holder, dict):
+                    holder['tool_ids'] = []
     if run_ is not None:
         # Fail closed: a run whose tool plan cannot be prepared does not run (with default tools or any).
         from fastapi import HTTPException

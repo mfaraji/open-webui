@@ -17,6 +17,14 @@ export type ExperienceCapabilities = {
 	regenerate: boolean;
 	/** Suggested follow-up prompts under a reply. */
 	followUps: boolean;
+	/** Choose tools, skills, filters and per-chat features in the "+" menu (the agent picks its own apps). */
+	toolPicker: boolean;
+	/** Choose a machine (the agent's browser is the server's call). */
+	machinePicker: boolean;
+	/** Model parameters and files-as-context controls in the composer toolbar. */
+	modelControls: boolean;
+	/** Per-chat tool approval mode (the agent's approvals are fixed and kept in its settings). */
+	approvalModePicker: boolean;
 };
 
 export const capabilitiesFor = (experience: ChatExperience): ExperienceCapabilities => {
@@ -26,7 +34,11 @@ export const capabilitiesFor = (experience: ChatExperience): ExperienceCapabilit
 		modelComparison: chat,
 		branching: chat,
 		regenerate: chat,
-		followUps: chat
+		followUps: chat,
+		toolPicker: chat,
+		machinePicker: chat,
+		modelControls: chat,
+		approvalModePicker: chat
 	};
 };
 

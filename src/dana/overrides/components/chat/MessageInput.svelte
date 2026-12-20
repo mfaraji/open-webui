@@ -90,6 +90,8 @@
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
 	import { danaAgentName } from '$dana/lib/stores/agent';
+	import { experienceCapabilities } from '$dana/lib/experience'; // dana-hook: the agent's composer is just a message box
+	import { agentPlaceholder } from '$dana/lib/composerMenu'; // dana-hook
 	import { composerPrefill, takeComposerRequest } from '$dana/lib/stores/composerPrefill';
 	import { contentDirection, getActiveLocale, getLocaleDirection } from '$dana/lib/i18n/locale';
 
@@ -951,7 +953,8 @@
 		.map((id) => (($models ?? []).find((model) => model.id === id) || {})?.filters ?? [])
 		.reduce((acc, filters) => acc.filter((f1) => filters.some((f2) => f2.id === f1.id)));
 
-	$: showInputSelections = $settings?.showInputSelections ?? false;
+	$: showInputSelections =
+		($settings?.showInputSelections ?? false) && $experienceCapabilities.toolPicker; // dana-hook
 
 	let showToolsButton = false;
 	$: showToolsButton = ($tools ?? []).length > 0;
@@ -2543,7 +2546,11 @@
 															navigator.maxTouchPoints > 0 ||
 															navigator.msMaxTouchPoints > 0
 														)}
-													placeholder={placeholder ? placeholder : $i18n.t('Send a Message')}
+													placeholder={placeholder
+														? placeholder
+														: $experienceCapabilities.toolPicker
+															? $i18n.t('Send a Message')
+															: agentPlaceholder($danaAgentName, $i18n.t)}
 													largeTextAsFile={($settings?.largeTextAsFile ?? false) && !shiftKey}
 													autocomplete={$config?.features?.enable_autocomplete_generation &&
 														($settings?.promptAutocomplete ?? false)}
@@ -2797,7 +2804,7 @@
 										</button>
 
 										<svelte:fragment slot="terminal">
-											{#if showMachineMenuItem}
+											{#if showMachineMenuItem && $experienceCapabilities.machinePicker}
 												{#if inputMenuTab === ''}
 													<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
 												{/if}
@@ -2815,7 +2822,7 @@
 
 										<!-- Retired menu label: keep its translation. {$i18n.t('Integrations')} -->
 										<svelte:fragment slot="integrations">
-											{#if showWebSearchButton || showImageGenerationButton || showVideoGenerationButton || showCodeInterpreterButton || showToolsButton || showSkillsButton || (toggleFilters && toggleFilters.length > 0)}
+											{#if $experienceCapabilities.toolPicker && (showWebSearchButton || showImageGenerationButton || showVideoGenerationButton || showCodeInterpreterButton || showToolsButton || showSkillsButton || (toggleFilters && toggleFilters.length > 0))}
 												<IntegrationsMenu
 													divider={!showMachineMenuItem}
 													{selectedMachineId}
@@ -3102,7 +3109,7 @@
 										{/if}
 
 										<!-- Keep this instance mounted to measure the full labels even while the controls are in the menu. -->
-										{#if showMachineSelector}
+										{#if showMachineSelector && $experienceCapabilities.machinePicker}
 											<div data-machine-controls class="flex items-center gap-1.5 shrink-0">
 												<MachineMenu
 													{selectedMachineId}
@@ -3151,12 +3158,14 @@
 											/>
 										</div>
 									{/if}
-									<ModelControls
-										selectedModels={selectedModelIds}
-										bind:chatFiles
-										bind:params
-										{onParamChange}
-									/>
+									{#if $experienceCapabilities.modelControls}
+										<ModelControls
+											selectedModels={selectedModelIds}
+											bind:chatFiles
+											bind:params
+											{onParamChange}
+										/>
+									{/if}
 									</div>
 
 									{#if isActive && (history.messages[history.currentId]?.user_id ?? $_user?.id) === $_user?.id && prompt === '' && files.length === 0}

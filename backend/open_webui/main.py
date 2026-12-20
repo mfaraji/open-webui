@@ -177,6 +177,7 @@ from open_webui.routers import (
     channels,
     push,  # Dana: phone notifications
     dana,  # Dana: tasks and approvals
+    dana_connections,  # Dana: what the agent may do with each app
     chats,
     comments,
     configs,
@@ -936,6 +937,7 @@ app.include_router(automations.router, prefix='/api/v1/automations', tags=['auto
 app.include_router(calendar.router, prefix='/api/v1/calendars', tags=['calendars'])
 app.include_router(push.router, prefix='/api/v1/push', tags=['push'])  # Dana: phone notifications
 app.include_router(dana.router, prefix='/api/v1/dana', tags=['dana'])  # Dana: tasks and approvals
+app.include_router(dana_connections.router, prefix='/api/v1/dana/connections', tags=['dana'])  # Dana: app permissions
 app.include_router(
     workspace_google_drive.router,
     prefix='/api/v1/integrations/google-drive',

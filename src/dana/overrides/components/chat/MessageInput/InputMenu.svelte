@@ -41,6 +41,9 @@
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import CursorArrowRays from '$lib/components/icons/CursorArrowRays.svelte';
 
+	import { experienceCapabilities } from '$dana/lib/experience'; // dana-hook: the agent's menu only gives context
+	import { agentMenuItems } from '$dana/lib/composerMenu'; // dana-hook
+
 	const i18n: any = getContext('i18n');
 
 	export let chatId: string = '';
@@ -123,6 +126,29 @@
 				]
 			: [])
 	];
+
+	$: agentMenu = !$experienceCapabilities.toolPicker; // dana-hook
+	$: agentItems = agentMenuItems(
+		{
+			library:
+				($canUseNotes || $canUseCanvas || $canUseArtifacts) && !!$visibleControls['chat.attach_notes'],
+			webpage: !!$visibleControls['chat.attach_webpage'],
+			capture: showCapture,
+			chats: !!$visibleControls['chat.reference_chats'],
+			knowledge: !!$visibleControls['chat.attach_knowledge'],
+			files: !!$visibleControls['chat.attach_files']
+		},
+		$i18n.t
+	);
+	const agentIcons = {
+		upload: Clip,
+		library: NotesIcon,
+		webpage: GlobeAlt,
+		capture: Viewfinder,
+		chats: ClockRotateRight,
+		knowledge: Database,
+		files: DocumentArrowUp
+	};
 
 	let fileUploadEnabled = true;
 	$: fileUploadEnabled =
@@ -288,7 +314,7 @@
 
 			{#if tab === ''}
 				<div in:fly={{ x: -20, duration: 150 }}>
-					{#if toolPermissionsEnabled}
+					{#if toolPermissionsEnabled && $experienceCapabilities.approvalModePicker}
 						<button
 							role="menuitem"
 							class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
@@ -332,7 +358,61 @@
 				</div>
 			{/if}
 
-			{#if tab === ''}
+			{#if tab === '' && agentMenu}
+				<div in:fly={{ x: -20, duration: 150 }}>
+					{#each agentItems as item (item.id)}
+						{#if item.id === 'divider'}
+							<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
+						{:else}
+							{@const blocked = item.id === 'webpage' ? !webUploadEnabled : item.id === 'capture' ? false : !fileUploadEnabled}
+							<Tooltip
+								content={item.id === 'webpage'
+									? !webUploadEnabled
+										? $i18n.t('You do not have permission to upload web content.')
+										: ''
+									: item.id === 'capture'
+										? ''
+										: fileUploadCapableModels.length !== selectedModels.length
+											? $i18n.t('Model(s) do not support file upload')
+											: !fileUploadEnabled
+												? $i18n.t('You do not have permission to upload files.')
+												: ''}
+								className="w-full"
+							>
+								<button
+									role="menuitem"
+									type="button"
+									class="{item.id === 'upload'
+										? 'dana-hide-on-phone '
+										: ''}flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {blocked
+										? 'opacity-50'
+										: ''}"
+									on:click={() => {
+										if (blocked) return;
+										if (item.id === 'upload') {
+											uploadFilesHandler();
+											show = false;
+										} else if (item.id === 'webpage') {
+											showAttachWebpageModal = true;
+											show = false;
+										} else if (item.tab) {
+											tab = item.tab;
+										}
+									}}
+								>
+									<svelte:component this={agentIcons[item.id]} className="size-3.5" />
+									<div class="flex items-center w-full justify-between">
+										<div class="line-clamp-1">{item.label}</div>
+										{#if item.tab}
+											<div class="text-base-500"><ChevronRight /></div>
+										{/if}
+									</div>
+								</button>
+							</Tooltip>
+						{/if}
+					{/each}
+				</div>
+			{:else if tab === ''}
 				<div in:fly={{ x: -20, duration: 150 }}>
 					<Tooltip
 						content={fileUploadCapableModels.length !== selectedModels.length

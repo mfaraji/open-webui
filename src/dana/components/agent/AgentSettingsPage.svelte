@@ -15,6 +15,7 @@
 	import AgentPageShell from '$dana/components/agent/AgentPageShell.svelte';
 	import AgentUnavailable from '$dana/components/agent/AgentUnavailable.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
+	import ConnectionsSection from '$dana/components/agent/ConnectionsSection.svelte';
 	import { updateDanaAgent } from '$dana/lib/apis/dana';
 	import {
 		DEFAULT_LIMITS,
@@ -380,6 +381,8 @@
 				<Icon name="chevron-right" size={14} strokeWidth={2} directional />
 			</a>
 		</section>
+
+		<ConnectionsSection {sectionClass} {sectionTitle} />
 
 		<!-- Notification preferences -->
 		<section class={sectionClass} aria-labelledby="settings-notifications">

@@ -1173,6 +1173,9 @@ async def guard_run_tools(request, user, tools_dict: dict, metadata: dict) -> No
 
     run_ = dana_context.run()
     if run_ is None:
+        from open_webui.utils import dana_policy  # dana-hook: the agent's conversations follow the person's permissions
+
+        await dana_policy.guard_agent_chat(user, tools_dict, metadata)
         return
     plan = (metadata or {}).get('dana_run')
     if not isinstance(plan, dict) or plan.get('automation_id') != run_.automation_id:
@@ -1182,10 +1185,17 @@ async def guard_run_tools(request, user, tools_dict: dict, metadata: dict) -> No
     builtins = set(plan.get('builtins') or [])
     connections = {c['info']['id']: c for c in await _integrations()}
     integrations = [server_id for server_id in plan.get('integrations') or [] if server_id in connections]
+    from open_webui.utils import dana_policy  # dana-hook: what the person turned off applies to runs too
+
+    try:
+        policy = await dana_policy.load(user.id)
+    except Exception:
+        log.exception('Workflow %s: could not read the permissions, so it runs without integrations', run_.automation_id)
+        policy, integrations = None, []
     for name, tool in list(tools_dict.items()):
         kind = tool.get('type')
         if kind == 'builtin':
-            if name not in builtins:
+            if name not in builtins or (policy is not None and name in dana_policy.WEB_TOOLS and dana_policy.web_mode(policy) == dana_policy.NEVER):
                 tools_dict.pop(name)
             continue
         if kind == 'mcp':
@@ -1193,7 +1203,9 @@ async def guard_run_tools(request, user, tools_dict: dict, metadata: dict) -> No
             raw = _mcp_tool_name(tool.get('client'), name, server_id) if server_id else None
             if server_id is None or raw is None:
                 tools_dict.pop(name)
-            elif not _read_only(tool.get('client'), raw):
+            elif (mode := dana_policy.resolve(policy, server_id, raw, dana_policy.classify(tool.get('client'), raw), unattended=True)) == dana_policy.NEVER:
+                tools_dict.pop(name)
+            elif mode == dana_policy.ASK:
                 tools_dict[name] = {
                     **tool,
                     'callable': _awaiting_approval(
@@ -1235,6 +1247,9 @@ async def call_integration(user_id: str, server_id: str, tool: str, arguments: d
             from open_webui.utils.dana_actions import ProposalError
 
             raise ProposalError('that action is no longer offered by the integration; nothing was sent')
+        from open_webui.utils import dana_policy  # dana-hook: turned off since the card was made
+
+        await dana_policy.refuse_if_never(user_id, server_id, tool, client)
         # The raw answer (its isError flag, error text, ids and structured content), within a time limit:
         # a call that never answers is reported as unverified rather than left running.
         return await asyncio.wait_for(client.call_tool_raw(tool, arguments), timeout=INTEGRATION_CALL_TIMEOUT)
