@@ -16,7 +16,9 @@ const declarations = (selector: string) => {
 		const start = css.indexOf(`\n${selector} {`, from);
 		if (start === -1) break;
 		const end = css.indexOf('\n}', start + 1);
-		for (const m of css.slice(start, end).matchAll(/--([a-z0-9-]+):\s*([^;]+?)\s*(?:!important)?;/g)) {
+		for (const m of css
+			.slice(start, end)
+			.matchAll(/--([a-z0-9-]+):\s*([^;]+?)\s*(?:!important)?;/g)) {
 			out[m[1]] = m[2];
 		}
 		from = end;
@@ -64,7 +66,18 @@ const themes = {
 
 describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
 	it('defines the spec palette tokens', () => {
-		for (const key of ['canvas', 'surface', 'text', 'muted', 'primary', 'on-primary', 'focus']) {
+		for (const key of [
+			'canvas',
+			'surface',
+			'text',
+			'muted',
+			'primary',
+			'on-primary',
+			'focus',
+			'accent',
+			'accent-soft',
+			'on-accent'
+		]) {
 			expect(t[key], key).toBeTruthy();
 		}
 	});
@@ -79,6 +92,14 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
 		['primary', 'surface'],
 		['on-primary', 'primary'],
 		['text', 'selected'],
+		['text', 'sidebar'],
+		['muted', 'sidebar'],
+		['accent', 'canvas'],
+		['accent', 'surface'],
+		['accent', 'sidebar'],
+		['accent', 'selected'],
+		['accent', 'accent-soft'],
+		['on-accent', 'accent'],
 		['danger', 'surface'],
 		['warning', 'surface']
 	])('%s on %s meets 4.5:1', (fg, bg) => {
@@ -99,9 +120,29 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
 it('uses the design system light palette', () => {
 	expect(themes.light).toMatchObject({
 		canvas: '#ffffff',
-		elevated: '#f4f4f4',
-		text: '#0d0d0d',
+		sidebar: '#f7f7f8',
+		elevated: '#f4f4f5',
+		border: '#e4e4e7',
+		text: '#18181b',
+		muted: '#71717a',
 		primary: '#0d0d0d',
-		'on-primary': '#ffffff'
+		'on-primary': '#ffffff',
+		accent: '#5b468c',
+		focus: '#5b468c'
 	});
+});
+
+it('uses a lighter brand purple on the dark themes, and the same one on OLED', () => {
+	expect(themes.dark.accent).toBe('#b7a6e0');
+	expect(themes.oled.accent).toBe(themes.dark.accent);
+	expect(themes.dark.focus).toBe(themes.dark.accent);
+});
+
+it('registers JetBrains Mono as the code face next to Inter and Vazirmatn', () => {
+	const type = JSON.parse(read('../design/tokens.json')).type;
+	expect(type.fonts.map((font: { family: string }) => font.family)).toEqual(
+		expect.arrayContaining(['Inter', 'Vazirmatn', 'JetBrains Mono'])
+	);
+	expect(type.families.mono.startsWith('"JetBrains Mono"')).toBe(true);
+	expect(read('base.css')).toContain("font-family: 'JetBrains Mono'");
 });

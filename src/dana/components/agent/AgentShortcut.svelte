@@ -45,8 +45,8 @@
 	<a
 		{href}
 		draggable="false"
-		class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] leading-5 transition pointer-coarse:min-h-10 focus-ring {active
-			? 'bg-[var(--dana-surface)] font-medium text-(--dana-primary) ring-1 ring-inset ring-[var(--dana-border)]'
+		class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] font-medium leading-5 transition pointer-coarse:min-h-10 focus-ring {active
+			? 'bg-[var(--dana-surface)] text-(--dana-accent) ring-1 ring-inset ring-[var(--dana-border)]'
 			: 'text-base-600 hover:bg-black/[0.04] dark:text-base-400 dark:hover:bg-white/[0.05]'}"
 		aria-current={active ? 'page' : undefined}
 		aria-busy={opening}
@@ -54,7 +54,7 @@
 		on:click={open}
 	>
 		<span
-			class="flex size-4 shrink-0 items-center justify-center rounded-full bg-(--dana-primary) text-[0.625rem] font-semibold text-(--dana-on-primary)"
+			class="flex size-4 shrink-0 items-center justify-center rounded-full bg-(--dana-accent) text-[0.625rem] font-semibold text-(--dana-on-accent)"
 			aria-hidden="true"
 		>
 			{#if opening}<Spinner className="size-3" />{:else if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon

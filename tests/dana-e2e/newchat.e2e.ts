@@ -27,12 +27,12 @@ const STRINGS = {
 	},
 	'en-US': {
 		chat: 'Chat',
-		newChat: 'New Chat',
+		newChat: 'New chat',
 		starters: ["Summarize today's news", 'Rewrite this text', 'Help me make a plan'],
 		dictate: 'Dictate',
 		voice: 'Voice mode',
 		send: 'Send',
-		week: 'Previous 7 days',
+		week: 'Last 7 days',
 		month: 'Previous 30 days'
 	}
 };

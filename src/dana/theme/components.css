@@ -31,9 +31,59 @@ html:not(.dark) #sidebar :is(.sidebar-bg-gradient-to-b, .sidebar-bg-gradient-to-
 	border-color: var(--dana-focus);
 }
 
-/* The open chat is marked by a filled row, no accent bar. */
-#sidebar-chat-item.selected {
+/* Sidebar rows and tiles: 8px corners (upstream's 12px rounded-xl rows). Light sidebar hover is a
+   step darker than the canvas-grey the shared gray-100 gives, so it reads next to #f7f7f8. */
+#sidebar .rounded-xl {
+	border-radius: 8px;
+}
+html:not(.dark) #sidebar {
+	--color-gray-100: #eeeef1;
+}
+
+/* The open chat (and the current page in the agent's navigation) is a clearly darker row, medium
+   weight, with a start-side accent bar (inset-inline-start, so it mirrors in RTL). Hover is lighter. */
+#sidebar-chat-item.selected,
+.dana-nav-active {
+	position: relative;
 	background-color: var(--dana-selected);
+}
+#sidebar-chat-item.selected {
+	font-weight: 500;
+}
+#sidebar-chat-item.selected::before,
+.dana-nav-active::before {
+	content: '';
+	position: absolute;
+	inset-inline-start: 0;
+	inset-block: 6px;
+	width: 3px;
+	border-radius: 0 3px 3px 0;
+	background: var(--dana-accent);
+}
+[dir='rtl'] #sidebar-chat-item.selected::before,
+[dir='rtl'] .dana-nav-active::before {
+	border-radius: 3px 0 0 3px;
+}
+
+/* Unread dots and notification badges use the brand accent instead of upstream sky. */
+#sidebar .bg-sky-500 {
+	background-color: var(--dana-accent);
+}
+#sidebar .bg-sky-500.text-white {
+	color: var(--dana-on-accent);
+}
+
+/* The selected tool tile: accent text on a soft accent tint (set in the markup), medium weight. */
+.dana-tool-active {
+	font-weight: 500;
+}
+
+/* Subtle divider above the bottom tools (the three-column grid and the profile row). */
+.dana-sidebar-footer {
+	border-top: 1px solid var(--dana-border);
+}
+.dark .dana-sidebar-footer {
+	border-top-color: var(--ds-border-subtle);
 }
 
 @media (pointer: coarse) {
@@ -693,6 +743,15 @@ body > .dana-sheet-scrim {
 }
 #sidebar-chat-item {
 	font-weight: 400;
+}
+/* Date groups (Today, Yesterday, Last 7 days, months) sit below the section headings: smaller,
+   lighter, muted, no capitals, so Recent chats > Today > chat titles reads as three levels. */
+#sidebar h3.dana-date-heading {
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.5;
+	color: var(--dana-muted);
+	text-transform: none;
 }
 
 /* Dark: the tray steps back from the composer's fill. */

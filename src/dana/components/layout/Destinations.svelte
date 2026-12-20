@@ -45,7 +45,7 @@
 	const railButton = (current: boolean) =>
 		`flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition ${
 			current
-				? 'bg-black/[0.06] text-(--dana-primary) dark:bg-white/[0.08]'
+				? 'bg-(--dana-accent-soft) text-(--dana-accent)'
 				: 'group-hover:bg-base-100 dark:group-hover:bg-base-900'
 		}`;
 
@@ -82,7 +82,7 @@
 				aria-current={inAgent ? undefined : 'page'}
 				on:click={inAgent ? backToChat : (event) => event.stopPropagation()}
 			>
-				<span class={railButton(!inAgent)}><Icon name="chat" size={17} strokeWidth={1.75} /></span>
+				<span class={railButton(!inAgent)}><Icon name="chat" size={16} strokeWidth={1.75} /></span>
 			</a>
 		</Tooltip>
 		{#if agentAvailable}
@@ -98,7 +98,7 @@
 				>
 					<span class={railButton(inAgent)}>
 						<span
-							class="flex size-[18px] items-center justify-center rounded-full bg-(--dana-primary) text-[0.625rem] font-semibold text-(--dana-on-primary)"
+							class="flex size-[18px] items-center justify-center rounded-full bg-(--dana-accent) text-[0.625rem] font-semibold text-(--dana-on-accent)"
 							aria-hidden="true"
 						>
 							{#if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon name="sparkle" size={12} />{/if}
@@ -118,9 +118,9 @@
 			href={chatHref}
 			id={inAgent ? 'dana-back-to-chat' : 'dana-chat-destination'}
 			draggable="false"
-			class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] leading-5 transition pointer-coarse:min-h-10 focus-ring {inAgent
+			class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] font-medium leading-5 transition pointer-coarse:min-h-10 focus-ring {inAgent
 				? 'text-base-600 hover:bg-black/[0.04] dark:text-base-400 dark:hover:bg-white/[0.05]'
-				: 'bg-[var(--dana-surface)] font-medium text-(--dana-primary) ring-1 ring-inset ring-[var(--dana-border)]'}"
+				: 'bg-[var(--dana-surface)] text-(--dana-primary) ring-1 ring-inset ring-[var(--dana-border)]'}"
 			aria-current={inAgent ? undefined : 'page'}
 			on:click={inAgent ? backToChat : undefined}
 		>

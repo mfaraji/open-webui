@@ -106,7 +106,7 @@ test.describe('desktop: two experiences', () => {
 			'Settings'
 		]);
 		const collapsed = page.locator('#sidebar[role="navigation"]');
-		for (const name of ['New Chat', 'Search', 'Notes', 'Workspace', 'Automations'])
+		for (const name of ['New chat', 'Search', 'Notes', 'Workspace', 'Automations'])
 			await expect(
 				collapsed
 					.getByRole('link', { name, exact: true })
@@ -124,7 +124,7 @@ test.describe('desktop: two experiences', () => {
 		await agentNav(page).locator('#dana-back-to-chat').click();
 		await page.getByRole('button', { name: 'Close Sidebar' }).first().click();
 		await expect(page.locator('#dana-agent-rail')).toHaveCount(0);
-		await expect(collapsed.getByRole('link', { name: 'New Chat' })).toBeVisible();
+		await expect(collapsed.getByRole('link', { name: 'New chat' })).toBeVisible();
 	});
 
 	test('switching returns to the last place in each experience', async ({ page }) => {

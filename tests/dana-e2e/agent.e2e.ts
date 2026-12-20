@@ -273,7 +273,7 @@ test.describe('phone tab bar', () => {
 		await open(page, `/c/${PRIMARY}`);
 		await expect(page.locator('#dana-assistant-menu-button')).toHaveCount(0);
 		// No New Chat in the agent's bar.
-		await expect(page.locator('nav .dana-topbar-button[aria-label="New Chat"]')).toHaveCount(0);
+		await expect(page.locator('nav .dana-topbar-button[aria-label="New chat"]')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Open Sidebar' }).first().click();
 		const nav = page.locator('#dana-agent-sidebar');
 		await expect(nav).toBeVisible();

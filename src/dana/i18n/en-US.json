@@ -391,8 +391,8 @@
   "Help me make a plan": "",
   "Last 7 days": "",
   "Last 30 days": "",
-  "Previous 7 days": "",
-  "Previous 30 days": "",
+  "Previous 7 days": "Last 7 days",
+  "Previous 30 days": "Last 30 days",
   "Tap Share": "",
   "then “Add to Home Screen”. Open Dana from the new icon to get notifications.": "",
   "Telltale sign": "",
@@ -402,6 +402,7 @@
   "Wait for the reply to finish, then send your answers.": "",
   "Your answers could not be sent. Please try again.": "",
   "Recent chats": "",
+  "New Chat": "New chat",
   "Workspace tools": "",
   "See all": ""
 }

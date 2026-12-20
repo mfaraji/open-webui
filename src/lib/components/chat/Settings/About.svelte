@@ -53,6 +53,12 @@
 		},
 		{ name: 'Inter', version: '', license: 'OFL-1.1', url: 'https://github.com/rsms/inter' },
 		{
+			name: 'JetBrains Mono',
+			version: '',
+			license: 'OFL-1.1',
+			url: 'https://github.com/JetBrains/JetBrainsMono'
+		},
+		{
 			name: 'Vazirmatn',
 			version: '',
 			license: 'OFL-1.1',

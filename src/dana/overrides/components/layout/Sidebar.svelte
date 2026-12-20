@@ -1797,7 +1797,7 @@
 								<div
 									class="self-center flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition {itemId ===
 									activeMenuItemId
-										? 'bg-black/[0.06] text-(--dana-primary) dark:bg-white/[0.08]'
+										? 'bg-(--dana-accent-soft) text-(--dana-accent)'
 										: 'group-hover:bg-base-100 dark:group-hover:bg-base-900'}"
 								>
 									{@render toolIcon(itemId, 'size-4')}
@@ -1897,7 +1897,7 @@
 					https://docs.openwebui.com/license. -->
 						<div
 							id="sidebar-webui-name"
-							class=" self-center truncate font-normal text-base-700 dark:text-base-200"
+							class=" self-center truncate text-[0.9375rem] font-semibold leading-6 text-(--dana-text)"
 						>
 							{$WEBUI_NAME}
 						</div>
@@ -1948,7 +1948,7 @@
 					{#if !agentMode}<Destinations {agentAvailable} />{/if}
 					<a
 						id="sidebar-new-chat-button"
-						class="group flex h-9 items-center gap-2 rounded-lg px-2.5 font-medium bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition focus-ring pointer-coarse:min-h-11"
+						class="group flex h-9 items-center gap-2 rounded-lg px-2.5 font-semibold bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition focus-ring pointer-coarse:min-h-11"
 						href="/"
 						draggable="false"
 						on:click={newChatHandler}
@@ -2526,7 +2526,7 @@
 															<div role="listitem">
 																{#if idx === 0 || (idx > 0 && chatTimeGroup(chat, $i18n.language, $i18n.t).key !== chatTimeGroup($chats[idx - 1], $i18n.language, $i18n.t).key)}
 																	<h3
-																		class="w-full ps-2.5 text-xs text-base-500 dark:text-base-500 font-normal {idx ===
+																		class="dana-date-heading w-full ps-2.5 {idx ===
 																		0
 																			? ''
 																			: 'pt-3'} pb-1"
@@ -2622,7 +2622,7 @@
 				<!-- Fixed at the bottom, below (not over) the scrolling conversations: the selection bar, the
 					three workspace tools and the profile menu. -->
 				<div
-					class="px-2.5 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom)/2))] shrink-0 z-10 sidebar bg-base-50 dark:bg-base-950"
+					class="dana-sidebar-footer px-2.5 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom)/2))] shrink-0 z-10 sidebar bg-base-50 dark:bg-base-950"
 				>
 					{#if !inboxOpened && $selectedChatIds.size > 0}
 						<div
@@ -2690,7 +2690,7 @@
 									data-id={itemId}
 									class="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition focus-ring pointer-coarse:min-h-12 {itemId ===
 									activeMenuItemId
-										? 'bg-black/[0.045] font-medium text-(--dana-primary) dark:bg-white/[0.06]'
+										? 'dana-tool-active bg-(--dana-accent-soft) text-(--dana-accent)'
 										: 'text-base-600 hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-900'}"
 									href={meta.href}
 									on:click={itemClickHandler}
@@ -2699,7 +2699,7 @@
 									aria-current={itemId === activeMenuItemId ? 'page' : undefined}
 								>
 									{@render toolIcon(itemId, 'size-4 shrink-0')}
-									<span class="max-w-full truncate text-[0.6875rem] leading-4">{meta.label}</span>
+									<span class="max-w-full truncate text-xs font-medium leading-4">{meta.label}</span>
 								</a>
 							{/each}
 						</div>

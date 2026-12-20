@@ -9,6 +9,28 @@
 	font-display: swap;
 }
 
+/* Inter for Latin text. Upstream's face (src/app.css) has no weight range, so 500/600 would be
+   synthesised; this one lets the variable font serve 100–900. Same unicode-range as upstream. */
+@font-face {
+	font-family: 'Inter';
+	src: url('/assets/fonts/Inter-Variable.ttf');
+	font-weight: 100 900;
+	font-display: swap;
+	unicode-range:
+		U+0000-052F, U+0E3F, U+1D00-1FFF, U+2000-200B, U+2010-20CF, U+20DB-20DE, U+20E8, U+20F0,
+		U+2100-2318, U+2320-23CF, U+2400-25EF, U+2605-2606, U+263C, U+2661, U+2713, U+2717, U+2756,
+		U+2780-2788, U+27EF, U+27F5-27FA, U+2B12-2B13, U+2C7C, U+2C7F, U+2DFF, U+2E18, U+A69F, U+A7FF,
+		U+A92E, U+FE20-FE2F, U+FEFF, U+1F12F-1F149, U+1F16A-1F16B, U+1F850, U+1F852;
+}
+
+/* Code: inline code, code blocks, the editor's pre and the terminal. */
+@font-face {
+	font-family: 'JetBrains Mono';
+	src: url('/assets/fonts/JetBrainsMono-Variable.ttf');
+	font-weight: 100 800;
+	font-display: swap;
+}
+
 /* Persian-only alias of Vazirmatn: Arabic-script glyphs always come from the bundled font,
    even on systems whose UI font also covers Persian, while Latin text keeps its own face. */
 @font-face {
@@ -19,7 +41,32 @@
 	unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
 }
 
-/* Persian glyphs prefer the bundled font in every locale; Latin falls through unchanged. */
+/* The type families: Inter for English and the general interface, Vazirmatn for Persian and
+   Arabic-script text, JetBrains Mono for code. `--font-sans` is redefined here (unlayered, so it
+   outranks Tailwind's theme layer) so `font-sans` utilities follow the same order; a custom UI font
+   chosen in settings (--app-font-family) still goes first. */
+:root {
+	--dana-font-sans: var(--app-font-family, 'Inter'), 'Inter', 'Vazirmatn', ui-sans-serif, system-ui,
+		-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', sans-serif,
+		'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+	--dana-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	--font-sans: var(--dana-font-sans);
+	--font-primary: var(--dana-font-sans);
+	--font-secondary: var(--dana-font-sans);
+	--font-mono: var(--dana-font-mono);
+}
+
+code,
+kbd,
+samp,
+.tiptap pre,
+.tiptap pre code,
+.cm-editor,
+.cm-editor .cm-scroller {
+	font-family: var(--dana-font-mono);
+}
+
+/* Persian glyphs prefer the bundled font in every locale; Latin falls through to Inter. */
 html,
 body,
 button,
@@ -35,8 +82,8 @@ html:lang(fa) button,
 html:lang(fa) input,
 html:lang(fa) textarea,
 html:lang(fa) select {
-	font-family: 'VazirFa', var(--app-font-family, 'Vazirmatn'), 'Vazirmatn', ui-sans-serif, system-ui,
-		sans-serif;
+	font-family: 'VazirFa', var(--app-font-family, 'Vazirmatn'), 'Inter', 'Vazirmatn', ui-sans-serif,
+		system-ui, sans-serif;
 	line-height: 1.8;
 }
 
@@ -61,12 +108,12 @@ html:lang(fa) .input-prose :where(p, li) {
 	line-height: 1.8;
 }
 
-/* English reading type, matched to ChatGPT's mobile messages: the device's own UI font for Latin text
+/* English reading type, matched to ChatGPT's mobile messages: Inter for Latin text
    (Persian glyphs still come from VazirFa), 17px on a 24px line on phones and 16px on desktop, in the
    primary ink rather than the prose gray. Persian keeps its own rules above. */
 html:lang(en) .markdown-prose {
-	font-family: 'VazirFa', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
-		Arial, sans-serif;
+	font-family: 'VazirFa', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+		'Helvetica Neue', Arial, sans-serif;
 	font-size: 16px !important;
 	color: var(--dana-text);
 	--tw-prose-body: var(--dana-text);
@@ -94,6 +141,41 @@ html:lang(en) .markdown-prose :where(p, li, blockquote, td, th) {
 	html:lang(en) .markdown-prose :where(p, li, blockquote, td, th) {
 		line-height: 24px;
 	}
+}
+
+/* Answer headings and bold. A ladder of H1 24 > H2 20 > H3 18 > H4–H6 16 (all in the ink colour, so
+   they read as headings by size and spacing), with bold running text at 16px / 600: the same weight
+   as H3 but a size smaller and inline, so it never reads as a heading. Persian headings keep the
+   650 weight and 1.55 line height from the html:lang(fa) rule above. */
+.markdown-prose :is(h1, h2, h3, h4, h5, h6) {
+	color: var(--dana-text);
+	font-weight: 600;
+}
+
+.markdown-prose h1 {
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.markdown-prose h2 {
+	font-size: 20px;
+	font-weight: 650;
+	line-height: 1.35;
+}
+
+.markdown-prose h3 {
+	font-size: 18px;
+	line-height: 1.4;
+}
+
+.markdown-prose :is(h4, h5, h6) {
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+.markdown-prose :is(strong, b) {
+	font-weight: 600;
 }
 
 /* The composer types at the same size as the messages (16px, 17px on English phones), so what you

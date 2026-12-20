@@ -715,7 +715,7 @@
 				{:else if active}
 					<Spinner className="size-3" />
 				{:else if unread}
-					<div class="size-1.5 bg-sky-500 rounded-full"></div>
+					<div class="size-1.5 bg-(--dana-accent) rounded-full"></div>
 				{:else}
 					<ChatBubbleOval className="size-3.5" strokeWidth="1.5" />
 				{/if}
@@ -750,7 +750,7 @@
 		</span>
 	{/if}
 
-	<!-- No per-row time: the list's date headings (Yesterday, Previous 7 days, …) already say when.
+	<!-- No per-row time: the list's date headings (Yesterday, Last 7 days, …) already say when.
 		The time stays in the row's accessible description above. -->
 {/snippet}
 

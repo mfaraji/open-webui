@@ -49,7 +49,7 @@
 
 	const button = (current: boolean) =>
 		`flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition ${
-			current ? 'bg-black/[0.06] dark:bg-white/[0.08]' : 'group-hover:bg-base-100 dark:group-hover:bg-base-900'
+			current ? 'bg-(--dana-accent-soft) text-(--dana-accent)' : 'group-hover:bg-base-100 dark:group-hover:bg-base-900'
 		}`;
 </script>
 
@@ -76,7 +76,7 @@
 		>
 			<span class={button(!!primaryId && path === `/c/${primaryId}`)}>
 				<span
-					class="flex size-5 items-center justify-center rounded-full bg-(--dana-primary) text-[0.625rem] font-semibold text-(--dana-on-primary)"
+					class="flex size-5 items-center justify-center rounded-full bg-(--dana-accent) text-[0.625rem] font-semibold text-(--dana-on-accent)"
 					aria-hidden="true"
 				>
 					{#if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon name="sparkle" size={12} />{/if}

@@ -19,6 +19,10 @@
 	/* Form-control edge: 3:1 against the canvas and the surface. */
 	--dana-outline: var(--ds-ink-disabled);
 	--dana-focus: var(--ds-focus);
+	/* Dana's brand purple, used sparingly: assistant identity, active states, badges, focus. */
+	--dana-accent: var(--ds-accent);
+	--dana-accent-soft: var(--ds-accent-soft);
+	--dana-on-accent: var(--ds-on-accent);
 	--dana-warning: var(--ds-warning);
 	--dana-danger: var(--ds-danger);
 	--dana-success: var(--ds-success);
@@ -35,8 +39,8 @@
 	--color-gray-50: var(--ds-bg-sidebar);
 	--color-gray-100: var(--ds-surface);
 	--color-gray-200: var(--ds-border);
-	--color-gray-300: #d4d4d4;
-	--color-gray-400: #6e6e6e; /* 4.8:1 on the sidebar, 5.1:1 on the canvas */
+	--color-gray-300: #d4d4d8;
+	--color-gray-400: #6e6e76; /* 4.7:1 on the sidebar, 5.0:1 on the canvas */
 	--color-gray-500: var(--ds-ink-secondary);
 	--color-gray-600: #474747;
 	--color-gray-700: #333333;

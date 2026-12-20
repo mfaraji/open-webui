@@ -2,22 +2,25 @@
 
 :root {
 	--ds-bg: #ffffff;
-	--ds-bg-sidebar: #f9f9f9;
-	--ds-surface: #f4f4f4;
-	--ds-surface-hover: #ececec;
+	--ds-bg-sidebar: #f7f7f8;
+	--ds-surface: #f4f4f5;
+	--ds-surface-hover: #e6e6ea;
 	--ds-surface-raised: #ffffff;
-	--ds-surface-code: #f9f9f9;
-	--ds-border: #e5e5e5;
-	--ds-border-subtle: #f0f0f0;
-	--ds-ink: #0d0d0d;
-	--ds-ink-secondary: #5d5d5d;
+	--ds-surface-code: #f7f7f8;
+	--ds-border: #e4e4e7;
+	--ds-border-subtle: #f1f1f3;
+	--ds-ink: #18181b;
+	--ds-ink-secondary: #71717a;
 	--ds-ink-disabled: #8f8f8f;
 	--ds-inverse: #0d0d0d;
 	--ds-on-inverse: #ffffff;
 	--ds-scrim: rgba(0,0,0,0.32);
-	--ds-skeleton: #ededed;
-	--ds-grabber: #d9d9d9;
-	--ds-focus: #0d0d0d;
+	--ds-skeleton: #ececef;
+	--ds-grabber: #d4d4d8;
+	--ds-focus: var(--ds-accent);
+	--ds-accent: #5b468c;
+	--ds-accent-soft: #eeeaf6;
+	--ds-on-accent: #ffffff;
 	--ds-info: #1d5fbf;
 	--ds-info-bg: #e8f0fc;
 	--ds-success: #157f3d;
@@ -75,7 +78,10 @@
 	--ds-scrim: rgba(0,0,0,0.56);
 	--ds-skeleton: #3a3a3a;
 	--ds-grabber: #5a5a5a;
-	--ds-focus: #ececec;
+	--ds-focus: var(--ds-accent);
+	--ds-accent: #b7a6e0;
+	--ds-accent-soft: #2c2742;
+	--ds-on-accent: #1b1630;
 	--ds-info: #8ab4f8;
 	--ds-info-bg: #1e2a3d;
 	--ds-success: #6ccb8b;

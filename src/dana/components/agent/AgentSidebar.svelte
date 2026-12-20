@@ -218,7 +218,7 @@
 
 	const rowClass = (current: boolean) =>
 		`group flex min-w-0 grow items-center gap-2 rounded-lg px-2.5 py-1.5 text-start transition pointer-coarse:min-h-11 focus-ring ${
-			current ? 'bg-black/[0.045] dark:bg-white/[0.06]' : 'hover:bg-gray-100 dark:hover:bg-gray-900'
+			current ? 'dana-nav-active bg-black/[0.06] dark:bg-white/[0.08]' : 'hover:bg-gray-100 dark:hover:bg-gray-900'
 		}`;
 	const iconButton =
 		'flex size-7 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-gray-100 hover:text-content pointer-coarse:size-11 dark:hover:bg-gray-900 focus-ring';
@@ -245,7 +245,7 @@
 			on:click={openMain}
 		>
 			<span
-				class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--dana-primary) text-xs font-semibold text-(--dana-on-primary)"
+				class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--dana-accent) text-xs font-semibold text-(--dana-on-accent)"
 				aria-hidden="true"
 			>
 				{#if opening}<Spinner className="size-3.5" />{:else if initial}<bdi dir="auto"
@@ -263,7 +263,7 @@
 		<div class="flex items-center gap-1 ps-1">
 			<button
 				type="button"
-				class="flex min-w-0 grow items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted transition hover:text-content focus-ring"
+				class="flex min-w-0 grow items-center gap-1 rounded-lg px-2 py-1 text-[0.8125rem] font-semibold text-content transition focus-ring"
 				aria-expanded={$channelsOpen}
 				aria-controls="dana-channel-list"
 				on:click={() => channelsOpen.set(!$channelsOpen)}
