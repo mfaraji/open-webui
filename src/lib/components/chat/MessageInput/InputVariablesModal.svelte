@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount, tick } from 'svelte';
-	import { config } from '$lib/stores';
+	import { config, mobile } from '$lib/stores';
 
 	import { toast } from 'svelte-sonner';
 	import { copyToClipboard } from '$lib/utils';
@@ -86,6 +86,7 @@
 		}
 		variableValues = newValues;
 		loading = false;
+		if ($mobile) return;
 
 		await tick();
 
@@ -146,13 +147,18 @@
 
 									<div class=" py-0.5 w-full justify-between">
 										<div class="flex w-full justify-between mb-1.5">
-											<div class=" self-center text-xs font-normal">
+											<label
+												for={variables[variable]?.type === 'checkbox'
+													? undefined
+													: `input-variable-${idx}`}
+												class=" self-center text-xs font-normal"
+											>
 												{getVariableLabel(variable)}
 
 												{#if variables[variable]?.required ?? false}
 													<span class="ms-1 text-base-500">* {$i18n.t('required')}</span>
 												{/if}
-											</div>
+											</label>
 										</div>
 
 										<div class="flex mt-0.5 mb-0.5 space-x-2">

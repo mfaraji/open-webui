@@ -1265,13 +1265,13 @@ async def _run_reply(chat_id: Optional[str]) -> str:
 
 async def _wait_for_quiet(app, chat_id: str) -> None:
     """Do not slip a card into the conversation while a reply is being written there."""
-    from open_webui.tasks import has_active_tasks
+    from open_webui.runs import has_active_runs
 
     redis = getattr(getattr(app, 'state', None), 'redis', None)
     deadline = time.monotonic() + PRIMARY_WAIT_SECONDS
     while time.monotonic() < deadline:
         try:
-            if not await has_active_tasks(redis, chat_id):
+            if not await has_active_runs(redis, chat_id):
                 return
         except Exception:
             return
