@@ -33,13 +33,18 @@ export const loadBundledResource = async (language: string): Promise<Record<stri
 	...danaBundles[language]
 });
 
-const loadResource = async (language: string) =>
-	assembleSettingsTranslations(
-		await loadBundledResource(language),
-		await loadBundledResource('en-US'),
+const loadResource = async (language: string) => {
+	const [resource, english] = await Promise.all([
+		loadBundledResource(language),
+		language === 'en-US' ? undefined : loadBundledResource('en-US')
+	]);
+	return assembleSettingsTranslations(
+		resource,
+		english ?? resource,
 		overrides[language],
 		overrides['en-US']
 	);
+};
 
 export const updateI18n = async (value: I18nOverrides = {}) => {
 	overrides = value;
@@ -57,6 +62,10 @@ export const updateI18n = async (value: I18nOverrides = {}) => {
 };
 
 import { applyDocumentLocale, saveExplicitLocale } from '$dana/lib/i18n/locale';
+
+// Upstream's Settings > General calls this after changing the saved layout direction. Dana
+// derives direction from the locale alone (see applyDocumentLocale), so it re-applies that.
+export const applyDirection = (lang: string = i18next.language) => applyDocumentLocale(lang);
 
 const createI18nStore = (i18n: i18nType) => {
 	const i18nWritable = writable(i18n);
@@ -100,7 +109,14 @@ const createIsLoadingStore = (i18n: i18nType) => {
 
 const languageCodes = languages.map(({ code }) => code);
 
-const toBundleCode = (code: string) => {
+const toBundleCode = (value: string) => {
+	// POSIX locales like fr_FR.UTF-8 or de_DE@euro become BCP 47 tags (fr-FR, de-DE)
+	const code = value.split(/[.@]/)[0].replace(/_/g, '-');
+	try {
+		Intl.getCanonicalLocales(code);
+	} catch {
+		return 'en-US';
+	}
 	const ownBundle = languageCodes.find((bundle) => bundle.toLowerCase() === code.toLowerCase());
 	if (ownBundle) return ownBundle;
 	const baseLanguage = code.split('-')[0].toLowerCase();

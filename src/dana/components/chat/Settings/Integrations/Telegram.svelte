@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { Writable } from 'svelte/store';
@@ -24,14 +25,14 @@
 	let busy = false;
 
 	const refresh = async () => {
-		status = await getTelegramStatus(localStorage.token);
+		status = await getTelegramStatus(danaToken());
 	};
 
 	const connect = async () => {
 		if (!botToken.trim()) return;
 		busy = true;
 		try {
-			await connectTelegram(localStorage.token, botToken.trim());
+			await connectTelegram(danaToken(), botToken.trim());
 			botToken = '';
 			await refresh();
 			toast.success($i18n.t('Telegram bot connected'));
@@ -46,7 +47,7 @@
 		if (!alias.trim() || !target.trim()) return;
 		busy = true;
 		try {
-			await addTelegramDestination(localStorage.token, alias.trim(), target.trim());
+			await addTelegramDestination(danaToken(), alias.trim(), target.trim());
 			alias = '';
 			target = '';
 			await refresh();
@@ -90,7 +91,7 @@
 								return;
 							busy = true;
 							try {
-								await disconnectTelegram(localStorage.token);
+								await disconnectTelegram(danaToken());
 								await refresh();
 							} finally {
 								busy = false;
@@ -145,7 +146,7 @@
 										type="button"
 										class="hover:underline"
 										on:click={async () => {
-											await verifyTelegramDestination(localStorage.token, destination.alias);
+											await verifyTelegramDestination(danaToken(), destination.alias);
 											await refresh();
 										}}>{$i18n.t('Verify')}</button
 									>
@@ -154,7 +155,7 @@
 									type="button"
 									class="text-red-600 hover:underline"
 									on:click={async () => {
-										await removeTelegramDestination(localStorage.token, destination.alias);
+										await removeTelegramDestination(danaToken(), destination.alias);
 										await refresh();
 									}}>{$i18n.t('Remove')}</button
 								>

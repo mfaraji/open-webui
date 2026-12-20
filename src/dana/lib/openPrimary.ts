@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 import { goto } from '$app/navigation';
 import { mobile, showSidebar } from '$lib/stores';
 import { get } from 'svelte/store';
@@ -12,7 +13,7 @@ import { prefillComposer } from '$dana/lib/stores/composerPrefill';
 export const openPrimaryConversation = async (
 	options: { prefill?: string; closeDrawer?: boolean; replaceState?: boolean } = {}
 ): Promise<string> => {
-	const { chat_id } = await ensurePrimaryChat(localStorage.token);
+	const { chat_id } = await ensurePrimaryChat(danaToken());
 	if (options.prefill) prefillComposer(chat_id, options.prefill);
 	if (options.closeDrawer !== false && get(mobile)) showSidebar.set(false);
 	await goto(`/c/${chat_id}`, { replaceState: options.replaceState });

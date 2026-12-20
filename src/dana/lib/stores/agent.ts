@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 /**
  * The person's own Dana agent: its name, model and instructions (loaded from the server), and
  * whether the open chat is one of Dana's. The helpers
@@ -85,7 +86,7 @@ let loadNumber = 0;
 export const loadDanaAgent = async (token?: string): Promise<DanaAgent | null> => {
 	const request = ++loadNumber;
 	try {
-		const agent = await getDanaAgent(token ?? localStorage.token);
+		const agent = await getDanaAgent(token ?? danaToken());
 		if (request === loadNumber) {
 			danaAgent.set(agent);
 			danaAgentSettled.set(true);

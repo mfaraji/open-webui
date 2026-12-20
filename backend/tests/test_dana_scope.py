@@ -33,7 +33,7 @@ async def new_user():
 
 
 def form(name, model_id='gemini', meta=None):
-    return AutomationForm(name=name, data=AutomationData(prompt='Summarise my day', model_id=model_id), meta=meta)
+    return AutomationForm(name=name, data=AutomationData(action={'type': 'prompt', 'prompt': 'Summarise my day', 'model_id': model_id}), meta=meta)
 
 
 async def make(user_id, name, model_id='gemini', meta=None, actor=None):
@@ -55,10 +55,10 @@ def test_the_scope_comes_from_who_is_acting_not_the_form():
     async def go():
         user = await new_user()
         chat = await make(user.id, 'chat one')
-        assert chat.meta == {'dana_scope': 'chat'} and chat.data['model_id'] == 'gemini'
+        assert chat.meta == {'dana_scope': 'chat'} and chat.data['action']['model_id'] == 'gemini'
         # The agent acting: its own workflow, always on the agent, whatever the form named.
         mine = await make(user.id, 'by the agent', model_id='gemini', meta={'note': 'kept'}, actor=AGENT)
-        assert mine.data['model_id'] == 'dana' and mine.meta == {'note': 'kept', 'dana_scope': 'agent'}
+        assert mine.data['action']['model_id'] == 'dana' and mine.meta == {'note': 'kept', 'dana_scope': 'agent'}
         # Anyone else asking for the agent's scope or engine is refused.
         for actor in (None, CHAT):
             with pytest.raises(ValueError):
@@ -86,7 +86,7 @@ def test_each_tab_lists_only_its_own_and_old_rows_stay_in_chat():
                         id=id,
                         user_id=user.id,
                         name=name,
-                        data={'prompt': 'p', 'model_id': 'gemini'},
+                        data={'triggers': [], 'action': {'type': 'prompt', 'prompt': 'p', 'model_id': 'gemini'}},
                         meta=meta,
                         is_active=True,
                         created_at=1,
@@ -112,7 +112,7 @@ def test_an_edit_never_moves_an_automation_between_scopes():
         # The editor sends its own meta and model: the scope and the agent model stay.
         edited = await Automations.update_by_id(workflow.id, form('renamed', 'gemini', {'tag': 'x'}), None)
         assert edited.name == 'renamed' and edited.meta == {'tag': 'x', 'dana_scope': 'agent'}
-        assert edited.data['model_id'] == 'dana'
+        assert edited.data['action']['model_id'] == 'dana'
 
         chat = await make(user.id, 'chat one')
         edited = await Automations.update_by_id(chat.id, form('chat one', 'gemini', {'dana_scope': 'agent'}), None)
@@ -156,7 +156,7 @@ def test_tools_end_to_end():
             assert [a['name'] for a in items] == ['workflow']
 
             refused = json.loads(
-                await builtin.delete_automation(chat_tool.id, __request__=request, __user__=user_dict, __metadata__={})
+                await builtin.manage_automation('delete', id=chat_tool.id, __request__=request, __user__=user_dict, __metadata__={})
             )
             assert 'Automations page' in refused['error']
             assert await Automations.get_by_id(chat_tool.id)
@@ -164,13 +164,13 @@ def test_tools_end_to_end():
         with acting_as(CHAT):
             # A Chat model that says it is Dana still cannot touch the agent's workflow.
             refused = json.loads(
-                await builtin.delete_automation(workflow.id, __request__=request, __user__=user_dict, __metadata__={'model_id': 'dana'})
+                await builtin.manage_automation('delete', id=workflow.id, __request__=request, __user__=user_dict, __metadata__={'model_id': 'dana'})
             )
             assert 'Workflows page' in refused['error']
 
         with acting_as(AGENT):
             deleted = json.loads(
-                await builtin.delete_automation(workflow.id, __request__=request, __user__=user_dict, __metadata__={})
+                await builtin.manage_automation('delete', id=workflow.id, __request__=request, __user__=user_dict, __metadata__={})
             )
         assert deleted['status'] == 'success'
 

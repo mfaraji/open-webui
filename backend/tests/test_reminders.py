@@ -197,6 +197,7 @@ def test_create_reminder_needs_a_confirmed_summary(monkeypatch):
 
     class Cal:
         id, user_id, is_default = 'cal-1', 'u1', True
+        data = None
 
     async def calendars(user_id):
         return [Cal()]
@@ -212,10 +213,12 @@ def test_create_reminder_needs_a_confirmed_summary(monkeypatch):
     monkeypatch.setattr(Calendars, 'get_calendar_by_id', calendar)
     monkeypatch.setattr(CalendarEvents, 'insert_new_event', insert)
     user = {'id': 'u1', 'role': 'user', 'timezone': 'Asia/Tehran'}
-    args = dict(title='دارو', start='2026-12-09 09:00', reminder_minutes=0, repeat='FREQ=DAILY')
+    args = dict(title='دارو', start='2026-12-09 09:00', reminder_minutes=0, rrule='FREQ=DAILY')
 
     async def call(**extra):
-        return json.loads(await builtin.create_calendar_event(**args, **extra, __request__=object(), __user__=user))
+        return json.loads(
+            await builtin.manage_calendar_event('create', event=args, **extra, __request__=object(), __user__=user)
+        )
 
     preview = asyncio.run(call())
     assert preview['status'] == 'needs_confirmation' and saved == []
@@ -239,8 +242,8 @@ def test_too_frequent_repeat_is_refused():
 
     async def call():
         return json.loads(
-            await builtin.create_calendar_event(
-                title='x', start='2026-12-09 09:00', repeat='FREQ=HOURLY', __request__=object(),
+            await builtin.manage_calendar_event(
+                'create', event=dict(title='x', start='2026-12-09 09:00', rrule='FREQ=HOURLY'), __request__=object(),
                 __user__={'id': 'u1', 'role': 'user', 'timezone': 'UTC'},
             )
         )
@@ -249,6 +252,7 @@ def test_too_frequent_repeat_is_refused():
 
     class Cal:
         id, user_id, is_default = 'cal-1', 'u1', True
+        data = None
 
     async def calendars(user_id):
         return [Cal()]

@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 // Binds the self-contained renderer (src/lib/genui) to Open WebUI. This is the only module in
 // the renderer that imports application code; replacing it is all a different host needs.
 import { get, writable } from 'svelte/store';
@@ -70,7 +71,7 @@ export const loadPolicy = (force = false): Promise<GenUIPolicy> => {
 	if (current && !force) return Promise.resolve(current);
 	if (pending && !force) return pending;
 	pending = fetch(`${WEBUI_API_BASE_URL}/genui/config`, {
-		headers: { Authorization: `Bearer ${localStorage.token ?? ''}` }
+		headers: { Authorization: `Bearer ${danaToken()}` }
 	})
 		.then((response) => (response.ok ? response.json() : null))
 		.then((body) => normalizePolicy(body ?? DEFAULT_POLICY))

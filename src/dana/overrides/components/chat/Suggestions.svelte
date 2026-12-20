@@ -8,6 +8,8 @@
 
 	export let suggestionPrompts = [];
 	export let className = '';
+	/** Take the height there is instead of one of its own. */
+	export let fill = false;
 	export let inputValue = '';
 	type SelectEvent = { type: string; data: string; fillOnly?: boolean };
 	export let onSelect: (event: SelectEvent) => void = () => {};

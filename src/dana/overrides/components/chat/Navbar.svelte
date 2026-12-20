@@ -29,7 +29,6 @@
 
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import ChatPlus from '$lib/components/icons/ChatPlus.svelte';
-	import ChatCheck from '$lib/components/icons/ChatCheck.svelte';
 	import SplitPanel from '$lib/components/icons/SplitPanel.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
@@ -41,6 +40,7 @@
 	import { getChatContext } from '$lib/components/chat/context';
 	import DanaHandoffHost from '$dana/components/chat/DanaHandoffHost.svelte';
 	import DanaSourceBanner from '$dana/components/chat/DanaSourceBanner.svelte';
+	import TaskChip from '$lib/components/tasks/TaskChip.svelte';
 	import ChatMemoryChip from '$dana/components/chat/ChatMemoryChip.svelte';
 	import { channelOfChat, danaChannels } from '$dana/lib/stores/channels';
 
@@ -61,9 +61,9 @@
 	/** The chat menu, owned by Chat so main and side chats share it. */
 	export let chatMenu: Snippet | undefined = undefined;
 	export let chatStatus: Snippet | undefined = undefined;
+	export let saveChat: Snippet | undefined = undefined;
 	$: tabActions = renderChatActions;
 	$: tabBarActions = renderTabBarActions;
-	export let onSaveTempChat: () => {};
 	export let deleteChatHandler: (id: string) => void;
 
 	const { models } = getChatContext();
@@ -105,6 +105,7 @@
 					id="temporary-chat-button"
 					on:click={() => onTemporaryChange?.(!$temporaryChat)}
 					aria-label={$i18n.t(`Temporary Chat`)}
+					aria-pressed={$temporaryChat}
 				>
 					{#if $temporaryChat}
 						<ChatBubbleDottedChecked className="size-5" strokeWidth="1.5" />
@@ -138,27 +139,11 @@
 		</div>
 	{/if}
 	{@render chatStatus?.()}
+	{@render saveChat?.()}
 {/snippet}
 
 {#snippet renderChatActions()}
 	{#if !tabbed}{@render renderTemporaryChatToggle()}{/if}
-	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
-		{#if chat?.id && $temporaryChat}
-			<Tooltip content={$i18n.t(`Save Chat`)}>
-				<button
-					class="dana-topbar-button"
-					id="save-temporary-chat-button"
-					on:click={async () => {
-						onSaveTempChat();
-					}}
-					aria-label={$i18n.t(`Save Chat`)}
-				>
-					<ChatCheck className="size-4.5" strokeWidth="1.5" />
-				</button>
-			</Tooltip>
-		{/if}
-	{/if}
-
 	{#if $mobile && !$temporaryChat && history?.currentId && !$openChatIsDana}
 		<button
 			class="dana-topbar-button"
@@ -177,7 +162,7 @@
 		</div>
 	{/if}
 
-	{#if !tabbed}{@render chatStatus?.()}{/if}
+	{#if !tabbed}{@render chatStatus?.()}{@render saveChat?.()}{/if}
 
 	<ChatMemoryChip chatId={chat?.id} />
 	{@render chatMenu?.()}
@@ -197,7 +182,9 @@
 
 <nav
 	class="sticky top-0 z-30 w-full {$mobile ? 'pt-1.5' : ''} {tabbed
-		? 'pb-0.5'
+		? $selectedFolder && !history.currentId
+			? '' /* a folder's own tabs lead its page, as the Workspace's do */
+			: 'pb-0.5'
 		: $selectedFolder && !history.currentId
 			? 'shrink-0 pb-1'
 			: 'pb-1 -mb-12'} flex flex-col items-center drag-region"
@@ -262,6 +249,7 @@
 					{:else if tabTitleEditor}
 						{@render tabTitleEditor()}
 					{/if}
+					{#if chat?.id && chat?.task_id && !tabbed}<TaskChip id={chat.task_id} />{/if}
 					{#if chat?.id && !$temporaryChat && ($user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true))}
 						<button
 							id="delete-chat-button"
@@ -311,7 +299,7 @@
 	{/if}
 
 	<div class="absolute top-full start-0 end-0 h-fit">
-		{#if !$selectedFolder && !history.currentId && !$chatId && ($banners.length > 0 || ($config?.license_metadata?.type ?? null) === 'trial' || (($config?.license_metadata?.seats ?? null) !== null && $config?.user_count > $config?.license_metadata?.seats))}
+		{#if !$selectedFolder && !history.currentId && !$chatId && ($banners.length > 0 || ($config?.license_metadata?.type ?? null) === 'trial' || (($config?.license_metadata?.seats ?? null) !== null && ($config?.user_count ?? 0) > $config?.license_metadata?.seats))}
 			<div class=" w-full z-30">
 				<div
 					class=" flex flex-col gap-1 w-full max-h-28 overflow-y-auto overscroll-contain md:max-h-none md:overflow-visible"
@@ -329,7 +317,7 @@
 						/>
 					{/if}
 
-					{#if ($config?.license_metadata?.seats ?? null) !== null && $config?.user_count > $config?.license_metadata?.seats}
+					{#if ($config?.license_metadata?.seats ?? null) !== null && ($config?.user_count ?? 0) > $config?.license_metadata?.seats}
 						<Banner
 							className="px-[11px] rounded-lg"
 							banner={{

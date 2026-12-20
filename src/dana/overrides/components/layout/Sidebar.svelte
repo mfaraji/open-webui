@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import equal from 'fast-deep-equal';
-	import { v4 as uuidv4 } from 'uuid';
 	import Sortable from 'sortablejs';
 
 	import { goto } from '$app/navigation';
@@ -19,12 +19,17 @@
 		showTabs,
 		showSearch,
 		mobile,
-		pinnedChats,
-		pinnedNotes,
 		channels,
+		teams,
 		socket,
 		onSocketRestored,
 		config,
+		machines,
+		canUseArtifacts,
+		canUseAutomations,
+		canUseCalendar,
+		canUseCanvas,
+		canUseTasks,
 		visiblePinnedModels,
 		visibleControls,
 		selectedFolder,
@@ -51,6 +56,14 @@
 		updateFolderDetails,
 		removeFolderState
 	} from '$lib/stores/folderStates';
+	import {
+		isPinned,
+		movePin,
+		pinnedItems as pinned,
+		pins,
+		refreshPins,
+		togglePin
+	} from '$lib/stores/pins';
 	import { onMount, getContext, setContext, tick, onDestroy } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { chatTimeGroup } from '$dana/lib/utils/persian';
@@ -81,15 +94,10 @@
 		getChatListBySearchText,
 		markChatsRead
 	} from '$lib/apis/chats';
-	import {
-		createNewFolder,
-		getFolders,
-		getSharedFolders,
-		updateFolderParentIdById
-	} from '$lib/apis/folders';
-	import { createNewNote, getPinnedNoteList, toggleNotePinnedStatusById } from '$lib/apis/notes';
+	import { createNewFolder, getFolders, updateFolderParentIdById } from '$lib/apis/folders';
 	import { updateUserSettings } from '$lib/apis/users';
-	import { createNoteHandler } from '$lib/components/notes/utils';
+	import { placeInSection, saveFolderListSettings } from '$lib/utils/folderSections';
+	import { v4 as uuidv4 } from 'uuid';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 
 	import InboxButton from '$lib/components/layout/InboxButton.svelte';
@@ -107,23 +115,30 @@
 	import ChatItem from '$lib/components/layout/Sidebar/ChatItem.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Loader from '$lib/components/common/Loader.svelte';
-	import Folder from '$lib/components/common/Folder.svelte';
+	import NewFolderAlt from '$lib/components/icons/NewFolderAlt.svelte';
+	import FolderOpen from '$lib/components/icons/FolderOpen.svelte';
 	import SidebarSection from '$lib/components/layout/Sidebar/Section.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Folders from '$lib/components/layout/Sidebar/Folders.svelte';
 	import SharedFolderItem from '$lib/components/layout/Sidebar/SharedFolderItem.svelte';
 	import { getChannels, createNewChannel } from '$lib/apis/channels';
+	import { getJoinableTeams, getTeams, updateTeamById, type Team } from '$lib/apis/teams';
+	import TeamModal from '$lib/components/teams/TeamModal.svelte';
+	import AddTeamMenu from '$lib/components/teams/AddTeamMenu.svelte';
+	import TeamItem from '$lib/components/layout/Sidebar/TeamItem.svelte';
 	import ChannelModal from '$lib/components/layout/Sidebar/ChannelModal.svelte';
 	import ChannelItem from '$lib/components/layout/Sidebar/ChannelItem.svelte';
 	import SearchModal from '$lib/components/layout/SearchModal.svelte';
 	import FolderModal from '$lib/components/layout/Sidebar/Folders/FolderModal.svelte';
+	import OpenDirectoryModal from '$lib/components/layout/Sidebar/Folders/OpenDirectoryModal.svelte';
 	import PinnedModelList from '$lib/components/layout/Sidebar/PinnedModelList.svelte';
-	import PinnedNoteList from '$lib/components/layout/Sidebar/PinnedNoteList.svelte';
+	import PinnedList from '$lib/components/layout/Sidebar/PinnedList.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
 	import TasksIcon from '$dana/components/icons/TasksIcon.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CodeIcon from '$lib/components/layout/Sidebar/icons/Code.svelte';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
+	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import SearchIcon from '$lib/components/layout/Sidebar/icons/Search.svelte';
 	import Sidebar from '$lib/components/icons/Sidebar.svelte';
@@ -139,9 +154,16 @@
 	import XMarkIcon from '$lib/components/icons/XMark.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import MoreHorizontalIcon from '$lib/components/layout/Sidebar/icons/MoreHorizontal.svelte';
+	import EyeSlashIcon from '$lib/components/icons/EyeSlash.svelte';
+	import PlusIcon from '$lib/components/layout/Sidebar/icons/Plus.svelte';
 	import MobileSwipePanel from '$lib/components/common/MobileSwipePanel.svelte';
 
-	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace', 'automations', 'tasks'];
+	const DEFAULT_PINNED_ITEMS = ['library', 'workspace', 'automations', 'tasks'];
+	// Notes and Canvas became one Library item: a saved pin of either is a pin of Library.
+	const toLibrary = (items: string[]) => [
+		...new Set(items.map((id) => (id === 'notes' || id === 'canvas' ? 'library' : id)))
+	];
+	const SIDEBAR_SECTIONS = ['pinned', 'teams', 'models', 'channels', 'folders', 'chats'];
 
 	let scrollTop = 0;
 
@@ -212,7 +234,7 @@
 			for (const id of ids) {
 				try {
 					const result = await (action === 'archive' ? archiveChatById : deleteChatById)(
-						localStorage.token,
+						getAccessToken(),
 						id
 					);
 					if (!result) throw new Error('Chat action failed');
@@ -226,6 +248,8 @@
 				(selected) => new Set([...selected].filter((id) => !succeeded.has(id)))
 			);
 			if (succeeded.size > 0) {
+				// $i18n.t('{{count}} chats archived.', { count })
+				// $i18n.t('{{count}} chats deleted.', { count })
 				toast.success(
 					$i18n.t(action === 'archive' ? '{{count}} chats archived.' : '{{count}} chats deleted.', {
 						count: succeeded.size
@@ -236,9 +260,9 @@
 					chatId.set('');
 				}
 				await Promise.all([
-					refreshSidebar(localStorage.token),
+					refreshSidebar(getAccessToken()),
 					...(action === 'delete'
-						? [getAllTags(localStorage.token).then((value) => tags.set(value))]
+						? [getAllTags(getAccessToken()).then((value) => tags.set(value))]
 						: [])
 				]);
 			}
@@ -270,16 +294,108 @@
 
 	let showCreateFolderModal = false;
 
+	let showOpenDirectory = false;
+	// A machine per chat or model has no one directory to open.
+	$: directoryMachines = $config?.features?.enable_tool_servers
+		? ($machines ?? []).filter(
+				(machine) => machine.id && machine.scope !== 'chat' && machine.scope !== 'model'
+			)
+		: [];
+
+	let showPinned = true;
 	let showPinnedModels = true;
-	let showPinnedNotes = false;
 	let showChannels = false;
+	let showTeams = true;
+	let showArchivedTeams = false;
+	// Public teams the user can join, listed in the Teams section's + menu.
+	let joinableTeams: Team[] = [];
+	// Teams joined since the last load (from a team's page) drop out without another request.
+	$: browsableTeams = joinableTeams.filter((team) => !$teams.some((mine) => mine.id === team.id));
+	// Archived teams leave the tree; their sub-teams are archived first, so none are left orphaned.
+	$: activeTeams = $teams.filter((team) => !team.archived_at);
+	$: archivedTeams = $teams.filter((team) => team.archived_at);
+	let showCreateTeam = false;
 	$: channelGroups = [
 		$channels.filter((channel) => channel.type !== 'group' && channel.type !== 'dm'),
 		$channels.filter((channel) => channel.type === 'group'),
 		$channels.filter((channel) => channel.type === 'dm')
 	].filter((group) => group.length > 0);
 	let showFolders = false;
-	let showSharedFolders = false;
+	let showFoldersMenu = false;
+	// Sections of the user's own in the folder list
+	$: folderSections = $settings?.folderSections ?? [];
+	let renamingSectionId: string | null = null;
+
+	const createFolderSection = async () => {
+		const section = { id: uuidv4(), name: $i18n.t('New section'), folderIds: [] };
+		showFolders = true;
+		await saveFolderListSettings({ folderSections: [...folderSections, section] });
+		if (showFolders) renamingSectionId = section.id;
+	};
+
+	// Machines with top-level folders, the only ones worth filtering by
+	$: folderMachineIds = [
+		...new Set(
+			Object.values(folders)
+				.filter((folder) => folder.machine_id && !folder.parent_id)
+				.map((folder) => folder.machine_id as string)
+		)
+	];
+	$: folderListMenus = [
+		{
+			label: $i18n.t('Owner'),
+			key: 'folderOwner',
+			choices: [
+				{ value: 'all', label: $i18n.t('All') },
+				{ value: 'yours', label: $i18n.t('Yours') },
+				{ value: 'shared', label: $i18n.t('Shared') }
+			]
+		},
+		...(folderMachineIds.length
+			? [
+					{
+						label: $i18n.t('Machine'),
+						key: 'folderMachine',
+						choices: [
+							{ value: 'all', label: $i18n.t('All') },
+							{ value: 'none', label: $i18n.t('None') },
+							...folderMachineIds.map((id) => ({
+								value: id,
+								label:
+									($machines ?? []).find((machine) => machine.id === id)?.name || $i18n.t('Machine')
+							}))
+						]
+					}
+				]
+			: []),
+		{
+			label: $i18n.t('Group by'),
+			key: 'folderGroup',
+			choices: [
+				// Your own layout: sections and manual order
+				{ value: 'none', label: $i18n.t('Default') },
+				{ value: 'owner', label: $i18n.t('Owner') },
+				...(folderMachineIds.length ? [{ value: 'machine', label: $i18n.t('Machine') }] : [])
+			]
+		},
+		{
+			label: $i18n.t('Sort by'),
+			key: 'folderSort',
+			choices: [
+				{ value: 'manual', label: $i18n.t('Manual') },
+				{ value: 'name', label: $i18n.t('Name') },
+				{ value: 'updated_at', label: $i18n.t('Last activity') },
+				{ value: 'created_at', label: $i18n.t('Created') }
+			]
+		}
+	] as const;
+
+	const setFolderListView = (key: (typeof folderListMenus)[number]['key'], value: string) => {
+		settings.set({ ...$settings, [key]: value });
+		updateUserSettings(getAccessToken(), { ui: { [key]: value } }).catch((error) =>
+			toast.error(`${error}`)
+		);
+	};
 	let showChatsMenu = false;
 	$: chatListMenus = [
 		{
@@ -315,14 +431,12 @@
 
 	let newFolderId = null;
 
-	let sharedFolders: any[] = [];
-
-	let retainedFolderId: string | null = null;
+	let loadedFolderId: string | null = null;
 	$: if ($selectedFolder?.id) {
 		const id = $selectedFolder.id;
 		const details = $folderStates[id]?.details;
 		if (details) {
-			retainedFolderId = id;
+			loadedFolderId = id;
 			const display = {
 				name: details.name,
 				meta: details.meta,
@@ -336,11 +450,11 @@
 				access_grants: $selectedFolder.access_grants
 			};
 			if (!equal(display, current)) selectedFolder.set({ ...$selectedFolder, ...display });
-		} else if (!$folderStates[id] && retainedFolderId === id) {
+		} else if (!$folderStates[id] && loadedFolderId === id) {
 			selectedFolder.set(null);
 			if ($page.url.pathname.startsWith('/folders/')) void goto('/');
 		}
-	} else retainedFolderId = null;
+	} else loadedFolderId = null;
 
 	const initSelectedFolderChats = (folder: SelectedSidebarFolder) => {
 		if (!folder?.id) {
@@ -350,14 +464,21 @@
 		folderRegistry[folder.id]?.setFolderItems?.(false, false);
 	};
 
-	$: pinnedItems = $settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS;
+	// New Chat and Search are always shown; a saved order without them puts them first.
+	$: savedPinnedItems = toLibrary($settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS);
+	$: pinnedItems = [
+		...['newChat', 'search'].filter((id) => !savedPinnedItems.includes(id)),
+		...savedPinnedItems
+	];
 
 	$: isMenuItemVisible = (id) => {
 		switch (id) {
-			case 'notes':
+			case 'library':
 				return (
-					($config?.features?.enable_notes ?? false) &&
-					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
+					(($config?.features?.enable_notes ?? false) &&
+						($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) ||
+					$canUseCanvas ||
+					$canUseArtifacts
 				);
 			case 'workspace':
 				return (
@@ -369,18 +490,12 @@
 					$user?.permissions?.workspace?.skills
 				);
 			case 'automations':
-				return (
-					$config?.features?.enable_automations &&
-					($user?.role === 'admin' || $user?.permissions?.features?.automations)
-				);
+				return $canUseAutomations;
 			case 'calendar':
-				return (
-					$config?.features?.enable_calendar &&
-					($user?.role === 'admin' || $user?.permissions?.features?.calendar)
-				);
+				return $canUseCalendar;
 			case 'tasks':
 				// With an agent, Tasks is a row of its sidebar group instead.
-				return !$danaAgent?.available;
+				return $canUseTasks && !$danaAgent?.available;
 			case 'playground':
 				return $user?.role === 'admin';
 			default:
@@ -388,9 +503,10 @@
 		}
 	};
 
-	const getMenuItemMeta = (id) => {
+	// Reactive so labels re-render on language change: the template calls it untracked.
+	$: getMenuItemMeta = (id) => {
 		const items = {
-			notes: { label: $i18n.t('Notes'), href: '/notes', iconType: 'note' },
+			library: { label: $i18n.t('Library'), href: '/library', iconType: 'library' },
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
 			calendar: { label: $i18n.t('Calendar'), href: '/calendar', iconType: 'calendar' },
@@ -401,7 +517,7 @@
 	};
 
 	const menuItemPathPrefixes = {
-		notes: '/notes',
+		library: '/library',
 		workspace: '/workspace',
 		calendar: '/calendar',
 		tasks: '/tasks',
@@ -428,7 +544,7 @@
 	$: agentMode = agentAvailable && $activeExperience === 'agent';
 	// Neither experience's navigation is drawn until it is known which one is open.
 	$: experiencePending = $activeExperience === null;
-	$: if (agentAvailable) void loadChannels(localStorage.token);
+	$: if (agentAvailable) void loadChannels(getAccessToken());
 
 	// Notes, Workspace and Automations live in a secondary section; show its heading only when
 	// the user can actually see at least one of them (the access rules in isMenuItemVisible apply).
@@ -445,16 +561,99 @@
 				animation: 150,
 				onUpdate: async (event) => {
 					const itemId = event.item.dataset.id;
-					const newIndex = event.newIndex;
-					const current = [...pinnedItems];
-					const oldIndex = current.indexOf(itemId);
-					current.splice(oldIndex, 1);
-					current.splice(newIndex, 0, itemId);
+					// The list shows only the visible items (New Chat and Search are drawn elsewhere), so
+					// indexes are among those; hidden ones keep their slots in the saved order.
+					const shown = pinnedItems.filter((id) => getMenuItemMeta(id) && isMenuItemVisible(id));
+					shown.splice(shown.indexOf(itemId), 1);
+					shown.splice(event.newIndex, 0, itemId);
+					const queue = [...shown];
+					const current = pinnedItems.map((id) =>
+						getMenuItemMeta(id) && isMenuItemVisible(id) ? queue.shift() : id
+					);
 					settings.set({ ...$settings, pinnedMenuItems: current });
-					await updateUserSettings(localStorage.token, { ui: { pinnedMenuItems: current } });
+					await updateUserSettings(getAccessToken(), { ui: { pinnedMenuItems: current } });
 				}
 			});
 		}
+	};
+
+	// A saved order wins; a section it doesn't know yet (a new one, like Teams) takes its default place.
+	$: sectionOrder = SIDEBAR_SECTIONS.reduce(
+		(order, id, index) =>
+			order.includes(id) ? order : [...order.slice(0, index), id, ...order.slice(index)],
+		($settings?.sidebarSectionOrder ?? []).filter((id) => SIDEBAR_SECTIONS.includes(id))
+	);
+
+	let sectionLabels: Record<string, string>;
+	$: sectionLabels = {
+		pinned: $i18n.t('Pinned'),
+		teams: $i18n.t('Teams'),
+		models: $i18n.t('Models'),
+		channels: $i18n.t('Channels'),
+		folders: $i18n.t('Folders'),
+		chats: $i18n.t('Chats')
+	};
+
+	$: hiddenSections = $settings?.sidebarSectionHidden ?? [];
+	$: visibleSections = availableSections.filter((id) => !hiddenSections.includes(id));
+	$: if (!visibleSections.includes('folders')) showFoldersMenu = false;
+	$: if (!visibleSections.includes('chats')) showChatsMenu = false;
+
+	const toggleSection = async (id: string) => {
+		const next = hiddenSections.includes(id)
+			? hiddenSections.filter((hidden) => hidden !== id)
+			: [...hiddenSections, id];
+		settings.set({ ...$settings, sidebarSectionHidden: next });
+		await updateUserSettings(getAccessToken(), { ui: { sidebarSectionHidden: next } });
+	};
+
+	$: availableSections = sectionOrder.filter((id) => {
+		switch (id) {
+			case 'pinned':
+				return $pinned.length > 0;
+			case 'models':
+				return $visiblePinnedModels.length > 0;
+			case 'channels':
+				return (
+					$config?.features?.enable_channels &&
+					($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true))
+				);
+			case 'teams':
+				return canUseTeams && ($teams.length > 0 || browsableTeams.length > 0 || canCreateTeams);
+			case 'folders':
+				return (
+					$config?.features?.enable_folders &&
+					($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))
+				);
+			default:
+				return true;
+		}
+	});
+
+	const sortableSections = (node: HTMLElement) => {
+		if ($mobile) return;
+		const sortable = new Sortable(node, {
+			forceFallback: true,
+			fallbackOnBody: true,
+			fallbackTolerance: 4,
+			ghostClass: 'opacity-40',
+			draggable: '[data-section-id]',
+			dataIdAttr: 'data-section-id',
+			handle: '[data-section-handle]',
+			onEnd: async ({ item, from, oldIndex, newIndex }) => {
+				if (oldIndex === newIndex) return;
+				const visibleOrder = sortable.toArray();
+				// Put the node back so Svelte's keyed each does the move.
+				from.insertBefore(item, from.children[oldIndex + (oldIndex < newIndex ? 0 : 1)] ?? null);
+
+				// Hidden sections keep their slots; visible ones fill the rest in the new order.
+				const queue = [...visibleOrder];
+				const next = sectionOrder.map((id) => (visibleOrder.includes(id) ? queue.shift() : id));
+				settings.set({ ...$settings, sidebarSectionOrder: next });
+				await updateUserSettings(getAccessToken(), { ui: { sidebarSectionOrder: next } });
+			}
+		});
+		return { destroy: () => sortable.destroy() };
 	};
 
 	$: initSelectedFolderChats($selectedFolder as SelectedSidebarFolder);
@@ -464,23 +663,17 @@
 			return;
 		}
 
-		const [folderList, sharedFolderList] = await Promise.all([
-			getFolders(localStorage.token).catch((error) => {
-				return [];
-			}),
-			getSharedFolders(localStorage.token).catch((error) => {
-				return [];
-			})
-		]);
+		const folderList = await getFolders(getAccessToken()).catch((error) => {
+			return [];
+		});
 		_folders.set(folderList.sort((a, b) => b.updated_at - a.updated_at));
 
-		sharedFolders = sharedFolderList;
 		const folderMap: Record<string, any> = {};
 
 		// First pass: Initialize all folder entries
 		for (const folder of folderList) {
 			// Ensure folder is added to folders with its data
-			folderMap[folder.id] = { ...(folderMap[folder.id] || {}), ...folder };
+			folderMap[folder.id] = { ...folder, shared: folder.user_id !== $user?.id };
 
 			if (newFolderId && folder.id === newFolderId) {
 				folderMap[folder.id].new = true;
@@ -490,12 +683,8 @@
 
 		// Second pass: Tie child folders to their parents
 		for (const folder of folderList) {
-			if (folder.parent_id) {
-				// Ensure the parent folder is initialized if it doesn't exist
-				if (!folderMap[folder.parent_id]) {
-					folderMap[folder.parent_id] = {}; // Create a placeholder if not already present
-				}
-
+			// A shared folder's parent may not be shared
+			if (folder.parent_id && folderMap[folder.parent_id]) {
 				// Initialize childrenIds array if it doesn't exist and add the current folder id
 				folderMap[folder.parent_id].childrenIds = folderMap[folder.parent_id].childrenIds
 					? [...folderMap[folder.parent_id].childrenIds, folder.id]
@@ -508,28 +697,10 @@
 			}
 		}
 
-		// Merge shared folders into the same structure
-		for (const sf of sharedFolders) {
-			if (folderMap[sf.id]) {
-				folderMap[sf.id].showOwnerInfo = true;
-				continue;
-			}
-			folderMap[sf.id] = { ...sf, shared: true };
-		}
-
-		// Build parent-child relationships for shared folders
-		for (const sf of sharedFolders) {
-			if (folderMap[sf.id]?.shared && sf.parent_id && folderMap[sf.parent_id]) {
-				folderMap[sf.parent_id].childrenIds = folderMap[sf.parent_id].childrenIds
-					? [...new Set([...folderMap[sf.parent_id].childrenIds, sf.id])]
-					: [sf.id];
-			}
-		}
-
 		folders = folderMap;
 	};
 
-	const createFolder = async ({ name, data, meta, parent_id }) => {
+	const createFolder = async ({ name, data, meta, parent_id }: any) => {
 		name = name?.trim();
 		if (!name) {
 			toast.error($i18n.t('Folder name cannot be empty.'));
@@ -550,20 +721,7 @@
 			name = `${name} ${i}`;
 		}
 
-		// Add a dummy folder to the list to show the user that the folder is being created
-		const tempId = uuidv4();
-		folders = {
-			...folders,
-			[tempId]: {
-				id: tempId,
-				name: name,
-				parent_id: parent_id,
-				created_at: Date.now(),
-				updated_at: Date.now()
-			}
-		};
-
-		const res = await createNewFolder(localStorage.token, {
+		const res = await createNewFolder(getAccessToken(), {
 			name,
 			data,
 			meta,
@@ -578,6 +736,36 @@
 			await initFolders();
 			showFolders = true;
 		}
+		return res;
+	};
+
+	// Opens the folder on a machine's directory, or makes one named after it.
+	const openDirectory = async (machineId: string, directory: string) => {
+		const folderList = await getFolders(getAccessToken()).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (!folderList) return false;
+
+		// Browsing ends a path with a slash; cloning and typing may not.
+		const trim = (path: string) => path.replace(/\/+$/, '');
+		const folder =
+			folderList.find(
+				(folder: any) =>
+					folder.user_id === $user?.id &&
+					folder.machine_id === machineId &&
+					folder.directory &&
+					trim(folder.directory) === trim(directory)
+			) ??
+			(await createFolder({
+				name: directory.split('/').filter(Boolean).at(-1) ?? directory,
+				data: { machine_id: machineId, working_directory: directory },
+				parent_id: null
+			}));
+		if (!folder) return false;
+		await goto(`/folders/${folder.id}`);
+		closeMobileSidebar();
+		return true;
 	};
 
 	// Only fetch channels if the feature is enabled and user has permission
@@ -591,7 +779,7 @@
 			return;
 		}
 
-		const res = await getChannels(localStorage.token).catch((error) => {
+		const res = await getChannels(getAccessToken()).catch((error) => {
 			return null;
 		});
 
@@ -600,27 +788,49 @@
 		}
 	};
 
+	$: canUseTeams = $config?.features?.enable_teams ?? false;
+	$: canCreateTeams =
+		canUseTeams && ($user?.role === 'admin' || ($user?.permissions?.features?.teams ?? false));
+	$: if (canUseTeams) initTeams();
+
+	const initTeams = async () => {
+		if (!canUseTeams) return;
+		// The store keeps archived teams too, for the sidebar's Archived list; pickers leave them out.
+		const [active, archived, joinable] = await Promise.all([
+			getTeams(getAccessToken()).catch(() => null),
+			getTeams(getAccessToken(), true).catch(() => []),
+			getJoinableTeams(getAccessToken()).catch(() => [])
+		]);
+		if (active) teams.set([...active, ...(archived ?? [])]);
+		joinableTeams = joinable ?? [];
+	};
+
+	const moveTeam = async (id: string, parentId: string | null) => {
+		const team = $teams.find((item) => item.id === id);
+		if (!team) return;
+		const res = await updateTeamById(getAccessToken(), id, {
+			name: team.name,
+			description: team.description,
+			parent_id: parentId
+		}).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (res) await initTeams();
+	};
+
 	const initChatList = async () => {
-		// Mark the chat list as loading while tags, pinned notes, and chats refresh.
+		// Mark the chat list as loading while tags, pins, and chats refresh.
 		console.log('initChatList');
 		chatListReady = false;
 
 		await Promise.all([
 			(async () => {
 				console.log('Init tags');
-				const _tags = await getAllTags(localStorage.token);
+				const _tags = await getAllTags(getAccessToken());
 				tags.set(_tags);
 			})(),
-			(async () => {
-				if (
-					$config?.features?.enable_notes &&
-					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
-				) {
-					console.log('Init pinned notes');
-					const _pinnedNotes = await getPinnedNoteList(localStorage.token).catch(() => []);
-					pinnedNotes.set(_pinnedNotes);
-				}
-			})(),
+			refreshPins(getAccessToken()),
 			(async () => {
 				console.log('Init chat list');
 				await refreshChatRows();
@@ -634,9 +844,11 @@
 
 	const refreshChatRows = async () => {
 		markFolderChatsDirty();
-		const result = await refreshChatList(localStorage.token, { refreshPinned: true });
+		const [result] = await Promise.all([
+			refreshChatList(getAccessToken(), { refreshPinned: true }),
+			initFolders()
+		]);
 		if (result.accepted) {
-			await initFolders();
 			await Promise.all(Object.values(folderRegistry).map((folder) => folder?.setFolderItems?.()));
 			chatListReady = true;
 		}
@@ -649,7 +861,7 @@
 
 		chatListLoading = true;
 
-		await loadNextChatListPage(localStorage.token);
+		await loadNextChatListPage(getAccessToken());
 
 		chatListLoading = false;
 	};
@@ -684,7 +896,7 @@
 	};
 
 	const markAllChatsReadHandler = async () => {
-		const res = await markChatsRead(localStorage.token).catch((error) => {
+		const res = await markChatsRead(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -710,7 +922,7 @@
 		for (const item of items) {
 			console.log(item);
 			if (item.chat) {
-				await importChats(localStorage.token, [
+				await importChats(getAccessToken(), [
 					{
 						chat: item.chat,
 						meta: item?.meta ?? {},
@@ -726,6 +938,27 @@
 		initChatList();
 	};
 
+	const pinDropHandler = async ({ type, id, item }) => {
+		if (type === 'folder' || type === 'note') {
+			if (!isPinned($pins, type, id)) await togglePin(getAccessToken(), type, id);
+		} else if (type === 'chat') {
+			const chat = await getChatById(getAccessToken(), id).catch(() => null);
+			if (!chat) {
+				if (item) await importChatHandler([item], true);
+				return;
+			}
+			if (chat.pinned) return;
+
+			const res = await toggleChatPinnedStatusById(getAccessToken(), id).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
+			if (!res) return;
+			await movePin(getAccessToken(), id);
+			await initChatList();
+		}
+	};
+
 	const inputFilesHandler = async (files) => {
 		console.log(files);
 
@@ -735,7 +968,9 @@
 				const content = e.target.result;
 
 				try {
-					const chatItems = JSON.parse(content);
+					let chatItems = JSON.parse(content);
+					if (chatItems?.chat) chatItems = [chatItems];
+					if (!Array.isArray(chatItems)) throw new Error('Expected a chat or a list of chats');
 					importChatHandler(chatItems);
 				} catch {
 					toast.error($i18n.t(`Invalid file format.`));
@@ -789,18 +1024,9 @@
 		draggedOver = false; // Reset draggedOver status after drop
 	};
 
-	// Mobile drawer focus handling: focus moves into the drawer when it opens and goes
-	// back to whatever opened it when it closes, so keyboard users keep their place.
+	// Mobile drawer focus handling: upstream moves focus into the drawer when it opens (and handles
+	// Escape); on close focus goes back to the sidebar toggle, so keyboard users keep their place.
 	let drawerWasOpen = false;
-	let drawerOpener: HTMLElement | null = null;
-
-	const closeDrawerWithEscape = (e: KeyboardEvent) => {
-		if (e.key !== 'Escape' || !$mobile || !$showSidebar || e.defaultPrevented) return;
-		// Let open menus, dialogs and the search modal handle their own Escape first.
-		if (document.querySelector('[role="dialog"], [role="menu"], [data-melt-dropdown-menu]')) return;
-		e.preventDefault();
-		showSidebar.set(false);
-	};
 
 	$: handleDrawerFocus($mobile && $showSidebar);
 
@@ -808,32 +1034,36 @@
 		if (open === drawerWasOpen) return;
 		drawerWasOpen = open;
 
-		if (open) {
-			drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		if (!open) {
 			await tick();
-			navElement
-				?.querySelector<HTMLElement>('a[href], button:not([disabled]), [tabindex="0"]')
-				?.focus({ preventScroll: true });
-		} else {
-			await tick();
-			const target =
-				drawerOpener && document.contains(drawerOpener)
-					? drawerOpener
-					: document.getElementById('sidebar-toggle-button');
-			target?.focus({ preventScroll: true });
-			drawerOpener = null;
+			document.getElementById('sidebar-toggle-button')?.focus({ preventScroll: true });
 		}
 	};
 
 	const onKeyDown = (e) => {
 		if (
 			e.key === 'Escape' &&
+			!e.isComposing &&
+			e.keyCode !== 229 &&
 			!inboxOpened &&
 			$selectedChatIds.size > 0 &&
 			!showDeleteSelectedConfirm
 		) {
 			e.preventDefault();
 			chatSelection.clear();
+		} else if (
+			e.key === 'Escape' &&
+			!e.isComposing &&
+			e.keyCode !== 229 &&
+			!inboxOpened &&
+			$mobile &&
+			$showSidebar &&
+			!document.querySelector(
+				'.modal, [role="alertdialog"], [role="menu"], [role="listbox"], [data-dropdown]'
+			)
+		) {
+			e.preventDefault();
+			closeSidebarButton?.click();
 		}
 		if (e.key === 'Shift') {
 			shiftKey = true;
@@ -917,7 +1147,8 @@
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
 
 		e.preventDefault();
-		const delta = e.key === 'ArrowLeft' ? -10 : 10;
+		const delta =
+			(e.key === 'ArrowLeft' ? -10 : 10) * (document.documentElement.dir === 'rtl' ? -1 : 1);
 		sidebarWidth.set(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, ($sidebarWidth ?? 245) + delta)));
 		localStorage.setItem('sidebarWidth', String($sidebarWidth));
 	};
@@ -931,14 +1162,15 @@
 	onMount(() =>
 		onSocketRestored(() => {
 			initChannels();
+			initTeams();
 			refreshChatRows();
 		})
 	);
 
 	// The person's own agent: loaded once here and again when the server says it changed.
 	onMount(() => {
-		void loadDanaAgent(localStorage.token);
-		const stopRestored = onSocketRestored(() => void loadDanaAgent(localStorage.token));
+		void loadDanaAgent(getAccessToken());
+		const stopRestored = onSocketRestored(() => void loadDanaAgent(getAccessToken()));
 		// The last place in Chat and in the agent, so switching between them returns there.
 		const stopTracking = trackDestinations();
 		return () => {
@@ -949,7 +1181,7 @@
 	let stopAgentEvents = () => {};
 	const listenAgent = (connection: typeof $socket) => {
 		stopAgentEvents();
-		stopAgentEvents = watchDanaAgent(connection, localStorage.token);
+		stopAgentEvents = watchDanaAgent(connection, getAccessToken());
 	};
 	$: listenAgent($socket);
 	onDestroy(() => stopAgentEvents());
@@ -986,6 +1218,10 @@
 			}),
 			showSidebar.subscribe(async (value) => {
 				localStorage.sidebar = value;
+				if ($mobile && value) {
+					if ($showTabs) showTabs.set(false);
+					if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+				}
 
 				// nav element is not available on the first render
 				const navElement = document.getElementsByTagName('nav')[0];
@@ -1000,6 +1236,10 @@
 					} else {
 						navElement.style['-webkit-app-region'] = 'drag';
 					}
+				}
+				if ($mobile && value) {
+					await tick();
+					closeSidebarButton?.focus();
 				}
 			})
 		];
@@ -1176,7 +1416,8 @@
 		selectedFolder.set(null);
 		closeMobileSidebar();
 
-		if (appLayout?.initNewChat) await appLayout.initNewChat({ preserveTabs: true });
+		if (appLayout?.initNewChat && !$page.url.pathname.startsWith('/teams/'))
+			await appLayout.initNewChat({ preserveTabs: true });
 		else await goto('/');
 	};
 
@@ -1191,6 +1432,73 @@
 
 	const isWindows = /Windows/i.test(navigator.userAgent);
 </script>
+
+<!-- Which sections show; in every section's ⋯ menu and the user menu, the way back once all are hidden. -->
+{#snippet sectionChecklist()}
+	<DropdownSub
+		contentClass="select-none z-50 max-h-80 overflow-y-auto"
+		maxWidth={320}
+		sideOffset={6}
+	>
+		<button
+			slot="trigger"
+			type="button"
+			class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
+		>
+			<Sidebar className="size-3.5" />
+			<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Sidebar')}</span>
+			<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
+		</button>
+		{#each availableSections as section (section)}
+			{@const shown = !hiddenSections.includes(section)}
+			<button
+				type="button"
+				role="menuitemcheckbox"
+				aria-checked={shown}
+				on:click={() => toggleSection(section)}
+			>
+				<span class="flex-1 text-start">{sectionLabels[section]}</span>
+				{#if shown}<CheckIcon className="size-3! shrink-0" />{/if}
+			</button>
+		{/each}
+	</DropdownSub>
+{/snippet}
+
+<!-- Every section heading's ⋯ menu ends with these. -->
+{#snippet sectionVisibilityItems(id: string, close = () => {})}
+	<button
+		class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+		on:click={() => {
+			close();
+			toggleSection(id);
+		}}
+	>
+		<EyeSlashIcon className="size-3.5" />
+		<div class="flex items-center">{$i18n.t('Hide from sidebar')}</div>
+	</button>
+	{@render sectionChecklist()}
+{/snippet}
+
+<!-- A ⋯ menu for headings that have no other menu items. -->
+{#snippet sectionMoreMenu(id: string)}
+	<Dropdown align="start">
+		<Tooltip content={$i18n.t('More')}>
+			<button
+				type="button"
+				class="flex items-center justify-center w-7 h-7 rounded-lg text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 transition-colors duration-100"
+				aria-label={$i18n.t('More')}
+			>
+				<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
+			</button>
+		</Tooltip>
+
+		<div slot="content">
+			<DropdownMenu className="min-w-[10.625rem]">
+				{@render sectionVisibilityItems(id)}
+			</DropdownMenu>
+		</div>
+	</Dropdown>
+{/snippet}
 
 <ConfirmDialog
 	bind:show={showDeleteSelectedConfirm}
@@ -1217,7 +1525,7 @@
 			}
 		}
 
-		const res = await createNewChannel(localStorage.token, {
+		const res = await createNewChannel(getAccessToken(), {
 			type: type,
 			name: name,
 			is_private: is_private,
@@ -1230,29 +1538,43 @@
 		});
 
 		if (res) {
-			$socket.emit('join-channels', { auth: { token: $user?.token } });
+			$socket.emit('join-channels', {});
 			await initChannels();
 			showCreateChannel = false;
 			showChannels = true;
-			if (!openSidebarPage(`/channels/${res.id}`, res.name)) goto(`/channels/${res.id}`);
+			if (!openSidebarPage(`/channels/${res.id}`, res.name)) {
+				closeMobileSidebar();
+				goto(`/channels/${res.id}`);
+			}
 		}
 	}}
 />
 
+<TeamModal
+	bind:show={showCreateTeam}
+	onSaved={async (team) => {
+		await initTeams();
+		showTeams = true;
+		closeMobileSidebar();
+		goto(`/teams/${team.id}`);
+	}}
+/>
+
 {#if $config?.features?.enable_folders && ($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))}
-	<FolderModal
-		bind:show={showCreateFolderModal}
-		onSubmit={async (folder) => {
-			await createFolder(folder);
-			showCreateFolderModal = false;
-		}}
-	/>
+	<FolderModal bind:show={showCreateFolderModal} onSubmit={createFolder} />
+
+	{#if showOpenDirectory}
+		<OpenDirectoryModal
+			bind:show={showOpenDirectory}
+			machines={directoryMachines}
+			onSelect={openDirectory}
+		/>
+	{/if}
 {/if}
 
 <svelte:document on:click|capture={sidebarLinkClickHandler} />
 
 <svelte:window
-	on:keydown={closeDrawerWithEscape}
 	on:dragstart|capture={sidebarPageDragHandler}
 	bind:innerWidth={viewportWidth}
 	on:pointermove={(e) => {
@@ -1284,7 +1606,7 @@
 
 	{#if visible}
 		<div
-			class="fixed md:hidden z-40 top-0 end-0 start-0 bottom-0 bg-base-1000 w-full min-h-screen h-screen flex justify-center overflow-hidden overscroll-contain {progress >
+			class="fixed md:hidden z-40 top-0 end-0 start-0 bottom-0 bg-base-1000 w-full h-dvh flex justify-center overflow-hidden overscroll-contain {progress >
 			0.02
 				? ''
 				: 'pointer-events-none'}"
@@ -1342,7 +1664,7 @@
 							aria-label={`${$i18n.t('Open Sidebar')}${$config?.features?.enable_notifications && $inboxCount ? ` · ${$i18n.t('Notifications')} (${$inboxCount})` : ''}`}
 						>
 							<div
-								class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+								class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 							>
 								<!-- LICENSE covers this Open WebUI sidebar logo.
 							Do not alter, remove, obscure, or replace it except as LICENSE permits:
@@ -1366,58 +1688,58 @@
 				{:else if !experiencePending}
 				<div class="-gap-0.5">
 					<Destinations rail {agentAvailable} />
-					<div class="">
-						<Tooltip content={$i18n.t('New Chat')} placement="right">
-							<a
-								class=" cursor-pointer flex size-8 items-center justify-center transition group"
-								href="/"
-								draggable="false"
-								on:click={async (e) => {
-									e.stopImmediatePropagation();
-									e.preventDefault();
-
-									newChatHandler();
-								}}
-								aria-label={$i18n.t('New Chat')}
-							>
-								<div
-									class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-								>
-									<EditPencilIcon className="size-4" strokeWidth="1.5" />
-								</div>
-							</a>
-						</Tooltip>
-					</div>
-
-					<div>
-						<Tooltip content={$i18n.t('Search')} placement="right">
-							<button
-								class=" cursor-pointer flex size-8 items-center justify-center transition group"
-								on:click={(e) => {
-									e.stopImmediatePropagation();
-									e.preventDefault();
-
-									showSearch.set(true);
-								}}
-								draggable="false"
-								aria-label={$i18n.t('Search')}
-							>
-								<div
-									class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
-								>
-									<SearchIcon className="size-4" strokeWidth="1.5" />
-								</div>
-							</button>
-						</Tooltip>
-					</div>
-
 					{#each pinnedItems as itemId (itemId)}
 						{@const meta = getMenuItemMeta(itemId)}
-						{#if meta && isMenuItemVisible(itemId)}
+						{#if itemId === 'newChat'}
+							<div class="">
+								<Tooltip content={$i18n.t('New Chat')} placement="right">
+									<a
+										class=" cursor-pointer flex h-7.5 w-8 items-center justify-center transition group"
+										href="/"
+										draggable="false"
+										on:click={async (e) => {
+											e.stopImmediatePropagation();
+											e.preventDefault();
+
+											newChatHandler();
+										}}
+										aria-label={$i18n.t('New Chat')}
+									>
+										<div
+											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+										>
+											<EditPencilIcon className="size-3.75" strokeWidth="1.5" />
+										</div>
+									</a>
+								</Tooltip>
+							</div>
+						{:else if itemId === 'search'}
+							<div>
+								<Tooltip content={$i18n.t('Search')} placement="right">
+									<button
+										class=" cursor-pointer flex h-7.5 w-8 items-center justify-center transition group"
+										on:click={(e) => {
+											e.stopImmediatePropagation();
+											e.preventDefault();
+
+											showSearch.set(true);
+										}}
+										draggable="false"
+										aria-label={$i18n.t('Search')}
+									>
+										<div
+											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+										>
+											<SearchIcon className="size-3.75" strokeWidth="1.5" />
+										</div>
+									</button>
+								</Tooltip>
+							</div>
+						{:else if meta && isMenuItemVisible(itemId)}
 							<div class="">
 								<Tooltip content={$i18n.t(meta.label)} placement="right">
 									<a
-										class=" cursor-pointer flex size-8 items-center justify-center transition group"
+										class=" cursor-pointer flex h-7.5 w-8 items-center justify-center transition group"
 										href={meta.href}
 										on:click={async (e) => {
 											e.stopImmediatePropagation();
@@ -1429,20 +1751,20 @@
 										aria-label={$i18n.t(meta.label)}
 									>
 										<div
-											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 										>
-											{#if itemId === 'notes'}
-												<NotesIcon className="size-4" strokeWidth="1.5" />
+											{#if itemId === 'library'}
+												<NotesIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'workspace'}
-												<WorkspaceIcon className="size-4" strokeWidth="1.5" />
+												<WorkspaceIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'automations'}
-												<ClockIcon className="size-4" strokeWidth="1.5" />
+												<ClockIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'calendar'}
-												<CalendarIcon className="size-4" strokeWidth="1.5" />
+												<CalendarIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'tasks'}
-												<TasksIcon className="size-4" strokeWidth="1.5" />
+												<TasksIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'playground'}
-												<CodeIcon className="size-4" strokeWidth="1.5" />
+												<CodeIcon className="size-3.75" strokeWidth="1.5" />
 											{/if}
 										</div>
 									</a>
@@ -1459,13 +1781,14 @@
 					<div class=" flex justify-center items-center">
 						{#if $user !== undefined && $user !== null}
 							<UserMenu role={$user?.role} profile={$config?.features?.enable_user_status ?? true}>
+								<svelte:fragment slot="sidebar">{@render sectionChecklist()}</svelte:fragment>
 								<button
 									type="button"
 									class=" cursor-pointer flex size-8.5 items-center justify-center transition group"
 									aria-label={$i18n.t('User menu')}
 								>
 									<div
-										class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
+										class="self-center relative flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 									>
 										<img
 											src={`${WEBUI_API_BASE_URL}/users/${$user?.id}/profile/image`}
@@ -1572,7 +1895,7 @@
 								on:click={async () => {
 									showSidebar.set(!$showSidebar);
 									await tick();
-									openSidebarButton?.focus();
+									(openSidebarButton ?? document.getElementById('sidebar-toggle-button'))?.focus();
 								}}
 								aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 							>
@@ -1671,298 +1994,330 @@
 					{:else}
 					<div class="space-y-1.5">
 
-					{#if $visiblePinnedModels.length > 0}
-						<SidebarSection
-							id="sidebar-models"
-							bind:open={showPinnedModels}
-							name={$i18n.t('Models')}
-							dragAndDrop={false}
-						>
-							<PinnedModelList bind:selectedChatId {shiftKey} />
-						</SidebarSection>
-					{/if}
-
-					{#if ($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)) && $pinnedNotes.length > 0}
-						<SidebarSection
-							id="sidebar-pinned-notes"
-							bind:open={showPinnedNotes}
-							name={$i18n.t('Notes')}
-							dragAndDrop={false}
-							onAdd={async () => {
-								const note = await createNoteHandler('New Note');
-								if (note) {
-									if (!openSidebarPage(`/notes/${note.id}`, note.title)) goto(`/notes/${note.id}`);
-								}
-							}}
-							onAddLabel={$i18n.t('New Note')}
-						>
-							<PinnedNoteList bind:selectedChatId />
-						</SidebarSection>
-					{/if}
-
-					{#if $config?.features?.enable_channels && ($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true))}
-						<SidebarSection
-							id="sidebar-channels"
-							bind:open={showChannels}
-							name={$i18n.t('Channels')}
-							dragAndDrop={false}
-							onAdd={$user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true)
-								? async () => {
-										await tick();
-
-										setTimeout(() => {
-											showCreateChannel = true;
-										}, 0);
-									}
-								: null}
-							onAddLabel={$i18n.t('Create Channel')}
-						>
-							{#each channelGroups as group, groupIdx}
-								{#if groupIdx > 0}
-									<hr class=" border-base-100/40 dark:border-base-800/10 my-1.5 w-full" />
-								{/if}
-								{#each group as channel (channel.id)}
-									<ChannelItem
-										{channel}
-										onUpdate={async () => {
-											await initChannels();
-										}}
-									/>
-								{/each}
-							{/each}
-						</SidebarSection>
-					{/if}
-
-					{#if $config?.features?.enable_folders && ($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))}
-						<SidebarSection
-							id="sidebar-folders"
-							bind:open={showFolders}
-							name={$i18n.t('Folders')}
-							onAdd={() => {
-								showCreateFolderModal = true;
-							}}
-							onAddLabel={$i18n.t('New Folder')}
-							on:drop={async (e) => {
-								const { type, id, item } = e.detail;
-
-								if (type === 'folder') {
-									if (folders[id].parent_id === null) {
-										return;
-									}
-
-									const res = await updateFolderParentIdById(localStorage.token, id, null).catch(
-										(error) => {
-											toast.error(`${error}`);
-											return null;
-										}
-									);
-
-									if (res) {
-										updateFolderDetails(id, res);
-										await initFolders();
-									}
-								}
-							}}
-						>
-							<Folders
-								bind:folderRegistry
-								{folders}
-								{shiftKey}
-								onFolderUnreadCounts={applyFolderUnreadCounts}
-								onDelete={(folderId) => {
-									for (const childId of Object.keys(folders)) {
-										let parentId = childId;
-										while (parentId && parentId !== folderId)
-											parentId = folders[parentId]?.parent_id;
-										if (parentId) removeFolderState(childId);
-									}
-									let id = $selectedFolder?.id;
-									while (id && id !== folderId) id = folders[id]?.parent_id;
-									if (id) selectedFolder.set(null);
-									initChatList();
-								}}
-								on:update={() => {
-									initChatList();
-								}}
-								on:import={(e) => {
-									const { folderId, items } = e.detail;
-									importChatHandler(items, false, folderId);
-								}}
-								on:change={async () => {
-									initChatList();
-								}}
-							/>
-						</SidebarSection>
-					{/if}
-
-					<SidebarSection
-						id="sidebar-chats"
-						name={$i18n.t('Chats')}
-						on:change={async (e) => {
-							selectedFolder.set(null);
-						}}
-						on:import={(e) => {
-							importChatHandler(e.detail);
-						}}
-						on:drop={async (e) => {
-							const { type, id, item } = e.detail;
-
-							if (type === 'chat') {
-								let chat = await getChatById(localStorage.token, id).catch((error) => {
-									return null;
-								});
-								if (!chat && item) {
-									if (!canImportChats) {
-										toast.error($i18n.t('Access prohibited'));
-										return;
-									}
-
-									chat = await importChats(localStorage.token, [
-										{
-											chat: item.chat,
-											meta: item?.meta ?? {},
-											pinned: false,
-											folder_id: null,
-											created_at: item?.created_at ?? null,
-											updated_at: item?.updated_at ?? null
-										}
-									]);
-								}
-
-								if (chat) {
-									console.log(chat);
-									if (!chat.folder_id && !chat.pinned) {
-										return;
-									}
-
-									if (chat.folder_id) {
-										const res = await updateChatFolderIdById(
-											localStorage.token,
-											chat.id,
-											null
-										).catch((error) => {
-											toast.error(`${error}`);
-											return null;
-										});
-
-										folderRegistry[chat.folder_id]?.setFolderItems();
-
-										if (res) {
-											updateFolderChatLists(res, null);
-											chat = res;
-										}
-									}
-
-									if (chat.pinned) {
-										const res = await toggleChatPinnedStatusById(localStorage.token, chat.id);
-									}
-
-									await initChatList();
-									void refreshFolderChatLists();
-								}
-							} else if (type === 'folder') {
-								if (folders[id].parent_id === null) {
-									return;
-								}
-
-								const res = await updateFolderParentIdById(localStorage.token, id, null).catch(
-									(error) => {
-										toast.error(`${error}`);
-										return null;
-									}
-								);
-
-								if (res) {
-									await initFolders();
-								}
-							}
-						}}
-					>
-						<svelte:fragment slot="action">
-							<Dropdown bind:show={showChatsMenu} align="start">
-								<Tooltip content={$i18n.t('More')}>
-									<button
-										type="button"
-										class="flex items-center justify-center w-7 h-7 rounded-lg text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 transition-colors duration-100"
-										aria-label={$i18n.t('More')}
-									>
-										<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
-									</button>
-								</Tooltip>
-
-								<div slot="content">
-									<DropdownMenu className="min-w-[10.625rem]">
-										{#each chatListMenus as menu (menu.key)}
-											{@const current = menu.choices.find(
-												(choice) => choice.value === $chatListView[menu.key]
-											)}
-											<DropdownSub
-												contentClass="select-none z-50 max-h-80 overflow-y-auto"
-												maxWidth={320}
-												sideOffset={6}
-											>
-												<button
-													slot="trigger"
-													type="button"
-													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
-												>
-													<span class="min-w-0 flex-1 truncate text-start">{menu.label}</span>
-													<span class="truncate text-base-500 dark:text-base-400"
-														>{current?.label}</span
-													>
-													<ChevronRight
-														className="size-3.5 shrink-0 text-base-400 rtl:rotate-180"
-													/>
-												</button>
-												{#each menu.choices as choice (choice.value)}
-													<button
-														type="button"
-														role="menuitemradio"
-														aria-checked={choice.value === current?.value}
-														on:click={() => {
-															showChatsMenu = false;
-															if (choice.value !== current?.value) {
-																setChatListView(localStorage.token, {
-																	[menu.key]: choice.value
-																});
-															}
-														}}
-													>
-														<span class="flex-1 text-start">{choice.label}</span>
-														{#if choice.value === current?.value}<CheckIcon
-																className="size-3! shrink-0"
-															/>{/if}
-													</button>
-												{/each}
-											</DropdownSub>
-										{/each}
-										<hr class="border-base-50/30 dark:border-base-800/30" />
-										<button
-											class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-											on:click={markAllChatsReadHandler}
-										>
-											<CheckIcon className="size-3.5" />
-											<div class="flex items-center">{$i18n.t('Mark all as read')}</div>
-										</button>
-									</DropdownMenu>
-								</div>
-							</Dropdown>
-						</svelte:fragment>
-
-						{#if $pinnedChats.length > 0}
-							<div class="mb-1">
-								<div class="flex flex-col space-y-1 rounded-xl">
-									<Folder
-										id="sidebar-pinned-chats"
-										buttonClassName=" text-base-500"
+					<div class="flex flex-col space-y-1.5" use:sortableSections>
+						{#each visibleSections as sectionId (sectionId)}
+							<div data-section-id={sectionId}>
+								{#if sectionId === 'pinned'}
+									<SidebarSection
+										id="sidebar-pinned"
+										bind:open={showPinned}
+										name={$i18n.t('Pinned')}
 										on:import={(e) => {
 											importChatHandler(e.detail, true);
+										}}
+										on:drop={(e) => pinDropHandler(e.detail)}
+									>
+										<svelte:fragment slot="action">
+											{@render sectionMoreMenu('pinned')}
+										</svelte:fragment>
+										<PinnedList
+											bind:selectedChatId
+											{shiftKey}
+											onChange={initChatList}
+											onReadStateChange={applyChatReadState}
+											onTag={tagEventHandler}
+										/>
+									</SidebarSection>
+								{:else if sectionId === 'models'}
+									<SidebarSection
+										id="sidebar-models"
+										bind:open={showPinnedModels}
+										name={$i18n.t('Models')}
+										dragAndDrop={false}
+									>
+										<svelte:fragment slot="action">
+											{@render sectionMoreMenu('models')}
+										</svelte:fragment>
+										<PinnedModelList bind:selectedChatId {shiftKey} />
+									</SidebarSection>
+								{:else if sectionId === 'channels'}
+									<SidebarSection
+										id="sidebar-channels"
+										bind:open={showChannels}
+										name={$i18n.t('Channels')}
+										dragAndDrop={false}
+										onAdd={$user?.role === 'admin' ||
+										($user?.permissions?.features?.channels ?? true)
+											? async () => {
+													await tick();
+
+													setTimeout(() => {
+														showCreateChannel = true;
+													}, 0);
+												}
+											: null}
+										onAddLabel={$i18n.t('Create Channel')}
+									>
+										<svelte:fragment slot="action">
+											{@render sectionMoreMenu('channels')}
+										</svelte:fragment>
+										{#each channelGroups as group, groupIdx}
+											{#if groupIdx > 0}
+												<hr class=" border-base-100/40 dark:border-base-800/10 my-1.5 w-full" />
+											{/if}
+											{#each group as channel (channel.id)}
+												<ChannelItem
+													{channel}
+													onUpdate={async () => {
+														await initChannels();
+													}}
+												/>
+											{/each}
+										{/each}
+									</SidebarSection>
+								{:else if sectionId === 'teams'}
+									<SidebarSection
+										id="sidebar-teams"
+										bind:open={showTeams}
+										name={$i18n.t('Teams')}
+										on:drop={(e) => {
+											// A sub-team dropped on the section heading moves to the top level.
+											const { type, id } = e.detail;
+											if (type === 'team' && $teams.find((team) => team.id === id)?.parent_id) {
+												moveTeam(id, null);
+											}
+										}}
+									>
+										<!-- One +: search the teams to join, or create one. -->
+										<svelte:fragment slot="action">
+											{@render sectionMoreMenu('teams')}
+											{#if canCreateTeams || browsableTeams.length > 0}
+												<AddTeamMenu
+													teams={browsableTeams}
+													onCreate={canCreateTeams ? () => (showCreateTeam = true) : null}
+													onOpen={(team) => {
+														closeMobileSidebar();
+														goto(`/teams/${team.id}`);
+													}}
+													onJoined={async () => {
+														await initTeams();
+														showTeams = true;
+													}}
+												/>
+											{/if}
+										</svelte:fragment>
+										{#each activeTeams.filter((team) => !activeTeams.some((parent) => parent.id === team.parent_id)) as team (team.id)}
+											<TeamItem {team} onMove={moveTeam} />
+										{/each}
+										{#if archivedTeams.length > 0}
+											<button
+												type="button"
+												class="flex w-full items-center gap-1 rounded-xl px-2 py-1 text-xs text-base-400 transition hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
+												aria-expanded={showArchivedTeams}
+												on:click={() => (showArchivedTeams = !showArchivedTeams)}
+											>
+												{$i18n.t('Archived')}
+												<span>{archivedTeams.length}</span>
+											</button>
+											{#if showArchivedTeams}
+												<div class="opacity-60">
+													{#each archivedTeams as team (team.id)}
+														<TeamItem {team} onMove={moveTeam} />
+													{/each}
+												</div>
+											{/if}
+										{/if}
+									</SidebarSection>
+								{:else if sectionId === 'folders'}
+									<SidebarSection
+										id="sidebar-folders"
+										bind:open={showFolders}
+										name={$i18n.t('Folders')}
+										on:change={(e) => {
+											if (!e.detail) renamingSectionId = null;
+										}}
+										onAdd={directoryMachines.length
+											? null
+											: () => {
+													showCreateFolderModal = true;
+												}}
+										onAddLabel={$i18n.t('New Folder')}
+										on:drop={async (e) => {
+											const { type, id, item } = e.detail;
+
+											if (type === 'folder') {
+												// Dropped on the section itself: top level, outside any section of yours.
+												// While grouped, sections are hidden and keep their folders.
+												if (
+													($settings?.folderGroup ?? 'none') === 'none' &&
+													folderSections.some((section) => section.folderIds.includes(id))
+												) {
+													saveFolderListSettings({
+														folderSections: placeInSection(folderSections, id)
+													});
+												}
+												if (folders[id].parent_id === null || folders[id].shared) {
+													return;
+												}
+
+												const res = await updateFolderParentIdById(
+													getAccessToken(),
+													id,
+													null
+												).catch((error) => {
+													toast.error(`${error}`);
+													return null;
+												});
+
+												if (res) {
+													updateFolderDetails(id, res);
+													await initFolders();
+												}
+											}
+										}}
+									>
+										<svelte:fragment slot="action">
+											<Dropdown bind:show={showFoldersMenu} align="start">
+												<Tooltip content={$i18n.t('More')}>
+													<button
+														type="button"
+														class="flex items-center justify-center w-7 h-7 rounded-lg text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 transition-colors duration-100"
+														aria-label={$i18n.t('More')}
+													>
+														<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
+													</button>
+												</Tooltip>
+
+												<div slot="content">
+													<DropdownMenu className="min-w-[10.625rem]">
+														{#each folderListMenus as menu (menu.key)}
+															{@const current =
+																menu.choices.find(
+																	(choice) =>
+																		choice.value ===
+																		($settings as Record<string, unknown> | undefined)?.[menu.key]
+																) ?? menu.choices[0]}
+															<DropdownSub
+																contentClass="select-none z-50 max-h-80 overflow-y-auto"
+																maxWidth={320}
+																sideOffset={6}
+															>
+																<button
+																	slot="trigger"
+																	type="button"
+																	class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
+																>
+																	<span class="min-w-0 flex-1 truncate text-start"
+																		>{menu.label}</span
+																	>
+																	<span class="truncate text-base-500 dark:text-base-400"
+																		>{current.label}</span
+																	>
+																	<ChevronRight
+																		className="size-3.5 shrink-0 text-base-400 rtl:rotate-180"
+																	/>
+																</button>
+																{#each menu.choices as choice (choice.value)}
+																	<button
+																		type="button"
+																		role="menuitemradio"
+																		aria-checked={choice.value === current.value}
+																		on:click={() => {
+																			showFoldersMenu = false;
+																			if (choice.value !== current.value)
+																				setFolderListView(menu.key, choice.value);
+																		}}
+																	>
+																		<span class="flex-1 text-start">{choice.label}</span>
+																		{#if choice.value === current.value}<CheckIcon
+																				className="size-3! shrink-0"
+																			/>{/if}
+																	</button>
+																{/each}
+															</DropdownSub>
+														{/each}
+														<hr class="border-base-50/30 dark:border-base-800/30" />
+														<button
+															class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+															on:click={() => {
+																showFoldersMenu = false;
+																createFolderSection();
+															}}
+														>
+															<PlusIcon className="size-3.5" />
+															<div class="flex items-center">{$i18n.t('New section')}</div>
+														</button>
+														<hr class="border-base-50/30 dark:border-base-800/30" />
+														{@render sectionVisibilityItems(
+															'folders',
+															() => (showFoldersMenu = false)
+														)}
+													</DropdownMenu>
+												</div>
+											</Dropdown>
+
+											{#if directoryMachines.length}
+												<Dropdown align="start" closeOnSelect>
+													<Tooltip content={$i18n.t('New Folder')}>
+														<button
+															type="button"
+															class="flex items-center justify-center w-7 h-7 rounded-lg text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 transition-colors duration-100"
+															aria-label={$i18n.t('New Folder')}
+														>
+															<PlusIcon className="size-3.5" />
+														</button>
+													</Tooltip>
+
+													<div slot="content">
+														<DropdownMenu className="min-w-[10.625rem]">
+															<button type="button" on:click={() => (showCreateFolderModal = true)}>
+																<NewFolderAlt />
+																{$i18n.t('New Folder')}
+															</button>
+															<button type="button" on:click={() => (showOpenDirectory = true)}>
+																<FolderOpen />
+																{$i18n.t('Open directory')}
+															</button>
+														</DropdownMenu>
+													</div>
+												</Dropdown>
+											{/if}
+										</svelte:fragment>
+										<Folders
+											bind:folderRegistry
+											bind:renamingSectionId
+											{folders}
+											{shiftKey}
+											onFolderUnreadCounts={applyFolderUnreadCounts}
+											onDelete={(folderId) => {
+												for (const childId of Object.keys(folders)) {
+													let parentId = childId;
+													while (parentId && parentId !== folderId)
+														parentId = folders[parentId]?.parent_id;
+													if (parentId) removeFolderState(childId);
+												}
+												let id = $selectedFolder?.id;
+												while (id && id !== folderId) id = folders[id]?.parent_id;
+												if (id) selectedFolder.set(null);
+												initChatList();
+											}}
+											on:update={() => {
+												initChatList();
+											}}
+											on:import={(e) => {
+												const { folderId, items } = e.detail;
+												importChatHandler(items, false, folderId);
+											}}
+											on:change={async () => {
+												initChatList();
+											}}
+										/>
+									</SidebarSection>
+								{:else}
+									<SidebarSection
+										id="sidebar-chats"
+										name={$i18n.t('Chats')}
+										on:change={async (e) => {
+											selectedFolder.set(null);
+										}}
+										on:import={(e) => {
+											importChatHandler(e.detail);
 										}}
 										on:drop={async (e) => {
 											const { type, id, item } = e.detail;
 
 											if (type === 'chat') {
-												let chat = await getChatById(localStorage.token, id).catch((error) => {
+												let chat = await getChatById(getAccessToken(), id).catch((error) => {
 													return null;
 												});
 												if (!chat && item) {
@@ -1971,7 +2326,7 @@
 														return;
 													}
 
-													chat = await importChats(localStorage.token, [
+													chat = await importChats(getAccessToken(), [
 														{
 															chat: item.chat,
 															meta: item?.meta ?? {},
@@ -1985,9 +2340,13 @@
 
 												if (chat) {
 													console.log(chat);
+													if (!chat.folder_id && !chat.pinned) {
+														return;
+													}
+
 													if (chat.folder_id) {
 														const res = await updateChatFolderIdById(
-															localStorage.token,
+															getAccessToken(),
 															chat.id,
 															null
 														).catch((error) => {
@@ -1995,81 +2354,131 @@
 															return null;
 														});
 
+														folderRegistry[chat.folder_id]?.setFolderItems();
+
 														if (res) {
 															updateFolderChatLists(res, null);
 															chat = res;
 														}
 													}
 
-													if (!chat.pinned) {
-														const res = await toggleChatPinnedStatusById(
-															localStorage.token,
-															chat.id
-														);
+													if (chat.pinned) {
+														const res = await toggleChatPinnedStatusById(getAccessToken(), chat.id);
 													}
 
 													await initChatList();
 													void refreshFolderChatLists();
 												}
+											} else if (type === 'folder') {
+												if (folders[id].parent_id === null || folders[id].shared) {
+													return;
+												}
+
+												const res = await updateFolderParentIdById(
+													getAccessToken(),
+													id,
+													null
+												).catch((error) => {
+													toast.error(`${error}`);
+													return null;
+												});
+
+												if (res) {
+													await initFolders();
+												}
 											}
 										}}
-										name={$i18n.t('Pinned')}
 									>
-										<div
-											class="ms-3 ps-1 mt-[0.0625rem] flex flex-col overflow-y-auto scrollbar-hidden border-s border-base-100 dark:border-base-900 text-base-700 dark:text-base-300"
-											role="list"
-										>
-											{#each $pinnedChats as chat, idx (`pinned-chat-${chat?.id ?? idx}`)}
-												<div role="listitem">
-													<ChatItem
-														className=""
-														id={chat.id}
-														title={chat.title}
-														createdAt={chat.created_at}
-														updatedAt={chat.updated_at}
-														lastReadAt={chat.last_read_at}
-														active={chat.active ?? false}
-														pendingApproval={chat.pending_approval ?? false}
-														{shiftKey}
-														selected={selectedChatId === chat.id}
-														on:select={() => {
-															selectedChatId = chat.id;
-														}}
-														on:unselect={() => {
-															selectedChatId = null;
-														}}
-														on:change={async () => {
-															initChatList();
-														}}
-														onReadStateChange={applyChatReadState}
-														on:tag={(e) => {
-															const { type, name } = e.detail;
-															tagEventHandler(type, name, chat.id);
-														}}
-													/>
-												</div>
-											{/each}
-										</div>
-									</Folder>
-								</div>
-							</div>
-						{/if}
-
-						<div class=" flex-1 flex flex-col overflow-y-auto scrollbar-hidden">
-							<div class="pt-1.5">
-								{#if $chats}
-									<div role="list">
-										{#each $chats as chat, idx (`chat-${chat?.id ?? idx}`)}
-											<div role="listitem">
-												{#if idx === 0 || (idx > 0 && chatTimeGroup(chat, $i18n.language, $i18n.t).key !== chatTimeGroup($chats[idx - 1], $i18n.language, $i18n.t).key)}
-													<h3
-														class="w-full ps-2.5 text-xs text-base-500 dark:text-base-500 font-normal {idx ===
-														0
-															? ''
-															: 'pt-4'} pb-1"
+										<svelte:fragment slot="action">
+											<Dropdown bind:show={showChatsMenu} align="start">
+												<Tooltip content={$i18n.t('More')}>
+													<button
+														type="button"
+														class="flex items-center justify-center w-7 h-7 rounded-lg text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 transition-colors duration-100"
+														aria-label={$i18n.t('More')}
 													>
-														{chatTimeGroup(chat, $i18n.language, $i18n.t).label}
-														<!-- localisation keys for time_range to be recognized from the i18next parser (so they don't get automatically removed):
+														<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
+													</button>
+												</Tooltip>
+
+												<div slot="content">
+													<DropdownMenu className="min-w-[10.625rem]">
+														{#each chatListMenus as menu (menu.key)}
+															{@const current = menu.choices.find(
+																(choice) => choice.value === $chatListView[menu.key]
+															)}
+															<DropdownSub
+																contentClass="select-none z-50 max-h-80 overflow-y-auto"
+																maxWidth={320}
+																sideOffset={6}
+															>
+																<button
+																	slot="trigger"
+																	type="button"
+																	class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
+																>
+																	<span class="min-w-0 flex-1 truncate text-start"
+																		>{menu.label}</span
+																	>
+																	<span class="truncate text-base-500 dark:text-base-400"
+																		>{current?.label}</span
+																	>
+																	<ChevronRight
+																		className="size-3.5 shrink-0 text-base-400 rtl:rotate-180"
+																	/>
+																</button>
+																{#each menu.choices as choice (choice.value)}
+																	<button
+																		type="button"
+																		role="menuitemradio"
+																		aria-checked={choice.value === current?.value}
+																		on:click={() => {
+																			showChatsMenu = false;
+																			if (choice.value !== current?.value) {
+																				setChatListView(getAccessToken(), {
+																					[menu.key]: choice.value
+																				});
+																			}
+																		}}
+																	>
+																		<span class="flex-1 text-start">{choice.label}</span>
+																		{#if choice.value === current?.value}<CheckIcon
+																				className="size-3! shrink-0"
+																			/>{/if}
+																	</button>
+																{/each}
+															</DropdownSub>
+														{/each}
+														<hr class="border-base-50/30 dark:border-base-800/30" />
+														<button
+															class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+															on:click={markAllChatsReadHandler}
+														>
+															<CheckIcon className="size-3.5" />
+															<div class="flex items-center">{$i18n.t('Mark all as read')}</div>
+														</button>
+														<hr class="border-base-50/30 dark:border-base-800/30" />
+														{@render sectionVisibilityItems('chats', () => (showChatsMenu = false))}
+													</DropdownMenu>
+												</div>
+											</Dropdown>
+										</svelte:fragment>
+
+										<div class=" flex-1 flex flex-col overflow-y-auto scrollbar-hidden">
+											<div class="pt-1.5">
+												{#if $chats}
+													<div role="list">
+														{#each $chats as chat, idx (`chat-${chat?.id ?? idx}`)}
+															<div role="listitem">
+																{#if idx === 0 || (idx > 0 && chatTimeGroup(chat, $i18n.language, $i18n.t).key !== chatTimeGroup($chats[idx - 1], $i18n.language, $i18n.t).key)}
+																	<h3
+																		class="w-full ps-2.5 text-xs text-base-500 dark:text-base-500 font-normal {idx ===
+																		0
+																			? ''
+																			: 'pt-4'} pb-1"
+																	>
+																		{chatTimeGroup(chat, $i18n.language, $i18n.t).label}
+																		<!-- localisation keys for time_range to be recognized from the i18next parser (so they don't get automatically removed):
 							{$i18n.t('Today')}
 							{$i18n.t('Yesterday')}
 							{$i18n.t('Previous 7 days')}
@@ -2087,72 +2496,78 @@
 							{$i18n.t('November')}
 							{$i18n.t('December')}
 							-->
-													</h3>
+																	</h3>
+																{/if}
+
+																<ChatItem
+																	className=""
+																	id={chat.id}
+																	title={chat.title}
+																	createdAt={chat.created_at}
+																	updatedAt={chat.updated_at}
+																	lastReadAt={chat.last_read_at}
+																	archived={chat.archived === true}
+																	active={chat.active ?? false}
+																	pendingApproval={chat.pending_approval ?? false}
+																	{shiftKey}
+																	selected={selectedChatId === chat.id}
+																	on:select={() => {
+																		selectedChatId = chat.id;
+																	}}
+																	on:unselect={() => {
+																		selectedChatId = null;
+																	}}
+																	on:change={async () => {
+																		initChatList();
+																	}}
+																	onReadStateChange={applyChatReadState}
+																	on:tag={(e) => {
+																		const { type, name } = e.detail;
+																		tagEventHandler(type, name, chat.id);
+																	}}
+																/>
+															</div>
+														{/each}
+													</div>
+
+													{#if chatListReady && !allChatsLoaded}
+														<Loader
+															on:visible={(e) => {
+																if (!chatListLoading) {
+																	loadMoreChats();
+																}
+															}}
+														>
+															<div
+																class="w-full flex justify-center py-1 text-xs animate-pulse items-center gap-2"
+															>
+																<Spinner className=" size-4" />
+																<div class=" ">{$i18n.t('Loading...')}</div>
+															</div>
+														</Loader>
+													{/if}
+												{:else}
+													<div
+														class="w-full flex justify-center py-1 text-xs animate-pulse items-center gap-2"
+													>
+														<Spinner className=" size-4" />
+														<div class=" ">{$i18n.t('Loading...')}</div>
+													</div>
 												{/if}
-
-												<ChatItem
-													className=""
-													id={chat.id}
-													title={chat.title}
-													createdAt={chat.created_at}
-													updatedAt={chat.updated_at}
-													lastReadAt={chat.last_read_at}
-													archived={chat.archived === true}
-													active={chat.active ?? false}
-													pendingApproval={chat.pending_approval ?? false}
-													{shiftKey}
-													selected={selectedChatId === chat.id}
-													on:select={() => {
-														selectedChatId = chat.id;
-													}}
-													on:unselect={() => {
-														selectedChatId = null;
-													}}
-													on:change={async () => {
-														initChatList();
-													}}
-													onReadStateChange={applyChatReadState}
-													on:tag={(e) => {
-														const { type, name } = e.detail;
-														tagEventHandler(type, name, chat.id);
-													}}
-												/>
 											</div>
-										{/each}
-									</div>
-
-									{#if chatListReady && !allChatsLoaded}
-										<Loader
-											on:visible={(e) => {
-												if (!chatListLoading) {
-													loadMoreChats();
-												}
-											}}
-										>
-											<div
-												class="w-full flex justify-center py-1 text-xs animate-pulse items-center gap-2"
-											>
-												<Spinner className=" size-4" />
-												<div class=" ">{$i18n.t('Loading...')}</div>
-											</div>
-										</Loader>
-									{/if}
-								{:else}
-									<div
-										class="w-full flex justify-center py-1 text-xs animate-pulse items-center gap-2"
-									>
-										<Spinner className=" size-4" />
-										<div class=" ">{$i18n.t('Loading...')}</div>
-									</div>
+										</div>
+									</SidebarSection>
 								{/if}
 							</div>
-						</div>
-					</SidebarSection>
+						{/each}
+					</div>
 					</div>
 					{/if}
 				</div>
 
-				<div class="px-1 pt-1 pb-1.5 sticky bottom-0 z-10 -mt-2 sidebar">
+				<div
+					class="px-1 pt-1 pb-[max(0.375rem,calc(env(safe-area-inset-bottom)/2))] sticky bottom-0 z-10 -mt-2 sidebar"
+				>
 					{#if !inboxOpened && $selectedChatIds.size > 0}
 						<div
 							class="flex items-center justify-between gap-1 px-2 py-0.5 text-[0.6875rem] text-base-500 dark:text-base-400"
@@ -2238,7 +2653,7 @@
 											aria-label={$i18n.t(meta.label)}
 										>
 											<div class="self-center flex size-4 shrink-0 items-center justify-center">
-												{#if itemId === 'notes'}
+												{#if itemId === 'library'}
 													<NotesIcon className="size-4" strokeWidth="1.5" />
 												{:else if itemId === 'workspace'}
 													<WorkspaceIcon className="size-4" strokeWidth="1.5" />
@@ -2270,7 +2685,9 @@
 								role={$user?.role}
 								profile={$config?.features?.enable_user_status ?? true}
 								className="w-[calc(var(--sidebar-width)-1rem)]"
+								style={$mobile ? `--sidebar-width: ${mobileWidth}px;` : ''}
 							>
+								<svelte:fragment slot="sidebar">{@render sectionChecklist()}</svelte:fragment>
 								<button
 									type="button"
 									class=" flex items-center rounded-xl py-1.5 px-1.5 w-full hover:bg-base-100 dark:hover:bg-base-900 transition"
@@ -2319,7 +2736,7 @@
 				aria-valuemax={MAX_WIDTH}
 			>
 				<div
-					class=" absolute -inset-x-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
+					class=" absolute -start-1.5 -end-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
 					style="touch-action: none;"
 				></div>
 			</div>

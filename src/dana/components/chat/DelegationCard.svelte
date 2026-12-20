@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// What happened to a reply or conversation that was sent to Dana: the request, where it
 	// stands, the approval card when Dana proposed changes, and a way into Dana's own chat. The
 	// state lives on the server; the parent keeps the delegation fresh.
@@ -38,7 +39,7 @@
 		retrying = true;
 		retryError = '';
 		try {
-			replaceDelegation(delegation.id, await retryDelegation(localStorage.token, delegation.id));
+			replaceDelegation(delegation.id, await retryDelegation(danaToken(), delegation.id));
 		} catch (error) {
 			retryError = error instanceof Error ? error.message : String(error);
 		} finally {

@@ -1,4 +1,5 @@
 <script>
+	import { danaSignedIn } from '$dana/lib/auth';
 	import {
 		getAccessToken,
 		hasSession,
@@ -222,7 +223,7 @@
 	// dana-hook: skip socket.io's backoff when the page returns or the network comes back;
 	// mobile browsers often resume with a dead socket mid-reply.
 	const reconnectNow = () => {
-		if ($socket && !$socket.connected && localStorage.token) $socket.connect();
+		if ($socket && !$socket.connected && danaSignedIn()) $socket.connect();
 	};
 
 	const setupSocket = async (enableWebsocket) => {

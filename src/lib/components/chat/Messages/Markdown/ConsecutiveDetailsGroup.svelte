@@ -293,7 +293,7 @@
 			? messageDone
 				? toolLabels.map((label, index) => label || toolNames[index]).join(', ')
 				: toolLabels.at(-1) || toolNames.at(-1)
-			: '';
+			: '');
 </script>
 
 <div {id} class="w-full min-w-0">

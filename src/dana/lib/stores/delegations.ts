@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 /**
  * Hand-offs of the open chat. `delegations` holds the ones for `delegationsChatId`: for a source
  * chat, everything sent from it; for a linked Dana chat, the one it was created from.
@@ -45,7 +46,7 @@ export const loadDelegations = async (chatId: string | null | undefined, token?:
 	}
 	if (!id) return;
 	try {
-		const list = await listDelegations(token ?? localStorage.token, id);
+		const list = await listDelegations(token ?? danaToken(), id);
 		if (request !== requestNumber) return;
 		delegations.set([...list].sort((a, b) => a.created_at - b.created_at));
 	} catch {

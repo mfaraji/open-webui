@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// A compact chip for one memory in Settings > Personalization: Shared or Agent-only. A click
 	// flips it. Dispatches `change` once the server has saved, so the list can reload.
 	import { createEventDispatcher, getContext } from 'svelte';
@@ -37,7 +38,7 @@
 		busy = true;
 		override = next;
 		try {
-			await setMemoryVisibility(localStorage.token, memory.id, next);
+			await setMemoryVisibility(danaToken(), memory.id, next);
 			dispatch('change', { id: memory.id, visibility: next });
 		} catch (error) {
 			override = null;

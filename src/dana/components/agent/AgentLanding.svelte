@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// `/agent`: the agent's front door is its conversation, so this opens it (replacing the history
 	// entry, so Back does not return here). When the agent is not set up, it says so.
 	import { getContext, onMount } from 'svelte';
@@ -19,7 +20,7 @@
 
 	const open = async () => {
 		error = '';
-		const agent = $danaAgent ?? (await loadDanaAgent(localStorage.token));
+		const agent = $danaAgent ?? (await loadDanaAgent(danaToken()));
 		loaded = true;
 		if (!agent?.available) return;
 		try {

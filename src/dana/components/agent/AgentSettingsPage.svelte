@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// The person's own agent: its name, model, personality and standing instructions.
 	import { getContext, onMount } from 'svelte';
 	import type { Writable } from 'svelte/store';
@@ -65,7 +66,7 @@
 	$: defaultModel = defaultModelName($danaAgent);
 
 	onMount(async () => {
-		await loadDanaAgent(localStorage.token);
+		await loadDanaAgent(danaToken());
 		loaded = true;
 	});
 
@@ -75,7 +76,7 @@
 		saved = false;
 		error = '';
 		try {
-			const next = await updateDanaAgent(localStorage.token, buildAgentUpdate(form, $danaAgent));
+			const next = await updateDanaAgent(danaToken(), buildAgentUpdate(form, $danaAgent));
 			filledFrom = next;
 			danaAgent.set(next);
 			form = formFromAgent(next);

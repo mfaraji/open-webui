@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken, danaSignedIn } from '$dana/lib/auth';
 	// Re-syncs an existing phone-notification subscription once per page load after sign-in,
 	// and again if the push worker reports that the browser rotated it. Never asks permission.
 	// Also tells the server whether this page is in front of the user, so "your reply is ready"
@@ -12,8 +13,8 @@
 	// Well inside the server's 75 s window, so a page in front never looks stale.
 	const VISIBILITY_REPEAT_MS = 30_000;
 
-	$: if ($user && typeof localStorage !== 'undefined' && localStorage.token) {
-		void resync(localStorage.token);
+	$: if ($user && danaSignedIn()) {
+		void resync(danaToken());
 	}
 
 	const report = (visible = isPageInFront(document), target: Socket | null = $socket) => {
@@ -47,8 +48,8 @@
 		let onMessage: ((event: MessageEvent) => void) | null = null;
 		if ('serviceWorker' in navigator) {
 			onMessage = (event: MessageEvent) => {
-				if (event.data?.type === 'dana-push-subscription-changed' && localStorage.token) {
-					void resync(localStorage.token, true);
+				if (event.data?.type === 'dana-push-subscription-changed' && danaSignedIn()) {
+					void resync(danaToken(), true);
 				}
 			};
 			navigator.serviceWorker.addEventListener('message', onMessage);

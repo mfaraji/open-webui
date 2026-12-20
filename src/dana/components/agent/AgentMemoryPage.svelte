@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// What the agent remembers about the person. Each memory is shared (Chat may use it too) or
 	// agent-only (it stays with the agent). People can add, edit, delete and change who sees each.
 	import { getContext, onDestroy, onMount } from 'svelte';
@@ -94,7 +95,7 @@
 	const load = async () => {
 		const request = ++loadNumber;
 		try {
-			const result = await listMemories(localStorage.token, 'all');
+			const result = await listMemories(danaToken(), 'all');
 			if (request !== loadNumber) return;
 			rows = result;
 			loadError = '';
@@ -148,7 +149,7 @@
 		patch(row.id, { visibility: otherVisibility(before) });
 		try {
 			const updated = await setMemoryVisibility(
-				localStorage.token,
+				danaToken(),
 				row.id,
 				otherVisibility(before)
 			);
@@ -177,7 +178,7 @@
 		if (content === row.content) return cancelEdit();
 		setBusy(row.id, true);
 		try {
-			await updateMemoryById(localStorage.token, row.id, content);
+			await updateMemoryById(danaToken(), row.id, content);
 			patch(row.id, { content, updated_at: Math.floor(Date.now() / 1000) });
 			cancelEdit();
 		} catch (error) {
@@ -198,7 +199,7 @@
 		if (!row) return;
 		setBusy(row.id, true);
 		try {
-			await deleteMemoryById(localStorage.token, row.id);
+			await deleteMemoryById(danaToken(), row.id);
 			rows = rows.filter((item) => item.id !== row.id);
 			if (editingId === row.id) cancelEdit();
 			toast.success($i18n.t('Memory deleted successfully'));
@@ -225,7 +226,7 @@
 		if (!content || saving) return;
 		saving = true;
 		try {
-			const created = await createMemory(localStorage.token, {
+			const created = await createMemory(danaToken(), {
 				content,
 				type: 'user',
 				visibility: addVisibility
@@ -243,7 +244,7 @@
 		if (asking) return;
 		asking = true;
 		try {
-			const { chat_id } = await ensurePrimaryChat(localStorage.token);
+			const { chat_id } = await ensurePrimaryChat(danaToken());
 			await goto(`/c/${chat_id}`);
 		} catch (error) {
 			toast.error(message(error));

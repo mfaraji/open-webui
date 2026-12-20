@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// "Phone notifications" in Settings > Notifications: turn Web Push on for this device,
 	// send a test, and see registered devices and recent delivery problems.
 	import { getContext, onMount } from 'svelte';
@@ -44,7 +45,7 @@
 	};
 
 	const refreshLists = async () => {
-		const token = localStorage.token;
+		const token = danaToken();
 		const [deviceResult, deliveryResult] = await Promise.allSettled([
 			getPushDevices(token),
 			getPushDeliveries(token, 50)
@@ -56,7 +57,7 @@
 	};
 
 	const refreshStatus = async () => {
-		status = await getStatus(localStorage.token);
+		status = await getStatus(danaToken());
 		on = status === 'on';
 	};
 
@@ -67,14 +68,14 @@
 		try {
 			if (wanted) {
 				// Straight from the click so the browser allows the permission prompt.
-				const result = await enable(localStorage.token);
+				const result = await enable(danaToken());
 				status = result;
 				on = result === 'on';
 				if (result === 'on') toast.success($i18n.t('Phone notifications are on'));
 				else if (result === 'blocked')
 					toast.error($i18n.t('Notifications are blocked in this browser'));
 			} else {
-				await disable(localStorage.token);
+				await disable(danaToken());
 				status = 'off';
 				toast.success($i18n.t('Phone notifications are off'));
 			}
@@ -95,7 +96,7 @@
 	const sendTest = async () => {
 		testing = true;
 		try {
-			const result = await sendPushTest(localStorage.token);
+			const result = await sendPushTest(danaToken());
 			if (result.no_device)
 				toast.error($i18n.t('No device is registered yet. Turn notifications on first.'));
 			else if (result.sent > 0 && result.failed === 0)
@@ -122,10 +123,10 @@
 
 	onMount(async () => {
 		try {
-			const config = await getPushConfig(localStorage.token);
+			const config = await getPushConfig(danaToken());
 			serverEnabled = !!config.enabled && !!config.public_key;
 			if (serverEnabled) {
-				status = await getStatus(localStorage.token, config);
+				status = await getStatus(danaToken(), config);
 				on = status === 'on';
 				await refreshLists();
 			}

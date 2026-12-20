@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -32,7 +33,7 @@
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 	let searchGeneration = 0;
 
-	const token = () => localStorage.token ?? '';
+	const token = () => danaToken();
 	const selectedCount = () => Object.keys(selected).length;
 	const fitsAttachmentSize = (file: GoogleDriveFile) =>
 		file.selectable && (maxSizeBytes === null || file.size === null || file.size <= maxSizeBytes);

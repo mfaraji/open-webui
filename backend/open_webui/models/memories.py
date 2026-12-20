@@ -166,13 +166,14 @@ class MemoriesTable:
             result = await db.execute(
                 select(Memory, User.name).outerjoin(User, User.id == Memory.user_id).filter(condition)
             )
-            return [
+            rows = [
                 MemoryUserResponse(
                     **MemoryModel.model_validate(memory).model_dump(),
                     user=UserIdNameResponse(id=memory.user_id, name=name) if name is not None else None,
                 )
                 for memory, name in result.all()
             ]
+            return dana_memory.filter_rows(rows)  # dana-hook: Chat never sees what the agent keeps private
 
     async def get_memory_by_id(self, id: str, db: AsyncSession | None = None) -> MemoryModel | None:
         async with get_async_db_context(db) as db:

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// The sidebar while the person is with their agent: the main conversation, the channels, and
 	// the agent's pages (Ongoing work, Tasks, Memory, Settings). No chat history and no New Chat:
 	// conversations made by Send to Dana or by workflow runs are reached from their source card or
@@ -103,7 +104,7 @@
 		if (saving) return;
 		saving = true;
 		try {
-			const made = await createChannel(localStorage.token, newName);
+			const made = await createChannel(danaToken(), newName);
 			adding = false;
 			newName = '';
 			await loadChannels();
@@ -136,7 +137,7 @@
 			return;
 		}
 		try {
-			await updateChannel(localStorage.token, channel.id, { name: value });
+			await updateChannel(danaToken(), channel.id, { name: value });
 			renaming = null;
 			await loadChannels();
 		} catch (error) {
@@ -152,7 +153,7 @@
 			return;
 		}
 		try {
-			await updateChannel(localStorage.token, channel.id, { archived: value });
+			await updateChannel(danaToken(), channel.id, { archived: value });
 			await loadChannels();
 			toast.success(
 				value
@@ -176,7 +177,7 @@
 		const channel = confirmDelete;
 		if (!channel) return;
 		try {
-			const result = await deleteChannel(localStorage.token, channel.id);
+			const result = await deleteChannel(danaToken(), channel.id);
 			await loadChannels();
 			toast.success(
 				result.workflows.length || result.tasks
