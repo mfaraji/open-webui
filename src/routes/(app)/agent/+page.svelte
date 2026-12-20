@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AgentLanding from '$dana/components/agent/AgentLanding.svelte';
+	import OverviewPage from '$dana/components/agent/OverviewPage.svelte';
 </script>
 
-<AgentLanding />
+<OverviewPage />

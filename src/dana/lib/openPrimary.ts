@@ -11,27 +11,29 @@ import { prefillComposer } from '$dana/lib/stores/composerPrefill';
  * `prefill` puts text in its composer; on phones the drawer is closed first.
  */
 export const openPrimaryConversation = async (
-	options: { prefill?: string; closeDrawer?: boolean; replaceState?: boolean } = {}
+	options: {
+		prefill?: string;
+		/** Send the prefilled text as the person's message instead of leaving it in the composer. */
+		send?: boolean;
+		closeDrawer?: boolean;
+		replaceState?: boolean;
+	} = {}
 ): Promise<string> => {
 	const { chat_id } = await ensurePrimaryChat(danaToken());
-	if (options.prefill) prefillComposer(chat_id, options.prefill);
+	if (options.prefill) prefillComposer(chat_id, options.prefill, options.send);
 	if (options.closeDrawer !== false && get(mobile)) showSidebar.set(false);
 	await goto(`/c/${chat_id}`, { replaceState: options.replaceState });
 	return chat_id;
 };
 
 /**
- * Switches to the agent: back to the last of its conversations or pages this session, else its main
- * conversation.
+ * Switches to the agent: back to the last of its conversations or pages this session, else its
+ * Overview (the landing page; the main conversation is one tap away).
  */
 export const openAgentExperience = async (): Promise<void> => {
 	const { experienceOptions } = await import('$dana/lib/stores/activeExperience');
-	const { agentTabTarget, lastAgentDestination } = await import('$dana/lib/stores/phoneNav');
-	const target = agentTabTarget(get(lastAgentDestination), get(experienceOptions));
-	if (!target) {
-		await openPrimaryConversation();
-		return;
-	}
+	const { agentEntryTarget, lastAgentDestination } = await import('$dana/lib/stores/phoneNav');
+	const target = agentEntryTarget(get(lastAgentDestination), get(experienceOptions));
 	if (get(mobile)) showSidebar.set(false);
 	await goto(target);
 };

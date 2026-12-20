@@ -15,6 +15,7 @@
 	import { agentViewName, type AgentView } from '$lib/components/chat/Messages/agentViews';
 	import { toolCallLabel } from '$lib/components/chat/Messages/builtinToolLabels';
 	import { researchGroupLabel } from '$dana/lib/researchTrace'; // dana-hook
+	import { humanToolName } from '$dana/lib/toolLabels'; // dana-hook
 	import { isToolResultError } from '$lib/components/chat/Messages/structuredOutput';
 
 	import { settings } from '$lib/stores';
@@ -278,7 +279,7 @@
 		);
 	$: toolNames = tokens
 		.filter((token) => token.attributes?.type === 'tool_calls')
-		.map((token) => (token.view ? agentViewName(token.view) : (token.attributes?.name ?? 'tool')));
+		.map((token) => (token.view ? agentViewName(token.view) : humanToolName(token.attributes?.name) || 'tool')); // dana-hook: no raw tool identifiers
 	// dana-hook: research reads as one line ("Search details"); the calls stay listed when opened
 	$: researchLabel =
 		!hasRejected && !hasError && pendingToolTokens.length === 0 && codeInterpreterCount === 0

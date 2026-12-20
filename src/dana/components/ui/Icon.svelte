@@ -72,6 +72,10 @@
 		handoff: '<path d="m15 4 5 5-5 5"/><path d="M20 9H10a6 6 0 0 0-6 6v5"/>',
 		pause: '<path d="M9 5v14M15 5v14"/>',
 		play: '<path d="M8 5.5v13l10.5-6.5Z"/>',
+		overview:
+			'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+		inbox:
+			'<path d="M4 13 6.5 5.6A2 2 0 0 1 8.4 4.2h7.2a2 2 0 0 1 1.9 1.4L20 13"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-4.5a2.5 2.5 0 0 1-5 0Z"/>',
 		hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
 		memory: brain,
 		'memory-off': `${brain}<path d="M4 4l16 16"/>`

@@ -304,11 +304,39 @@ async def run_views(automation_id: str, limit: int = 10) -> list[dict]:
     return await _run_views(runs)
 
 
+APPROVAL_RUNS_LOOKBACK = 20
+
+
+async def _approvals_waiting(rows) -> dict[str, list[str]]:
+    """Per workflow id, the ids of proposals still waiting for the person that one of its recent runs made
+    (a run's proposals live on the run's chat). A workflow with one is not "done", whatever its run says."""
+    from open_webui.models.automations import AutomationRuns
+    from open_webui.models.dana import DanaProposals
+
+    if not rows:
+        return {}
+    pending = await DanaProposals.get_by_user(rows[0].user_id, status='pending', limit=200)
+    by_chat: dict[str, list[str]] = {}
+    for proposal in pending:
+        if proposal.chat_id:
+            by_chat.setdefault(proposal.chat_id, []).append(proposal.id)
+    if not by_chat:
+        return {}
+    waiting: dict[str, list[str]] = {}
+    for row in rows:
+        runs = await AutomationRuns.get_by_automation(row.id, limit=APPROVAL_RUNS_LOOKBACK)
+        found = [pid for run in runs if run.chat_id for pid in by_chat.get(run.chat_id, [])]
+        if found:
+            waiting[row.id] = found
+    return waiting
+
+
 async def views(rows, tz: Optional[str] = None) -> list[dict]:
     from open_webui.models.automations import AutomationRuns
 
     from open_webui.models.dana import DanaWorkflowExecutions
 
+    awaiting = await _approvals_waiting(rows)
     latest = await AutomationRuns.get_latest_batch([row.id for row in rows])
     channel_names = await _channel_names(rows[0].user_id) if rows else {}
     running = {row.id: await DanaWorkflowExecutions.get_running(row.id) for row in rows}
@@ -335,6 +363,8 @@ async def views(rows, tz: Optional[str] = None) -> list[dict]:
                 'deliver': destination_of(row),
                 'deliver_text': DESTINATION_TEXT[destination_of(row)],
                 'running': bool(running.get(row.id)),
+                'approvals_waiting': len(awaiting.get(row.id, [])),
+                'approval_proposal_ids': awaiting.get(row.id, []),
                 'last_run': last_view,
                 'created_at': _seconds(row.created_at),
                 'updated_at': _seconds(row.updated_at),

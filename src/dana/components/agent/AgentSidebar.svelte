@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { danaToken } from '$dana/lib/auth';
-	// The sidebar while the person is with their agent: the main conversation, the channels, and
-	// the agent's pages (Ongoing work, Tasks, Memory, Settings). No chat history and no New Chat:
+	// The sidebar while the person is with their agent: Overview, the Conversation, Needs attention,
+	// Ongoing work and Tasks, then Channels, then Memory and Settings. No chat history and no New Chat:
 	// conversations made by Send to Dana or by workflow runs are reached from their source card or
 	// result, not listed here. "Chat" goes back to regular Chat.
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
@@ -21,7 +21,11 @@
 		updateChannel,
 		type DanaChannel
 	} from '$dana/lib/apis/dana';
-	import { agentPages } from '$dana/lib/agentPages';
+	import { agentOperations, agentOverview, agentSecondaryPages, isOnPage } from '$dana/lib/agentPages';
+	import { badgeText } from '$dana/lib/attention';
+	import { attentionCount, watchAttention } from '$dana/lib/stores/attention';
+	import { getActiveLocale } from '$dana/lib/i18n/locale';
+	import { localizeDigits } from '$dana/lib/utils/digits';
 	import { openPrimaryConversation } from '$dana/lib/openPrimary';
 	import { danaAgent, displayAgentName, openChatIsDana } from '$dana/lib/stores/agent';
 	import {
@@ -39,8 +43,9 @@
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
 	$: tr = (key: string, options?: Record<string, unknown>) => $i18n.t(key, options) as string;
+	$: lang = $i18n ? getActiveLocale() : 'en-US';
+	$: waiting = $attentionCount.total;
 	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
-	$: initial = Array.from(name.trim())[0] ?? '';
 	$: path = $page.url.pathname;
 	$: primaryId = $danaAgent?.primary_chat_id ?? null;
 	$: mainActive = !!primaryId && path === `/c/${primaryId}`;
@@ -210,11 +215,20 @@
 		stopWatching();
 		stopWatching = watchChannels($socket, undefined, followChanges);
 	}
+	// The count beside Needs attention follows the server's changes while the sidebar is open.
+	let stopAttention = () => {};
+	$: {
+		stopAttention();
+		stopAttention = watchAttention($socket);
+	}
 	onMount(() => {
 		void loadChannels();
 		return onSocketRestored(() => void loadChannels());
 	});
-	onDestroy(() => stopWatching());
+	onDestroy(() => {
+		stopWatching();
+		stopAttention();
+	});
 
 	const rowClass = (current: boolean) =>
 		`group flex min-w-0 grow items-center gap-2 rounded-lg px-2.5 py-1.5 text-start transition pointer-coarse:min-h-11 focus-ring ${
@@ -234,29 +248,58 @@
 		<Destinations mode="agent" agentAvailable />
 	</div>
 
-	<div class="flex flex-col gap-0.5">
+	<div class="flex flex-col gap-0.5" role="group" aria-label={tr('Assistant')}>
+		<a
+			href={agentOverview.href}
+			draggable="false"
+			id="dana-overview-link"
+			class={rowClass(isOnPage(path, agentOverview.href))}
+			aria-current={isOnPage(path, agentOverview.href) ? 'page' : undefined}
+			on:click={closeDrawer}
+		>
+			<span class="flex size-4 shrink-0 items-center justify-center"
+				><Icon name={agentOverview.icon} size={16} strokeWidth={1.5} /></span
+			>
+			<span class="truncate text-[0.8125rem] leading-5">{tr(agentOverview.label)}</span>
+		</a>
 		<a
 			href={primaryId ? `/c/${primaryId}` : '/agent'}
 			draggable="false"
 			id="dana-main-conversation"
-			class="{rowClass(mainActive)} font-medium"
+			class={rowClass(mainActive)}
 			aria-current={mainActive ? 'page' : undefined}
 			aria-busy={opening}
 			on:click={openMain}
 		>
-			<span
-				class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--dana-accent) text-xs font-semibold text-(--dana-on-accent)"
-				aria-hidden="true"
-			>
-				{#if opening}<Spinner className="size-3.5" />{:else if initial}<bdi dir="auto"
-						>{initial}</bdi
-					>{:else}<Icon name="sparkle" size={14} strokeWidth={1.75} />{/if}
+			<span class="flex size-4 shrink-0 items-center justify-center">
+				{#if opening}<Spinner className="size-3.5" />{:else}<Icon name="sparkle" size={16} strokeWidth={1.5} />{/if}
 			</span>
-			<span class="flex min-w-0 flex-col">
-				<span class="truncate text-sm leading-5">{tr('Main conversation')}</span>
-				<bdi dir="auto" class="truncate text-xs font-normal leading-4 text-muted">{name}</bdi>
-			</span>
+			<span class="truncate text-[0.8125rem] leading-5">{tr('Conversation')}</span>
 		</a>
+		{#each agentOperations as item (item.href)}
+			{@const current = isOnPage(path, item.href)}
+			<a
+				href={item.href}
+				draggable="false"
+				class={rowClass(current)}
+				aria-current={current ? 'page' : undefined}
+				on:click={closeDrawer}
+			>
+				<span class="flex size-4 shrink-0 items-center justify-center"
+					><Icon name={item.icon} size={16} strokeWidth={1.5} /></span
+				>
+				<span class="truncate text-[0.8125rem] leading-5">{tr(item.label)}</span>
+				{#if item.href === '/agent/attention' && waiting > 0}
+					<span
+						class="ms-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-(--dana-accent) px-1.5 text-[0.6875rem] font-semibold leading-5 text-(--dana-on-accent)"
+						data-attention-count={waiting}
+						role="status"
+						aria-label={tr('{{n}} items need your attention', { n: localizeDigits(waiting, lang) })}
+						><bdi>{localizeDigits(badgeText(waiting), lang)}</bdi></span
+					>
+				{/if}
+			</a>
+		{/each}
 	</div>
 
 	<section aria-labelledby="dana-channels-heading" class="flex flex-col gap-0.5">
@@ -472,8 +515,8 @@
 	</section>
 
 	<div class="flex flex-col gap-0.5 border-t border-[var(--dana-border)] pt-2" role="group">
-		{#each agentPages as item (item.href)}
-			{@const current = path === item.href || path.startsWith(`${item.href}/`)}
+		{#each agentSecondaryPages as item (item.href)}
+			{@const current = isOnPage(path, item.href)}
 			<a
 				href={item.href}
 				draggable="false"

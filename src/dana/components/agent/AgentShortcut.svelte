@@ -10,7 +10,7 @@
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import { openAgentExperience } from '$dana/lib/openPrimary';
 	import { activeExperience, experienceOptions } from '$dana/lib/stores/activeExperience';
-	import { agentTabTarget, lastAgentDestination } from '$dana/lib/stores/phoneNav';
+	import { agentEntryTarget, lastAgentDestination } from '$dana/lib/stores/phoneNav';
 	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
@@ -19,10 +19,9 @@
 
 	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: initial = Array.from(name.trim())[0] ?? '';
-	$: primaryId = $danaAgent?.primary_chat_id ?? null;
 	$: active = $activeExperience === 'agent';
 	// Back to where the agent was left this session, else its main conversation.
-	$: href = agentTabTarget($lastAgentDestination, $experienceOptions) ?? (primaryId ? `/c/${primaryId}` : '/agent');
+	$: href = agentEntryTarget($lastAgentDestination, $experienceOptions);
 
 	const open = async (event: MouseEvent) => {
 		// Modified clicks keep the link's own behaviour (new tab).

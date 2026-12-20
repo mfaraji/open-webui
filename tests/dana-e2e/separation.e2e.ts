@@ -41,7 +41,9 @@ const expectAgentSidebarOnly = async (page: Page) => {
 	const nav = agentNav(page);
 	await expect(nav).toBeVisible();
 	for (const name of [
-		'Main conversation',
+		'Overview',
+		'Conversation',
+		'Needs attention',
 		'Fitness',
 		'Ongoing work',
 		'Tasks',
@@ -67,18 +69,18 @@ test.describe('desktop: two experiences', () => {
 		await expect(page.locator('a#sidebar-new-chat-button')).toBeVisible();
 		await expect(page.locator('#sidebar-search-button')).toBeVisible();
 		await expect(agentNav(page)).toHaveCount(0);
-		for (const name of ['Main conversation', 'Fitness'])
+		for (const name of ['Conversation', 'Fitness'])
 			await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 
 		await page.locator('#dana-agent-shortcut a').click();
-		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
+		await expect(page).toHaveURL(/\/agent$/);
 		await expectAgentSidebarOnly(page);
 
 		// Every agent place keeps the agent's sidebar: channels and pages alike.
 		await agentNav(page).getByRole('link', { name: 'Fitness' }).click();
 		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
 		await expectAgentSidebarOnly(page);
-		for (const href of ['/agent/work', '/tasks', '/agent/memory', '/agent/settings']) {
+		for (const href of ['/agent/attention', '/agent/work', '/tasks', '/agent/memory', '/agent/settings']) {
 			await agentNav(page).locator(`a[href="${href}"]`).click();
 			await expect(page).toHaveURL(new RegExp(`${href}$`));
 			await expectAgentSidebarOnly(page);
@@ -98,10 +100,12 @@ test.describe('desktop: two experiences', () => {
 			.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
 		expect(labels).toEqual([
 			'Chat',
-			'Main conversation',
-			'Channels',
+			'Overview',
+			'Conversation',
+			'Needs attention',
 			'Ongoing work',
 			'Tasks',
+			'Channels',
 			'Memory',
 			'Settings'
 		]);
@@ -130,8 +134,10 @@ test.describe('desktop: two experiences', () => {
 	test('switching returns to the last place in each experience', async ({ page }) => {
 		await open(page, `/c/${REGULAR}`);
 		await expect(page.getByText('Try Isfahan in May.')).toBeVisible();
-		// The first switch opens the main conversation.
+		// The first switch opens Overview.
 		await page.locator('#dana-agent-shortcut a').click();
+		await expect(page).toHaveURL(/\/agent$/);
+		await page.locator('#dana-main-conversation').click();
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
 		await agentNav(page).getByRole('link', { name: 'Fitness' }).click();
 		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));

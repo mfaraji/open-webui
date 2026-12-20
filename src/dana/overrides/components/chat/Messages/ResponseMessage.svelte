@@ -88,7 +88,7 @@
 	import DelegationCards from '$dana/components/chat/DelegationCards.svelte';
 	import WorkflowResultCard from '$dana/components/chat/WorkflowResultCard.svelte';
 	import ProposalCard from '$dana/components/chat/ProposalCard.svelte';
-	import { handoffNoteOf, workflowResultOf } from '$dana/lib/agentWork';
+	import { handoffNoteOf, resultPreview, workflowResultOf } from '$dana/lib/agentWork';
 	import HandoffNoteCard from '$dana/components/chat/HandoffNoteCard.svelte';
 	import { canSendToDana } from '$dana/lib/chat/handoff';
 	import { delegations, requestSendToDana } from '$dana/lib/stores/delegations';
@@ -229,6 +229,10 @@
 	export let onToolCallResolved: Function = () => {};
 
 	export let isLastMessage = true;
+	// A workflow's result card folds its text; the newest message starts open, older ones closed.
+	let danaResultChoice: boolean | undefined = undefined;
+	$: danaResult = workflowResultOf(message);
+	$: danaResultOpen = danaResultChoice ?? (isLastMessage || danaResult?.status === 'error');
 	export let readOnly = false;
 	export let writeAccess = false;
 	export let allowDelete = true;
@@ -996,10 +1000,12 @@
 						{/if}
 
 						{#if !edit}
-							{@const workflowResult = workflowResultOf(message)}
-							{#if workflowResult}<WorkflowResultCard
-									result={workflowResult}
+							{#if danaResult}<WorkflowResultCard
+									result={danaResult}
 									timestamp={message.timestamp}
+									expanded={danaResultOpen}
+									on:toggle={() => (danaResultChoice = !danaResultOpen)}
+									preview={resultPreview(message.content)}
 								/>{/if}
 							{@const handoffNote = handoffNoteOf(message)}
 							{#if handoffNote}<HandoffNoteCard note={handoffNote} />{/if}
@@ -1011,7 +1017,7 @@
 
 						<div
 							bind:this={contentContainerElement}
-							class="w-full flex flex-col relative {edit ? 'hidden' : ''}"
+							class="w-full flex flex-col relative {edit || (danaResult && !danaResultOpen) ? 'hidden' : ''}"
 							id="response-content-container"
 						>
 							{#if message.error !== true}

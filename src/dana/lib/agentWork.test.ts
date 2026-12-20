@@ -4,11 +4,13 @@ import type { AgentWorkflow } from '$dana/lib/apis/dana';
 import {
 	countByStatus,
 	deliveryState,
+	executionStatus,
 	filterWorkflows,
 	formatClock,
 	formatDay,
 	formatWhen,
 	replaceWorkflow,
+	resultPreview,
 	scheduleText,
 	secondsToDate,
 	workflowResultOf,
@@ -198,5 +200,45 @@ describe('workflowResultOf', () => {
 			status: 'success',
 			error: null
 		});
+	});
+});
+
+describe('executionStatus', () => {
+	const ok = { id: 'r', status: 'success' as const, error: null, chat_id: null, created_at: 1, summary: '', delivery: null };
+	it('is scheduled for an active workflow with a next run', () => {
+		expect(executionStatus(wf({ next_run_at: 100 }))).toBe('scheduled');
+		expect(executionStatus(wf({ next_run_at: 100, last_run: ok }))).toBe('scheduled');
+	});
+	it('is running while a run is going', () => {
+		expect(executionStatus(wf({ running: true, next_run_at: 100 }))).toBe('running');
+	});
+	it('is completed when the last run succeeded and nothing is scheduled', () => {
+		expect(executionStatus(wf({ status: 'ended', last_run: ok }))).toBe('completed');
+		expect(executionStatus(wf({ status: 'paused', next_run_at: null, last_run: ok }))).toBe('completed');
+	});
+	it('is failed after a failed run', () => {
+		expect(executionStatus(wf({ failing: true, next_run_at: 100 }))).toBe('failed');
+	});
+	it('never looks completed or scheduled while an approval waits', () => {
+		expect(executionStatus(wf({ status: 'ended', last_run: ok, approvals_waiting: 1 }))).toBe('awaiting_approval');
+		expect(executionStatus(wf({ next_run_at: 100, last_run: ok, approvals_waiting: 2, running: true }))).toBe('awaiting_approval');
+	});
+	it('says nothing for a workflow that never ran and is not scheduled', () => {
+		expect(executionStatus(wf({}))).toBeNull();
+		expect(executionStatus(wf({ status: 'paused' }))).toBeNull();
+	});
+});
+
+describe('resultPreview', () => {
+	it('takes the first line with words and drops markdown marks', () => {
+		expect(resultPreview('\n## **Morning** digest\n\nRain in Tehran')).toBe('Morning digest');
+		expect(resultPreview('- [Read more](https://x.test) today')).toBe('Read more today');
+		expect(resultPreview('---\n\nباران در تهران')).toBe('باران در تهران');
+	});
+	it('cuts long lines and handles nothing', () => {
+		expect(resultPreview('a'.repeat(300), 20)).toBe(`${'a'.repeat(19)}…`);
+		expect(resultPreview('')).toBe('');
+		expect(resultPreview(undefined)).toBe('');
+		expect(resultPreview('***\n---')).toBe('');
 	});
 });

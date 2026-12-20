@@ -18,7 +18,7 @@
 	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import { experienceOptions } from '$dana/lib/stores/activeExperience';
 	import {
-		agentTabTarget,
+		agentEntryTarget,
 		chatTabTarget,
 		lastAgentDestination,
 		lastRegularChat
@@ -38,9 +38,7 @@
 	// Chat's entry returns to the conversation last read in it.
 	$: chatHref = chatTabTarget('agent', $lastRegularChat);
 	$: inAgent = mode === 'agent';
-	$: primaryId = $danaAgent?.primary_chat_id ?? null;
-	$: agentHref =
-		agentTabTarget($lastAgentDestination, $experienceOptions) ?? (primaryId ? `/c/${primaryId}` : '/agent');
+	$: agentHref = agentEntryTarget($lastAgentDestination, $experienceOptions);
 
 	const railButton = (current: boolean) =>
 		`flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition ${

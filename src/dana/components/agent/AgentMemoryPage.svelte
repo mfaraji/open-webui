@@ -28,6 +28,8 @@
 		countByVisibility,
 		filterAfterKey,
 		filterMemories,
+		groupByVisibility,
+		memorySource,
 		otherVisibility,
 		visibilityOf,
 		type MemoryFilter,
@@ -65,6 +67,7 @@
 	$: name = $danaAgentName || displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: counts = countByVisibility(rows);
 	$: shown = filterMemories(rows, filter, query);
+	$: groups = groupByVisibility(shown, filter);
 	$: tabs = [
 		{ id: 'all' as MemoryFilter, label: $i18n.t('All') as string },
 		{ id: 'shared' as MemoryFilter, label: $i18n.t('memory.visibility.shared') as string },
@@ -429,6 +432,9 @@
 					>
 						<span class="text-muted"><Icon name="memory" size={28} strokeWidth={1.5} /></span>
 						<p class="text-sm font-medium">{$i18n.t('Nothing remembered yet')}</p>
+						<p class="max-w-sm text-xs leading-5 text-muted" dir="auto">
+							{$i18n.t('{{name}} learns your preferences as you work together. Say “remember that…” in a conversation, or add a memory yourself. {{name}} may also notice lasting preferences on its own. You can edit or delete anything here.', { name })}
+						</p>
 						<button type="button" class={primaryButtonClass} disabled={asking} on:click={askAgent}>
 							{#if asking}<Spinner className="size-4" />{:else}<Icon
 									name="sparkle"
@@ -441,9 +447,24 @@
 				{:else if shown.length === 0}
 					<p class="px-1 py-6 text-center text-sm text-muted">{$i18n.t('No results found')}</p>
 				{:else}
-					<div id="dana-memory-list" role="tabpanel" aria-labelledby="dana-memory-tab-{filter}">
+					<div id="dana-memory-list" role="tabpanel" aria-labelledby="dana-memory-tab-{filter}" class="flex flex-col gap-5">
+						{#each groups as group (group.id)}
+						<section class="flex flex-col gap-2" aria-labelledby="dana-memory-group-{group.id}" data-memory-group={group.id}>
+							<div class="px-1">
+								<h2 id="dana-memory-group-{group.id}" class="text-xs font-semibold text-muted">
+									{group.id === 'shared'
+										? $i18n.t('Shared with Chat')
+										: $i18n.t('Only {{name}}', { name })}
+									<bdi>{num(group.rows.length)}</bdi>
+								</h2>
+								<p class="text-xs leading-5 text-muted" dir="auto">
+									{group.id === 'shared'
+										? $i18n.t('Chat can use these too.')
+										: $i18n.t('Kept with {{name}}; Chat does not see these.', { name })}
+								</p>
+							</div>
 						<ul class="flex flex-col gap-2">
-							{#each shown as row (row.id)}
+							{#each group.rows as row (row.id)}
 								{@const visibility = visibilityOf(row)}
 								<li
 									class="flex flex-col gap-2 rounded-2xl border border-border bg-surface px-4 py-3"
@@ -511,7 +532,18 @@
 													? $i18n.t('memory.type.context')
 													: $i18n.t('memory.type.user')}</span
 											>
-											<span class="text-xs text-muted"><bdi>{when(row.updated_at)}</bdi></span>
+											{#if memorySource(row.created_by)}
+												<span class="text-xs text-muted" data-memory-source={memorySource(row.created_by)}
+													>{memorySource(row.created_by) === 'manual'
+														? $i18n.t('Added by you')
+														: memorySource(row.created_by) === 'conversation'
+															? $i18n.t('Remembered in a conversation')
+															: $i18n.t('Noticed by {{name}}', { name })}</span
+												>
+											{/if}
+											<span class="text-xs text-muted"
+												>{$i18n.t('Updated {{date}}', { date: when(row.updated_at) })}</span
+											>
 											<span class="ms-auto flex gap-2">
 												<button
 													type="button"
@@ -535,6 +567,8 @@
 								</li>
 							{/each}
 						</ul>
+						</section>
+						{/each}
 					</div>
 				{/if}
 			{/if}

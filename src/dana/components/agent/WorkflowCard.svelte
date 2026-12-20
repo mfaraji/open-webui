@@ -8,14 +8,15 @@
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
+	import { localizeDigits } from '$dana/lib/utils/digits';
 	import { listWorkflowRuns, type AgentWorkflow, type WorkflowRun } from '$dana/lib/apis/dana';
 	import {
 		deliveryState,
+		executionStatus,
 		formatWhen,
 		scheduleText,
 		secondsToDate,
-		workflowState,
-		type WorkState
+		type ExecutionStatus
 	} from '$dana/lib/agentWork';
 
 	export let workflow: AgentWorkflow;
@@ -37,7 +38,9 @@
 	let recentFor = '';
 
 	$: tr = (key: string, options?: Record<string, unknown>) => $i18n.t(key, options) as string;
-	$: state = workflowState(workflow);
+	$: lifecycle = workflow.status;
+	$: execution = executionStatus(workflow);
+	$: waitingApprovals = workflow.approvals_waiting ?? 0;
 	$: schedule = scheduleText(workflow.schedule, lang, tr);
 	$: next = secondsToDate(workflow.next_run_at);
 	$: ended = workflow.status === 'ended';
@@ -63,11 +66,21 @@
 		void loadRecent();
 	}
 
-	const STATE_LABEL: Record<WorkState, string> = {
-		active: 'Active',
-		paused: 'Paused',
-		ended: 'Ended',
-		failing: 'Failing'
+	// Lifecycle (is it on at all) and execution (what its latest cycle is doing) are shown apart.
+	const LIFECYCLE_LABEL = { active: 'Active', paused: 'Paused', ended: 'Ended' } as const;
+	const EXECUTION_LABEL: Record<ExecutionStatus, string> = {
+		scheduled: 'Scheduled',
+		running: 'Running now',
+		completed: 'Completed',
+		awaiting_approval: 'Awaiting approval',
+		failed: 'Failed'
+	};
+	const EXECUTION_TONE: Record<ExecutionStatus, string> = {
+		scheduled: 'text-muted',
+		running: 'text-content',
+		completed: 'text-(--dana-success)',
+		awaiting_approval: 'text-(--dana-accent)',
+		failed: 'text-danger'
 	};
 	const DESTINATION_LABEL: Record<string, string> = {
 		conversation: 'Card in the conversation and a notification',
@@ -75,13 +88,6 @@
 		origin: 'Card where it was set up and a notification',
 		notification: 'Notification only'
 	};
-	const STATE_TONE: Record<WorkState, string> = {
-		active: 'text-(--dana-success)',
-		paused: 'text-muted',
-		ended: 'text-muted',
-		failing: 'text-danger'
-	};
-
 	const buttonClass =
 		'inline-flex min-h-9 pointer-coarse:min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] dark:hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-60';
 </script>
@@ -89,7 +95,8 @@
 <li
 	class="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-3"
 	data-workflow-id={workflow.id}
-	data-state={state}
+	data-lifecycle={lifecycle}
+	data-execution={execution ?? 'none'}
 >
 	<div class="flex items-start justify-between gap-3">
 		<div class="min-w-0">
@@ -99,11 +106,16 @@
 			{/if}
 		</div>
 		<span class="flex shrink-0 flex-col items-end gap-1">
-			<span class="rounded-full border border-border px-2 py-0.5 text-xs font-medium {STATE_TONE[state]}"
-				>{$i18n.t(STATE_LABEL[state])}</span
+			<span
+				class="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted"
+				data-lifecycle-badge>{$i18n.t(LIFECYCLE_LABEL[lifecycle])}</span
 			>
-			{#if workflow.running}
-				<span class="rounded-full bg-elevated px-2 py-0.5 text-xs text-muted" data-running>{$i18n.t('Running now')}</span>
+			{#if execution}
+				<span
+					class="rounded-full bg-elevated px-2 py-0.5 text-xs font-medium {EXECUTION_TONE[execution]}"
+					data-execution-badge={execution}
+					data-running={execution === 'running' ? '' : undefined}>{$i18n.t(EXECUTION_LABEL[execution])}</span
+				>
 			{/if}
 		</span>
 	</div>
@@ -120,7 +132,7 @@
 						href={`/c/${workflow.channel.chat_id}`}
 						class="text-content underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus)"
 						><bdi dir="auto"># {workflow.channel.name}</bdi></a
-					>{:else}{$i18n.t('Main conversation')}{/if}
+					>{:else}{$i18n.t('Conversation')}{/if}
 			</dd>
 		</div>
 		{#if workflow.deliver}
@@ -145,6 +157,25 @@
 		{/if}
 	</dl>
 
+	{#if waitingApprovals > 0}
+		<a
+			href={`/agent/attention?proposal=${encodeURIComponent(workflow.approval_proposal_ids?.[0] ?? '')}`}
+			class="flex items-center justify-between gap-2 rounded-xl bg-(--dana-accent-soft) px-3 py-2 text-xs font-medium text-(--dana-accent) focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-11"
+			data-awaiting-approval
+		>
+			<span dir="auto"
+				>{waitingApprovals === 1
+					? $i18n.t('1 action is waiting for your approval')
+					: $i18n.t('{{n}} actions are waiting for your approval', {
+							n: localizeDigits(waitingApprovals, lang)
+						})}</span
+			>
+			<span class="inline-flex items-center gap-1"
+				>{$i18n.t('Review')}<Icon name="chevron-right" size={14} strokeWidth={2} directional /></span
+			>
+		</a>
+	{/if}
+
 	{#if runs.length}
 		<section class="flex flex-col gap-2" aria-label={$i18n.t('Recent results')}>
 			<ul class="flex flex-col gap-2">
@@ -153,7 +184,7 @@
 					<li class="flex flex-col gap-1 rounded-xl bg-elevated px-3 py-2 text-xs" data-run-id={run.id}>
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
 							<span class="font-medium {run.status === 'error' ? 'text-danger' : 'text-(--dana-success)'}"
-								>{run.status === 'error' ? $i18n.t('Failed') : $i18n.t('Done')}</span
+								>{run.status === 'error' ? $i18n.t('Run failed') : $i18n.t('Run finished')}</span
 							>
 							<time class="text-muted"><bdi>{formatWhen(secondsToDate(run.created_at), lang)}</bdi></time>
 							{#if delivered === 'delivered'}

@@ -32,6 +32,7 @@
 	import { machines, settings } from '$lib/stores';
 	import ProposalCard from '$dana/components/chat/ProposalCard.svelte'; // dana-hook
 	import { PROPOSAL_TOOL_NAME, parseProposalId } from '$dana/lib/proposalFormat'; // dana-hook
+	import { humanToolName } from '$dana/lib/toolLabels'; // dana-hook
 	import { resolveMachineTarget, type MachineProcessOutput } from '$lib/apis/machines';
 	import { readTerminalStream } from '$lib/apis/machines/socket';
 	import { getChatContext } from '$lib/components/chat/context';
@@ -209,7 +210,7 @@
 	$: isActive = isPreparing || isExecuting || liveRunning;
 	$: status = attributes?.status;
 	$: isError = status === 'failed' || (isDone && isToolResultError(result));
-	$: toolName = view ? agentViewName(view) : attributes.name;
+	$: toolName = view ? agentViewName(view) : humanToolName(attributes.name); // dana-hook: no raw tool identifiers
 	$: danaProposalId = // dana-hook: approval card for propose_actions; an error result keeps the plain display
 		isDone && !isError && attributes?.name === PROPOSAL_TOOL_NAME ? parseProposalId(result) : null;
 	// Literal keys so the i18n parser picks them up.
@@ -294,7 +295,7 @@
 		<!-- Embed Mode: Show iframes without collapsible behavior -->
 		<div class="py-1 w-full cursor-pointer">
 			<div class="w-full text-xs text-base-500">
-				{attributes.name}
+				{humanToolName(attributes.name)} <!-- dana-hook -->
 			</div>
 			{#each embeds as embed, idx}
 				<div class="my-2" id={`${componentId}-tool-call-embed-${idx}`}>

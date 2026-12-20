@@ -784,3 +784,36 @@ def test_an_approval_cut_off_by_a_restart_is_settled_not_left_spinning(monkeypat
         assert await dana_actions.settle_stale() == 0  # once only
 
     run(go())
+
+
+# 5. A workflow with an approval waiting is not "done"
+
+
+def test_workflow_view_reports_approvals_waiting_from_its_runs():
+    async def go():
+        user = await new_user()
+        made = await make_workflow(user)
+        other = await make_workflow(user, name='Other', objective='Something else')
+        chat = await run_chat_for(user, 'Drafted a message')
+        await AutomationRuns.insert(made['id'], 'success', chat_id=chat.id)
+        proposal = await dana_actions.create_integration_proposal(
+            user.id,
+            None,
+            server_id='telegram-mcp',
+            server_name='Telegram',
+            tool='send_message',
+            arguments={'chat': 'me', 'text': 'Hi'},
+            workflow_name='Morning digest',
+            chat_id=chat.id,
+        )
+        rows = [await Automations.get_by_id(made['id']), await Automations.get_by_id(other['id'])]
+        views = {view['id']: view for view in await dana_workflows.views(rows)}
+        assert views[made['id']]['approvals_waiting'] == 1
+        assert views[made['id']]['approval_proposal_ids'] == [proposal.id]
+        assert views[made['id']]['last_run']['status'] == 'success'
+        assert views[other['id']]['approvals_waiting'] == 0
+        await dana_actions.reject_proposal(user.id, proposal.id)
+        again = (await dana_workflows.views(rows[:1]))[0]
+        assert again['approvals_waiting'] == 0 and again['approval_proposal_ids'] == []
+
+    run(go())

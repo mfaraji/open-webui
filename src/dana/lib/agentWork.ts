@@ -14,6 +14,24 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export const workflowState = (item: Pick<AgentWorkflow, 'status' | 'failing'>): WorkState =>
 	item.status === 'ended' ? 'ended' : item.status === 'paused' ? 'paused' : item.failing ? 'failing' : 'active';
 
+/**
+ * What the latest cycle of a workflow is doing, apart from its lifecycle (active / paused / ended):
+ * an approval still waiting wins over everything, so a workflow never looks finished while something
+ * it asked for is undecided. Null when there is nothing to say yet (never ran, nothing scheduled).
+ */
+export type ExecutionStatus = 'scheduled' | 'running' | 'completed' | 'awaiting_approval' | 'failed';
+
+export const executionStatus = (
+	item: Pick<AgentWorkflow, 'status' | 'failing' | 'running' | 'approvals_waiting' | 'next_run_at' | 'last_run'>
+): ExecutionStatus | null => {
+	if ((item.approvals_waiting ?? 0) > 0) return 'awaiting_approval';
+	if (item.running) return 'running';
+	if (item.failing || item.last_run?.status === 'error') return 'failed';
+	if (item.status === 'active' && item.next_run_at) return 'scheduled';
+	if (item.last_run?.status === 'success') return 'completed';
+	return null;
+};
+
 /** The list for a filter segment: Active includes the failing ones. */
 export const filterWorkflows = (items: AgentWorkflow[], filter: WorkflowFilter): AgentWorkflow[] =>
 	filter === 'all' ? items : items.filter((item) => item.status === filter);
@@ -217,4 +235,25 @@ export const handoffNoteOf = (message: unknown): HandoffNote | null => {
 		instruction: String(raw.instruction ?? ''),
 		status: String(raw.status ?? '')
 	};
+};
+
+/**
+ * One line of a result message for its collapsed card: the first line with words, without
+ * markdown marks, cut at `max` characters. Empty when there is nothing to show.
+ */
+export const resultPreview = (content: unknown, max = 160): string => {
+	if (typeof content !== 'string') return '';
+	const line = content
+		.split(/\r?\n/)
+		.map((text) =>
+			text
+				.replace(/^\s{0,3}(#{1,6}|[-*+>]|\d+[.)])\s+/, '')
+				.replace(/[*_`~]+/g, '')
+				.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+				.trim()
+		)
+		.find((text) => /[\p{L}\p{N}]/u.test(text));
+	if (!line) return '';
+	const chars = Array.from(line);
+	return chars.length > max ? `${chars.slice(0, max - 1).join('').trimEnd()}…` : line;
 };

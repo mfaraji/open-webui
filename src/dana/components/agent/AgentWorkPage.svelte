@@ -51,6 +51,7 @@
 	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: counts = countByStatus(items);
 	$: shown = filterWorkflows(items, segment);
+	$: awaitingCount = items.filter((item) => (item.approvals_waiting ?? 0) > 0).length;
 
 	const message = (error: unknown) =>
 		typeof error === 'string' ? error : error instanceof Error ? error.message : String(error);
@@ -192,11 +193,23 @@
 					<p class="text-sm font-medium">{$i18n.t('Your agent is not available')}</p>
 				</div>
 			{:else}
-				<p class="px-1 text-xs leading-5 text-muted">
-					{$i18n.t('Work {{name}} does for you on a schedule. To add or change something, tell {{name}}.', {
-						name
-					})}
-				</p>
+				<div class="flex flex-wrap items-center justify-between gap-3 px-1">
+					<p class="min-w-0 max-w-md text-xs leading-5 text-muted">
+						{$i18n.t('Work {{name}} does for you on a schedule. To add or change something, tell {{name}}.', {
+							name
+						})}
+					</p>
+					<button
+						type="button"
+						id="dana-delegate-work"
+						class="inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 rounded-xl bg-(--dana-primary) px-4 text-sm font-medium text-(--dana-on-primary) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-60"
+						disabled={asking}
+						on:click={() => openAgent()}
+					>
+						{#if asking}<Spinner className="size-4" />{:else}<Icon name="plus" size={16} strokeWidth={2} />{/if}
+						{$i18n.t('Delegate work')}
+					</button>
+				</div>
 
 				<div
 					class="flex gap-0.5 rounded-xl border border-border bg-elevated p-0.5"
@@ -218,6 +231,23 @@
 						</button>
 					{/each}
 				</div>
+
+				{#if awaitingCount > 0}
+					<a
+						href="/agent/attention"
+						class="flex items-center justify-between gap-2 rounded-xl bg-(--dana-accent-soft) px-3 py-2 text-xs font-medium text-(--dana-accent) pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-(--dana-focus)"
+						data-awaiting-summary
+					>
+						<span dir="auto"
+							>{$i18n.t('{{n}} workflows are waiting for your approval', {
+								n: localizeDigits(awaitingCount, lang)
+							})}</span
+						>
+						<span class="inline-flex items-center gap-1"
+							>{$i18n.t('Review')}<Icon name="chevron-right" size={14} strokeWidth={2} directional /></span
+						>
+					</a>
+				{/if}
 
 				{#if !loaded}
 					<div class="flex justify-center py-10 text-muted" role="status">

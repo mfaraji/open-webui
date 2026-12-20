@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 
-import { composerPrefill, prefillComposer, takeComposerPrefill } from '$dana/lib/stores/composerPrefill';
+import {
+	composerPrefill,
+	prefillComposer,
+	takeComposerPrefill,
+	takeComposerRequest
+} from '$dana/lib/stores/composerPrefill';
 
 afterEach(() => composerPrefill.set(null));
 
@@ -19,5 +24,13 @@ describe('composer prefill', () => {
 		expect(takeComposerPrefill('')).toBeNull();
 		expect(takeComposerPrefill(null)).toBeNull();
 		expect(takeComposerPrefill('p1')).toBe('x');
+	});
+
+	it('says whether the text is to be sent, and only when asked', () => {
+		prefillComposer('p1', 'Plan my week');
+		expect(takeComposerRequest('p1')).toEqual({ text: 'Plan my week', send: false });
+		prefillComposer('p1', 'Plan my week', true);
+		expect(takeComposerRequest('p1')).toEqual({ text: 'Plan my week', send: true });
+		expect(takeComposerRequest('p1')).toBeNull();
 	});
 });

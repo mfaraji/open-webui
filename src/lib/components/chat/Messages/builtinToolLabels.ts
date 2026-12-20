@@ -3,6 +3,7 @@
 // A manage_ tool has a label per method; its plain one shows until the method is known.
 
 import { researchLabels } from '$dana/lib/researchTrace'; // dana-hook
+import { danaToolLabels } from '$dana/lib/toolLabels'; // dana-hook
 import { isMachineRef } from '$lib/utils/machines';
 
 type Translate = (key: string) => string;
@@ -295,9 +296,10 @@ export function toolCallLabel(
 	const name = attributes?.name ?? '';
 	const toolId = attributes?.tool_id;
 	const fixed =
-		toolId === `builtin:${name}` || (MACHINE_TOOLS.includes(name) && isMachineRef(toolId))
+		(toolId === `builtin:${name}` || (MACHINE_TOOLS.includes(name) && isMachineRef(toolId))
 			? (labels(t, `${name}.${attributes?.method}`) ?? labels(t, name))
-			: researchLabels(t, name); // dana-hook: MCP web search, page and clock tools read as what they did
+			: researchLabels(t, name)) ?? // dana-hook: MCP web search, page and clock tools read as what they did
+		danaToolLabels(t, name); // dana-hook: the assistant's own tools (proposals, workflows, channels)
 	return (
 		(failed && fixed?.[2]) ||
 		(done ? attributes?.display_label : attributes?.running_label) ||

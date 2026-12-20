@@ -22,15 +22,18 @@ const sidebarVisible = (page: Page) => page.locator('a#sidebar-new-chat-button')
 test.describe('desktop sidebar', () => {
 	test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', 'desktop layout'));
 
-	test('the pinned shortcut opens the primary conversation in one click', async ({ page }) => {
+	test('the pinned shortcut opens Overview in one click, the Conversation one more', async ({ page }) => {
 		const mock = await open(page, '/');
 		const shortcut = page.locator('#dana-agent-shortcut a');
 		await expect(shortcut).toBeVisible();
 		await expect(shortcut).toContainText('Assistant');
 		await shortcut.click();
+		await expect(page).toHaveURL(/\/agent$/);
+		await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+		await page.locator('#dana-main-conversation').click();
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
 		expect(mock.calls.filter((c) => c === 'POST /dana/agent/primary')).toHaveLength(1);
-		// It is highlighted while a Dana chat is open.
+		// It is highlighted while an assistant page or chat is open.
 		await expect(shortcut).toHaveAttribute('aria-current', 'page');
 		await expect(page.getByText('Three stories about energy prices')).toBeVisible();
 	});
@@ -42,19 +45,21 @@ test.describe('desktop sidebar', () => {
 		await expect(page.locator('#dana-agent-shortcut')).toBeVisible();
 		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
 		await page.locator('#dana-agent-shortcut a').click();
-		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
-		// With the agent: main conversation, channels and its pages; no chat history, no New Chat.
+		await expect(page).toHaveURL(/\/agent$/);
+		// With the agent: Overview, Conversation, channels and its pages; no chat history, no New Chat.
 		const nav = page.locator('#dana-agent-sidebar');
 		await expect(nav).toBeVisible();
 		await expect(page.locator('a#sidebar-new-chat-button')).toBeHidden();
 		await expect(page.locator('#sidebar-search-button')).toBeHidden();
-		await expect(nav.locator('#dana-main-conversation')).toHaveAttribute('aria-current', 'page');
+		await expect(nav.locator('#dana-overview-link')).toHaveAttribute('aria-current', 'page');
 		await expect(nav.getByRole('link', { name: 'Fitness' })).toHaveAttribute(
 			'href',
 			`/c/${FITNESS}`
 		);
 		const pages = nav.locator('a[href^="/agent"], a[href="/tasks"]');
 		expect(await pages.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
+			'/agent',
+			'/agent/attention',
 			'/agent/work',
 			'/tasks',
 			'/agent/memory',
@@ -136,7 +141,7 @@ test.describe('desktop sidebar', () => {
 		await expect(nav.getByRole('link', { name: 'Fitness' })).toHaveCount(0);
 		expect(mock.calls).toContain('DELETE /channels/ch-fitness');
 		// The main conversation has no manage menu at all.
-		await expect(nav.getByRole('button', { name: /Manage Main conversation/ })).toHaveCount(0);
+		await expect(nav.getByRole('button', { name: /Manage Conversation/ })).toHaveCount(0);
 	});
 
 	test('the Channels section folds and remembers it', async ({ page }) => {
@@ -168,10 +173,13 @@ test.describe('desktop sidebar', () => {
 		await expect(page.locator('#dana-agent-sidebar')).toHaveCount(0);
 	});
 
-	test('/agent goes to the primary conversation and /agent/workflows to Ongoing work', async ({
+	test('/agent is Overview, the conversation stays reachable, and /agent/workflows goes to Ongoing work', async ({
 		page
 	}) => {
 		await open(page, '/agent');
+		await expect(page).toHaveURL(/\/agent$/);
+		await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+		await page.goto(`/c/${PRIMARY}`);
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
 		await page.goto('/agent/workflows');
 		await expect(page).toHaveURL(/\/agent\/work$/);
@@ -277,7 +285,7 @@ test.describe('phone tab bar', () => {
 		await page.getByRole('button', { name: 'Open Sidebar' }).first().click();
 		const nav = page.locator('#dana-agent-sidebar');
 		await expect(nav).toBeVisible();
-		for (const name of ['Main conversation', 'Ongoing work', 'Tasks', 'Memory', 'Settings'])
+		for (const name of ['Overview', 'Conversation', 'Needs attention', 'Ongoing work', 'Tasks', 'Memory', 'Settings'])
 			await expect(nav.getByText(name, { exact: true })).toBeVisible();
 		await nav.getByRole('link', { name: 'Fitness' }).click();
 		await expect(page).toHaveURL(new RegExp(`/c/${FITNESS}$`));
@@ -358,7 +366,7 @@ test.describe('channels and delegation', () => {
 			'href',
 			`/c/${FITNESS}`
 		);
-		await expect(cards.nth(1)).toContainText('Main conversation');
+		await expect(cards.nth(1)).toContainText('Conversation');
 	});
 });
 
@@ -434,8 +442,10 @@ test.describe('ongoing work', () => {
 			]
 		});
 		const card = page.locator('[data-workflow-id="wf-digest"]');
-		await expect(card).toHaveAttribute('data-state', 'failing');
-		await expect(card).toContainText('Failing');
+		// Lifecycle (still active) and execution (failed) are separate.
+		await expect(card).toHaveAttribute('data-lifecycle', 'active');
+		await expect(card).toHaveAttribute('data-execution', 'failed');
+		await expect(card.locator('[data-execution-badge]')).toContainText('Failed');
 		await expect(card).toContainText('The mailbox is not connected.');
 	});
 

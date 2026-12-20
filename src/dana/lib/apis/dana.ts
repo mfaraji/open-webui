@@ -91,6 +91,11 @@ export type DanaProposal = {
 	time_zone: string | null;
 	status: ProposalStatus;
 	chat_id: string | null;
+	/** The message that asked for it, when known. */
+	message_id?: string | null;
+	/** Nanoseconds since the epoch. */
+	created_at?: number;
+	updated_at?: number;
 	items: ProposalItem[];
 };
 
@@ -145,6 +150,17 @@ export const deleteDanaTask = async (token: string, id: string) =>
 	parse(
 		await fetch(`${BASE_URL}/tasks/${encodeURIComponent(id)}`, {
 			method: 'DELETE',
+			headers: headers(token)
+		})
+	);
+
+/** The person's proposals, newest first (optionally one status). */
+export const listDanaProposals = async (
+	token: string,
+	status?: ProposalStatus
+): Promise<DanaProposal[]> =>
+	parse(
+		await fetch(`${BASE_URL}/proposals${status ? `?status=${encodeURIComponent(status)}` : ''}`, {
 			headers: headers(token)
 		})
 	);
@@ -387,6 +403,9 @@ export type AgentWorkflow = {
 	failing: boolean;
 	/** A run is going right now (it never runs twice at once). */
 	running?: boolean;
+	/** Proposals from its recent runs that still wait for the person's decision. */
+	approvals_waiting?: number;
+	approval_proposal_ids?: string[];
 	/** The channel its results report in; null: the main conversation. */
 	channel?: { id: string; name: string; chat_id: string } | null;
 	/** Where results go: conversation, conversation_silent, origin or notification. */

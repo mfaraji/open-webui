@@ -90,7 +90,7 @@
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
 	import { danaAgentName } from '$dana/lib/stores/agent';
-	import { composerPrefill, takeComposerPrefill } from '$dana/lib/stores/composerPrefill';
+	import { composerPrefill, takeComposerRequest } from '$dana/lib/stores/composerPrefill';
 	import { contentDirection, getActiveLocale, getLocaleDirection } from '$dana/lib/i18n/locale';
 
 	import { createNoteHandler } from '$lib/components/notes/utils';
@@ -570,10 +570,16 @@
 		try {
 			await tick();
 			await new Promise((resolve) => setTimeout(resolve, 80));
-			const text = takeComposerPrefill(chatId);
-			if (text === null) return;
-			setText(text);
+			const request = takeComposerRequest(chatId);
+			if (request === null) return;
+			setText(request.text);
 			focus();
+			if (request.send && request.text.trim()) {
+				// Overview's "delegate to Dana": the same submit path as pressing Enter.
+				prompt = request.text;
+				await tick();
+				dispatch('submit', prompt);
+			}
 		} finally {
 			applyingPrefill = false;
 		}

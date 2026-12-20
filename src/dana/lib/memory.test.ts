@@ -3,6 +3,8 @@ import {
 	countByVisibility,
 	filterAfterKey,
 	filterMemories,
+	groupByVisibility,
+	memorySource,
 	otherVisibility,
 	visibilityOf
 } from './memory';
@@ -84,5 +86,29 @@ describe('filterAfterKey', () => {
 		expect(filterAfterKey('shared', 'Home', true)).toBe('all');
 		expect(filterAfterKey('shared', 'End', false)).toBe('agent_only');
 		expect(filterAfterKey('shared', 'Enter', false)).toBeNull();
+	});
+});
+
+describe('memorySource', () => {
+	it('names where a memory came from and says nothing for unknown ones', () => {
+		expect(memorySource('manual')).toBe('manual');
+		expect(memorySource('tool')).toBe('conversation');
+		expect(memorySource('background_review')).toBe('noticed');
+		expect(memorySource(null)).toBeNull();
+		expect(memorySource('something-else')).toBeNull();
+	});
+});
+
+describe('groupByVisibility', () => {
+	it('separates shared from assistant-only, shared first, skipping empty groups', () => {
+		const groups = groupByVisibility(rows, 'all');
+		expect(groups.map((group) => group.id)).toEqual(['shared', 'agent_only']);
+		expect(groups[0].rows.map((row) => row.id)).toEqual(['1', '4']);
+		expect(groups[1].rows.map((row) => row.id)).toEqual(['2', '3']);
+		expect(groupByVisibility(rows.filter((row) => row.id === '1'), 'all').map((group) => group.id)).toEqual(['shared']);
+	});
+	it('shows one scope alone while it is filtered', () => {
+		expect(groupByVisibility(rows, 'agent_only').map((group) => group.id)).toEqual(['agent_only']);
+		expect(groupByVisibility(rows, 'shared').map((group) => group.id)).toEqual(['shared']);
 	});
 });

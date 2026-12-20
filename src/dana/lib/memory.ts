@@ -56,3 +56,30 @@ export const filterAfterKey = (current: MemoryFilter, key: string, rtl: boolean)
 	const index = order.indexOf(current) + (forward ? 1 : -1);
 	return order[Math.min(order.length - 1, Math.max(0, index))];
 };
+
+export type MemorySource = 'manual' | 'conversation' | 'noticed';
+
+/** Where a memory came from, from the server's `created_by`: typed in, remembered in a conversation, or noticed in the background. Null when unknown (older memories). */
+export const memorySource = (createdBy: string | null | undefined): MemorySource | null => {
+	if (createdBy === 'manual') return 'manual';
+	if (createdBy === 'tool') return 'conversation';
+	if (createdBy === 'background_review') return 'noticed';
+	return null;
+};
+
+export type MemoryGroup<T> = { id: MemoryVisibility; rows: T[] };
+
+/**
+ * The rows split by who may see them, shared first, leaving out an empty group. While one scope is
+ * filtered the list is that scope alone.
+ */
+export const groupByVisibility = <T extends MemoryLike>(
+	rows: readonly T[],
+	filter: MemoryFilter
+): MemoryGroup<T>[] => {
+	const groups: MemoryGroup<T>[] = [
+		{ id: 'shared', rows: rows.filter((row) => visibilityOf(row) === 'shared') },
+		{ id: 'agent_only', rows: rows.filter((row) => visibilityOf(row) === 'agent_only') }
+	];
+	return groups.filter((group) => group.rows.length > 0 && (filter === 'all' || filter === group.id));
+};
