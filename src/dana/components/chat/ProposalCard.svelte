@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// The approval card in a chat: what the assistant proposed (tasks and calendar changes), a tick
 	// per item, and nothing is applied until the person approves. The proposal lives on the server,
 	// so the same card works on every device and follows changes made on another one.
@@ -68,7 +69,7 @@
 		const request = ++requestNumber;
 		if (!quiet) loading = true;
 		try {
-			const next = await getDanaProposal(localStorage.token, proposalId);
+			const next = await getDanaProposal(danaToken(), proposalId);
 			if (request !== requestNumber) return;
 			take(next);
 			loadError = '';
@@ -100,15 +101,15 @@
 	const approve = () =>
 		proposal &&
 		run('apply', () =>
-			applyDanaProposal(localStorage.token, proposalId, selectedIds(selection, proposal!))
+			applyDanaProposal(danaToken(), proposalId, selectedIds(selection, proposal!))
 		);
-	const retry = () => run('apply', () => applyDanaProposal(localStorage.token, proposalId));
-	const reject = () => run('reject', () => rejectDanaProposal(localStorage.token, proposalId));
+	const retry = () => run('apply', () => applyDanaProposal(danaToken(), proposalId));
+	const reject = () => run('reject', () => rejectDanaProposal(danaToken(), proposalId));
 	// An unconfirmed change: send it again (only on this explicit choice), or say how it turned out.
 	const sendAgain = (item: ProposalItem) =>
-		run('apply', () => applyDanaProposal(localStorage.token, proposalId, [item.id]));
+		run('apply', () => applyDanaProposal(danaToken(), proposalId, [item.id]));
 	const settle = (item: ProposalItem, outcome: 'done' | 'failed') =>
-		run('apply', () => resolveDanaProposalItem(localStorage.token, proposalId, item.id, outcome));
+		run('apply', () => resolveDanaProposalItem(danaToken(), proposalId, item.id, outcome));
 
 	const toggle = (id: string, checked: boolean) => {
 		const next = new Set(selection);

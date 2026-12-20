@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 /**
  * Which experience each opened conversation belongs to, as the server classifies it. Asked once per
  * chat id, so a deep link or a notification opens the right sidebar even before the chat has loaded,
@@ -22,7 +23,7 @@ export const classifyChat = (
 	// A failed answer is asked again on the next visit.
 	const pending = asking.get(chatId);
 	if (pending) return pending;
-	const request = getChatExperience(token ?? localStorage.token, chatId)
+	const request = getChatExperience(token ?? danaToken(), chatId)
 		.then((experience) => {
 			knownExperiences.update((all) => ({ ...all, [chatId]: experience }));
 			return experience;

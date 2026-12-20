@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// The person's own task list: tasks they add here or approve from the assistant's proposals.
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -53,7 +54,7 @@
 	const load = async (quiet = false) => {
 		const request = ++requestNumber;
 		try {
-			const next = await getDanaTasks(localStorage.token);
+			const next = await getDanaTasks(danaToken());
 			if (request !== requestNumber) return;
 			tasks = next;
 			loadError = '';
@@ -99,7 +100,7 @@
 		if (!title || adding) return;
 		adding = true;
 		try {
-			const created = await createDanaTask(localStorage.token, {
+			const created = await createDanaTask(danaToken(), {
 				title,
 				...(newDue ? { due_at: inputValueToDue(newDue) } : {})
 			});
@@ -127,7 +128,7 @@
 				: {})
 		} as DanaTask);
 		try {
-			replace(await updateDanaTask(localStorage.token, task.id, update));
+			replace(await updateDanaTask(danaToken(), task.id, update));
 		} catch (error) {
 			replace(previous);
 			fail(error);
@@ -149,7 +150,7 @@
 		const previous = tasks;
 		tasks = tasks.filter((item) => item.id !== task.id);
 		try {
-			await deleteDanaTask(localStorage.token, task.id);
+			await deleteDanaTask(danaToken(), task.id);
 		} catch (error) {
 			tasks = previous;
 			fail(error);

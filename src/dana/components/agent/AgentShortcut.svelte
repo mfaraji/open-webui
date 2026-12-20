@@ -40,30 +40,29 @@
 	};
 </script>
 
-<div
-	class="flex items-center gap-0.5 rounded-xl text-gray-700 transition dark:text-gray-300 {active
-		? 'bg-black/[0.045] dark:bg-white/[0.06]'
-		: ''}"
-	id="dana-agent-shortcut"
->
+<!-- The Assistant option of the mode switcher (Destinations): filled while the agent is open. -->
+<div class="flex min-w-0 flex-1" id="dana-agent-shortcut">
 	<a
 		{href}
 		draggable="false"
-		class="flex min-h-10 min-w-0 grow items-center gap-2.5 rounded-xl px-3 py-1.5 text-start font-medium transition hover:bg-gray-100 pointer-coarse:min-h-11 dark:hover:bg-gray-900 focus-ring"
+		class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] leading-5 transition pointer-coarse:min-h-10 focus-ring {active
+			? 'bg-[var(--dana-surface)] font-medium text-(--dana-primary) ring-1 ring-inset ring-[var(--dana-border)]'
+			: 'text-base-600 hover:bg-black/[0.04] dark:text-base-400 dark:hover:bg-white/[0.05]'}"
 		aria-current={active ? 'page' : undefined}
 		aria-busy={opening}
+		title={name}
 		on:click={open}
 	>
 		<span
-			class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--dana-primary) text-xs font-semibold text-(--dana-on-primary)"
+			class="flex size-4 shrink-0 items-center justify-center rounded-full bg-(--dana-primary) text-[0.625rem] font-semibold text-(--dana-on-primary)"
 			aria-hidden="true"
 		>
-			{#if opening}<Spinner className="size-3.5" />{:else if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon
+			{#if opening}<Spinner className="size-3" />{:else if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon
 					name="sparkle"
-					size={14}
+					size={11}
 					strokeWidth={1.75}
 				/>{/if}
 		</span>
-		<bdi dir="auto" class="truncate text-sm leading-5">{name}</bdi>
+		<span class="truncate">{$i18n.t('Assistant')}</span>
 	</a>
 </div>

@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 /**
  * Phone (Web Push) notifications for calendar reminders.
  *
@@ -117,7 +118,7 @@ const toPayload = (subscription: PushSubscription): PushSubscriptionPayload => {
 
 /** Current state of push on this device. Never prompts. */
 export const getStatus = async (
-	token: string = localStorage.token,
+	token: string = danaToken(),
 	knownConfig?: PushConfig | null
 ): Promise<PushStatus> => {
 	const reason = getPushUnsupportedReason();
@@ -146,7 +147,7 @@ export const getCurrentEndpoint = async (): Promise<string | null> => {
  * Call directly from a click handler; browsers reject the permission prompt otherwise.
  * Returns the resulting status; throws on server errors.
  */
-export const enable = async (token: string = localStorage.token): Promise<PushStatus> => {
+export const enable = async (token: string = danaToken()): Promise<PushStatus> => {
 	const reason = getPushUnsupportedReason();
 	if (reason) return reason;
 
@@ -173,7 +174,7 @@ export const enable = async (token: string = localStorage.token): Promise<PushSt
 };
 
 /** Unsubscribe this device and remove it on the server. */
-export const disable = async (token: string = localStorage.token): Promise<void> => {
+export const disable = async (token: string = danaToken()): Promise<void> => {
 	if (!isPushSupported()) return;
 	const registration = await getRegistration();
 	const subscription = await registration?.pushManager.getSubscription();
@@ -192,7 +193,7 @@ let resynced = false;
  * subscription exists. Safe to call more than once; only the first call per page load does work
  * unless `force` is set.
  */
-export const resync = async (token: string = localStorage.token, force = false): Promise<void> => {
+export const resync = async (token: string = danaToken(), force = false): Promise<void> => {
 	if (!token || (resynced && !force)) return;
 	if (!isPushSupported() || Notification.permission !== 'granted') return;
 	resynced = true;

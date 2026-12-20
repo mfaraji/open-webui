@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// "Send to Dana": hands a reply, or the whole conversation, to Dana. The server makes a linked
 	// Dana chat and runs Dana there; the source chat keeps its model. "Continue with Dana" does the
 	// same and then opens the linked chat. Mounted once (DanaHandoffHost) and opened through
@@ -90,7 +91,7 @@
 		busy = mode;
 		error = '';
 		try {
-			const delegation = await createDelegation(localStorage.token, {
+			const delegation = await createDelegation(danaToken(), {
 				source_chat_id: target.chatId,
 				source_message_id: target.messageId,
 				scope: target.scope,

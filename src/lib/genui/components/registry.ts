@@ -17,6 +17,7 @@ import Table from './data/Table.svelte';
 import Timeline from './data/Timeline.svelte';
 import Calendar from './data/Calendar.svelte';
 import KeyValue from './data/KeyValue.svelte';
+import Causes from './data/Causes.svelte';
 
 import Text from './content/Text.svelte';
 import Heading from './content/Heading.svelte';
@@ -36,6 +37,7 @@ import DateInput from './input/DateInput.svelte';
 import TextInput from './input/TextInput.svelte';
 import Form from './input/Form.svelte';
 import Segmented from './input/Segmented.svelte';
+import Questions from './input/Questions.svelte';
 
 /** Component type (catalog_v1.json) -> renderer. Every catalogued type must be registered. */
 export const registry: Record<string, HostComponent> = {
@@ -71,5 +73,7 @@ export const registry: Record<string, HostComponent> = {
 	date: DateInput,
 	input: TextInput,
 	form: Form,
-	segmented: Segmented
+	segmented: Segmented,
+	causes: Causes,
+	questions: Questions
 };

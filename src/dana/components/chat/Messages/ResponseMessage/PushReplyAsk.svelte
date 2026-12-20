@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaSignedIn } from '$dana/lib/auth';
 	// Under a reply that is taking a while: offer a notification for when it is ready.
 	// Shown at most twice, two weeks apart (see $dana/lib/pushAsk).
 	import { getContext, onDestroy, onMount } from 'svelte';
@@ -28,7 +29,7 @@
 	const start = () => (startedAt ? Math.min(startedAt * 1000, mountedAt) : mountedAt);
 
 	const decide = async () => {
-		if (decided || $welcomeOpen || !localStorage.token) return;
+		if (decided || $welcomeOpen || !danaSignedIn()) return;
 		decided = true;
 		const status: PushStatus | null = await getStatus().catch(() => null);
 		if (!status) return;

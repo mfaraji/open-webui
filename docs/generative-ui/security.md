@@ -46,12 +46,16 @@
 | 14 | Hook failures breaking chat (D) | `inlet` and `outlet` catch every exception and return the body unchanged. The presentation call is bounded by `asyncio.wait_for(timeout)`. | `genui/hooks.py` | pytest `test_outlet_noop_by_default`, `test_inlet_disabled_and_delegate` |
 | 15 | Calculations as a code-execution or DoS vector (E/D) | `$expr` is parsed by a hand-written recursive-descent parser over a closed grammar: numbers, booleans, state keys, arithmetic, comparison, logic, ternary and a fixed function table. No strings, member access, indexing, assignment, loops or lambdas, so no route to globals or prototypes (constants and state are read with own-property checks). Bounds: 500 characters, 200 nodes, lists ≤2,000, results finite or `null`. Parsing is cached; evaluation is pure. | `protocol/expr.ts`, `genui/expr.py` | Vitest `expr.test.ts` (shared vectors incl. `alert('x')`, `a.b`, `constructor`, `__proto__`; bounds; "only reads own state keys"); pytest `test_expr_*` |
 | 16 | Tool requests used to escalate (E/S) | A `tool` action only composes a chat message (`text` + `[tool: name {args}]`). It fills the composer by default; sending needs `fill_or_send` and a dialog showing the exact text. The model then decides whether to call the tool, only tools enabled for the chat are callable, and Open WebUI's tool-approval mode applies. Tool names and arguments are validated (pattern, ≤4 KB, depth ≤3); invalid arguments drop the action. Admins can disable tool requests. | `runtime.ts` `sendOrFill`, `validate.ts` `args`, `genui/prompt.py` | Vitest "tool requests …"; e2e "a tool request only fills the composer…" |
+| 17 | A questionnaire sending on the user's behalf (S/E) | `questions` sends without a dialog because the message is built only from the user's own answers: `- label: answer` lines, where answers are typed text or the labels of options the user picked. The model's labels are part of that message and visible in the form before the tap. It never sends from read-only views, and is off when the admin disables forms or prompt actions. One send at a time; the result comes back from `Chat.svelte` (`input:prompt:result`), and a reply still being written is refused instead of queued. | `runtime.ts` `sendAnswers`, `adapter/openwebui.ts` `sendMessage`, `Chat.svelte` (dana-hook) | Vitest "sending answers"; e2e `troubleshooting.e2e.ts` |
 
 ## Residual risks
 
 - **Deceptive labels are mitigated, not eliminated.** A view can still label a button
   misleadingly. The prepared text is visible in the composer, and in send mode in the dialog,
   but a user who does not read it can still send it. Keep `prompt` at `fill` where this matters.
+- **Questionnaire labels are model text.** A model could word a question so the user's answer
+  reads like an instruction in the sent message. The message only ever contains what the form
+  showed, so this is no stronger than the user typing the same words.
 - **Remote images reveal the user's IP to the image host when allowed.** The default `https`
   matches Open WebUI's existing Markdown image behaviour. Use `allowlist` or `off` for stricter
   privacy.

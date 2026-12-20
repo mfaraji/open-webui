@@ -1,8 +1,9 @@
 <script lang="ts">
-	// Chat's sidebar: the two destinations, «گفت‌وگو» (Chat, where the person is) and the agent
-	// («دانا»), side by side above Chat's own actions (New chat, Search). The agent entry is the
-	// existing AgentShortcut, so it keeps its behaviour (back to where the agent was left). In the
-	// agent, AgentSidebar/AgentRail carry the same pair with the agent selected.
+	// The sidebar's mode switcher: «گفت‌وگو» (Chat) and the agent («دستیار», Assistant) as a compact
+	// two-option segmented control, the selected mode filled. It sits above Chat's own actions
+	// (New chat, Search) in Chat and at the top of the agent's navigation in the agent (`mode`).
+	// The agent entry is AgentShortcut, so it keeps its behaviour (back to where the agent was
+	// left). Without an agent there is nothing to switch to and the switcher is not drawn.
 	import { getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -11,6 +12,8 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import AgentShortcut from '$dana/components/agent/AgentShortcut.svelte';
+	import { mobile, showSidebar } from '$lib/stores';
+	import { goto } from '$app/navigation';
 	import { openAgentExperience } from '$dana/lib/openPrimary';
 	import { danaAgent, displayAgentName } from '$dana/lib/stores/agent';
 	import { experienceOptions } from '$dana/lib/stores/activeExperience';
@@ -25,21 +28,35 @@
 	export let rail = false;
 	/** The agent is installed for this person. */
 	export let agentAvailable = false;
+	/** Which mode is open: Chat's sidebar or the agent's. */
+	export let mode: 'chat' | 'agent' = 'chat';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
 	$: name = displayAgentName($danaAgent, (key) => $i18n.t(key) as string);
 	$: initial = Array.from(name.trim())[0] ?? '';
-	// Chat is the open section here, so its entry returns to the conversation last read in it.
+	// Chat's entry returns to the conversation last read in it.
 	$: chatHref = chatTabTarget('agent', $lastRegularChat);
+	$: inAgent = mode === 'agent';
 	$: primaryId = $danaAgent?.primary_chat_id ?? null;
 	$: agentHref =
 		agentTabTarget($lastAgentDestination, $experienceOptions) ?? (primaryId ? `/c/${primaryId}` : '/agent');
 
 	const railButton = (current: boolean) =>
-		`flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition ${
-			current ? 'bg-black/[0.06] dark:bg-white/[0.08]' : 'group-hover:bg-base-100 dark:group-hover:bg-base-900'
+		`flex size-[calc(34px*var(--app-text-scale,1))] items-center justify-center rounded-lg transition ${
+			current
+				? 'bg-black/[0.06] text-(--dana-primary) dark:bg-white/[0.08]'
+				: 'group-hover:bg-base-100 dark:group-hover:bg-base-900'
 		}`;
+
+	// In the agent, Chat leads back to where it was left; a plain click also closes the phone drawer.
+	const backToChat = (event: MouseEvent) => {
+		event.stopPropagation();
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+		event.preventDefault();
+		if ($mobile) showSidebar.set(false);
+		void goto(chatHref);
+	};
 
 	const openAgent = async (event: MouseEvent) => {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -54,33 +71,34 @@
 </script>
 
 {#if rail}
-	<div class="flex flex-col" id="dana-destinations-rail" role="group" aria-label={$i18n.t('Main sections')}>
+	<div class="flex flex-col items-center" id="dana-destinations-rail" role="group" aria-label={$i18n.t('Main sections')}>
 		<Tooltip content={$i18n.t('Chat')} placement="right">
 			<a
 				href={chatHref}
 				id="dana-chat-destination-rail"
-				class="group flex size-8 items-center justify-center"
+				class="group flex size-9 items-center justify-center rounded-lg focus-ring"
 				draggable="false"
 				aria-label={$i18n.t('Chat')}
-				aria-current="page"
-				on:click|stopPropagation
+				aria-current={inAgent ? undefined : 'page'}
+				on:click={inAgent ? backToChat : (event) => event.stopPropagation()}
 			>
-				<span class={railButton(true)}><Icon name="chat" size={16} strokeWidth={1.75} /></span>
+				<span class={railButton(!inAgent)}><Icon name="chat" size={17} strokeWidth={1.75} /></span>
 			</a>
 		</Tooltip>
 		{#if agentAvailable}
-			<Tooltip content={name} placement="right">
+			<Tooltip content={$i18n.t('Assistant')} placement="right">
 				<a
 					href={agentHref}
 					id="dana-agent-destination-rail"
-					class="group flex size-8 items-center justify-center"
+					class="group flex size-9 items-center justify-center rounded-lg focus-ring"
 					draggable="false"
-					aria-label={name}
+					aria-label={$i18n.t('Assistant')}
+					aria-current={inAgent ? 'page' : undefined}
 					on:click={openAgent}
 				>
-					<span class={railButton(false)}>
+					<span class={railButton(inAgent)}>
 						<span
-							class="flex size-5 items-center justify-center rounded-full bg-(--dana-primary) text-[0.625rem] font-semibold text-(--dana-on-primary)"
+							class="flex size-[18px] items-center justify-center rounded-full bg-(--dana-primary) text-[0.625rem] font-semibold text-(--dana-on-primary)"
 							aria-hidden="true"
 						>
 							{#if initial}<bdi dir="auto">{initial}</bdi>{:else}<Icon name="sparkle" size={12} />{/if}
@@ -90,22 +108,27 @@
 			</Tooltip>
 		{/if}
 	</div>
-{:else}
-	<nav class="flex flex-col gap-0.5 px-1" id="dana-destinations" aria-label={$i18n.t('Main sections')}>
+{:else if agentAvailable}
+	<nav
+		class="flex gap-0.5 rounded-lg bg-black/[0.045] p-0.5 dark:bg-white/[0.06]"
+		id="dana-destinations"
+		aria-label={$i18n.t('Main sections')}
+	>
 		<a
 			href={chatHref}
-			id="dana-chat-destination"
+			id={inAgent ? 'dana-back-to-chat' : 'dana-chat-destination'}
 			draggable="false"
-			class="flex min-h-10 min-w-0 items-center gap-2.5 rounded-xl bg-black/[0.045] px-3 py-1.5 text-start font-medium text-gray-900 transition pointer-coarse:min-h-11 dark:bg-white/[0.06] dark:text-gray-100 focus-ring"
-			aria-current="page"
+			class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] leading-5 transition pointer-coarse:min-h-10 focus-ring {inAgent
+				? 'text-base-600 hover:bg-black/[0.04] dark:text-base-400 dark:hover:bg-white/[0.05]'
+				: 'bg-[var(--dana-surface)] font-medium text-(--dana-primary) ring-1 ring-inset ring-[var(--dana-border)]'}"
+			aria-current={inAgent ? undefined : 'page'}
+			on:click={inAgent ? backToChat : undefined}
 		>
-			<span class="flex size-6 shrink-0 items-center justify-center" aria-hidden="true"
-				><Icon name="chat" size={18} strokeWidth={1.75} /></span
+			<span class="flex size-4 shrink-0 items-center justify-center" aria-hidden="true"
+				><Icon name="chat" size={16} strokeWidth={1.75} /></span
 			>
-			<span class="truncate text-sm leading-5">{$i18n.t('Chat')}</span>
+			<span class="truncate">{$i18n.t('Chat')}</span>
 		</a>
-		{#if agentAvailable}
-			<AgentShortcut />
-		{/if}
+		<AgentShortcut />
 	</nav>
 {/if}

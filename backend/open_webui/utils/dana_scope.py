@@ -27,7 +27,7 @@ AGENT_ONLY_MESSAGE = "Agent workflows are created by talking to your assistant"
 
 
 def asks_for_agent(form) -> bool:
-    return (form.meta or {}).get(SCOPE_KEY) == AGENT or form.data.model_id == DANA_MODEL_ID
+    return (form.meta or {}).get(SCOPE_KEY) == AGENT or form.data.action.model_id == DANA_MODEL_ID
 
 
 def on_create(form):
@@ -40,7 +40,7 @@ def on_create(form):
 
     if actor() == AGENT_ACTOR:
         form.meta = _with_scope(form.meta, AGENT)
-        form.data.model_id = DANA_MODEL_ID
+        form.data.action.model_id = DANA_MODEL_ID
         return form
     if asks_for_agent(form):
         raise ValueError(AGENT_ONLY_MESSAGE)
@@ -69,8 +69,9 @@ def on_update(row, meta: Optional[dict]) -> None:
     """An edit never moves an automation between Chat and the agent: keep the stored scope."""
     scope = scope_of(row.meta)
     row.meta = _with_scope(meta, scope)
-    if scope == AGENT and isinstance(row.data, dict) and row.data.get('model_id') != DANA_MODEL_ID:
-        row.data = {**row.data, 'model_id': DANA_MODEL_ID}
+    action = row.data.get('action') if isinstance(row.data, dict) else None
+    if scope == AGENT and isinstance(action, dict) and action.get('model_id') != DANA_MODEL_ID:
+        row.data = {**row.data, 'action': {**action, 'model_id': DANA_MODEL_ID}}
 
 
 def filter_scope(stmt, scope: Optional[str]):

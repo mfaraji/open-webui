@@ -15,6 +15,11 @@ export interface GenUIHost {
 	fillPrompt(text: string): void;
 	/** Send text as a new user message. Only called after the user confirmed it. */
 	submitPrompt(text: string): void;
+	/**
+	 * Send the user's own answers as a new user message and report the outcome: 'sent', 'busy'
+	 * (a reply is still being written) or 'failed'. Optional: without it answers are sent unconfirmed.
+	 */
+	sendMessage?(text: string): Promise<'sent' | 'busy' | 'failed'>;
 	copy(text: string): Promise<void>;
 	notify(message: string, kind?: 'success' | 'error' | 'info'): void;
 	openUrl(url: string): void;
@@ -43,6 +48,9 @@ export interface GenUIRuntime {
 	openLink(url: string): Promise<void>;
 	imageAllowed(src: string): boolean;
 	setState(key: string, value: JsonValue): void;
+	/** Whether a questionnaire may send its answers from this view. */
+	canSendAnswers(): boolean;
+	sendAnswers(text: string): Promise<'sent' | 'busy' | 'failed'>;
 }
 
 const MAX_PROMPT = 4000;
@@ -221,6 +229,24 @@ export const createRuntime = (options: {
 		return mode === 'https' || linkHostAllowed(src);
 	};
 
+	// A questionnaire sends only what the user chose or typed, so it needs no confirmation; the
+	// admin can still turn it off with forms or prompt actions.
+	const canSendAnswers = () => interactive && policy.actions.forms && policy.actions.prompt !== 'off';
+
+	const sendAnswers = async (text: string): Promise<'sent' | 'busy' | 'failed'> => {
+		const message = text.trim().slice(0, MAX_PROMPT);
+		if (!message || !canSendAnswers()) return 'failed';
+		if (!host.sendMessage) {
+			host.submitPrompt(message);
+			return 'sent';
+		}
+		try {
+			return await host.sendMessage(message);
+		} catch {
+			return 'failed';
+		}
+	};
+
 	return {
 		spec,
 		policy,
@@ -234,7 +260,9 @@ export const createRuntime = (options: {
 		run,
 		openLink,
 		imageAllowed,
-		setState
+		setState,
+		canSendAnswers,
+		sendAnswers
 	};
 };
 

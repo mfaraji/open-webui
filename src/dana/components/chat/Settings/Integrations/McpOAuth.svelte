@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { Writable } from 'svelte/store';
@@ -14,7 +15,7 @@
 	let busy = false;
 
 	const refresh = async () => {
-		linked = (await getMcpOAuthLinkStatus(localStorage.token)).linked;
+		linked = (await getMcpOAuthLinkStatus(danaToken())).linked;
 	};
 
 	const connect = async () => {
@@ -22,7 +23,7 @@
 		const popup = window.open('', '_blank');
 		if (popup) popup.opener = null;
 		try {
-			const { url } = await startMcpOAuthLink(localStorage.token);
+			const { url } = await startMcpOAuthLink(danaToken());
 			if (popup) {
 				popup.location.href = url;
 			} else {
@@ -42,7 +43,7 @@
 		if (!confirm($i18n.t('Disconnect this OAuth login from your Open WebUI account?'))) return;
 		busy = true;
 		try {
-			await removeMcpOAuthLink(localStorage.token);
+			await removeMcpOAuthLink(danaToken());
 			await refresh();
 		} catch (error) {
 			toast.error(

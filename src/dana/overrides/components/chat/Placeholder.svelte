@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { MachineContext } from '$lib/types';
+	import type { FolderSection } from '$lib/utils/folders';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 
-	import { onMount, getContext, tick, createEventDispatcher } from 'svelte';
+	import { getContext, onDestroy, tick, createEventDispatcher, type Snippet } from 'svelte';
 	import { blur, fade } from 'svelte/transition';
 
 	const dispatch = createEventDispatcher();
@@ -14,7 +15,7 @@
 
 	import { hasConfiguredName, modelPickerName } from '$dana/lib/utils/modelNames';
 	import { danaAgentName } from '$dana/lib/stores/agent';
-	import { config, user, selectedFolder, recentChats, refreshRecentChats } from '$lib/stores';
+	import { config, user, selectedFolder } from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
 		resolveLocalizedModelPromptSuggestions,
@@ -24,11 +25,9 @@
 
 	import Suggestions from '$lib/components/chat/Suggestions.svelte';
 	import ContinueFolders from '$lib/components/chat/ContinueFolders.svelte';
-	import RecentChats from '$lib/components/chat/RecentChats.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from '$lib/components/chat/MessageInput.svelte';
-	import FolderPlaceholder from '$lib/components/chat/Placeholder/FolderPlaceholder.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 
 	const { models: _models, temporary } = getChatContext();
@@ -53,6 +52,8 @@
 	export let chatId = '';
 	export let onNewFolderChat: () => void = () => {};
 	export let folderTabActions: import('svelte').Snippet | undefined = undefined;
+	/** Opens the folder's files in tabs. */
+	export let onOpenFiles: import('./Messages/machinePaths').OpenMachinePath = () => {};
 
 	export let prompt = '';
 	export let files = [];
@@ -63,6 +64,7 @@
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
 	export let machineSkills: Writable<any[]>;
 	export let messageInput = null;
+	export let autofocus = true;
 
 	export let selectedToolIds = [];
 	export let selectedSkillIds = [];
@@ -104,8 +106,17 @@
 
 	// Height of the floating folder composer, so lists can scroll clear of it.
 	let composerHeight = 0;
-	// The composer only belongs with the folder's chats, not its notes or automations.
-	let folderSection: 'chats' | 'notes' | 'automations' | 'knowledge' = 'chats';
+	// The composer belongs with the folder's overview and chats, not its tasks, knowledge or library.
+	export let folderSection: FolderSection = 'overview';
+	$: if (!$selectedFolder) {
+		folderTabActions = undefined;
+		folderSection = 'overview';
+	}
+	onDestroy(() => {
+		folderTabActions = undefined;
+		folderSection = 'overview';
+	});
+	$: folderComposer = ['overview', 'chats'].includes(folderSection);
 
 	let models = [];
 	export let selectedModelIdx = 0;
@@ -122,9 +133,6 @@
 	$: modelSuggestionPrompts =
 		resolveLocalizedModelPromptSuggestions(atSelectedModel, $i18n.language) ??
 		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language);
-	$: showRecentChats = !modelSuggestionPrompts?.length && ($recentChats?.length ?? 0) > 0;
-	// Until recent chats first load, show neither rather than flash the defaults.
-	$: waitingForRecentChats = !modelSuggestionPrompts?.length && $recentChats === null;
 	$: selectedSuggestionPrompts =
 		modelSuggestionPrompts ??
 		resolveLocalizedPromptSuggestions(
@@ -133,10 +141,6 @@
 			$i18n.language,
 			(key) => $i18n.t(key)
 		);
-
-	onMount(() => {
-		refreshRecentChats(localStorage.token);
-	});
 
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
 	$: folderReadOnly =
@@ -149,6 +153,7 @@
 {#snippet composer(defaultPlaceholder = '')}
 	<MessageInput
 		{selectedMachineId}
+		{autofocus}
 		{machineSelectionEnabled}
 		{disabled}
 		{machineSkills}
@@ -223,32 +228,33 @@
 	{#if $selectedFolder}
 		<div
 			class="relative min-h-0 w-full flex-1"
-			style="--folder-composer-space: {folderReadOnly || folderSection !== 'chats'
-				? 0
-				: composerHeight}px"
+			style="--folder-composer-space: {folderReadOnly || !folderComposer ? 0 : composerHeight}px"
 		>
-			<FolderPlaceholder
-				folder={$selectedFolder}
-				readOnly={folderReadOnly}
-				bind:folderTabActions
-				bind:folderSection
-				onNewChat={onNewFolderChat}
-			/>
+			{#await import('$lib/components/chat/Placeholder/FolderPlaceholder.svelte') then { default: FolderPlaceholder }}
+				<FolderPlaceholder
+					folder={$selectedFolder}
+					readOnly={folderReadOnly}
+					bind:folderTabActions
+					bind:folderSection
+					onNewChat={onNewFolderChat}
+					{onOpenFiles}
+				/>
 
-			{#if !folderReadOnly}
-				<!-- Same mount as the in-chat composer, floating over the list and board. -->
-				<div
-					class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-2 text-start dark:from-base-900 {dragged
-						? 'z-0'
-						: 'z-10'}"
-					class:hidden={folderSection !== 'chats'}
-					bind:clientHeight={composerHeight}
-				>
-					<div class="pointer-events-auto">
-						{@render composer()}
+				{#if !folderReadOnly}
+					<!-- Same mount as the in-chat composer, floating over the list and board. -->
+					<div
+						class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-[max(0.5rem,calc(env(safe-area-inset-bottom)/2))] text-start dark:from-base-900 {dragged
+							? 'z-0'
+							: 'z-10'}"
+						class:hidden={!folderComposer}
+						bind:clientHeight={composerHeight}
+					>
+						<div class="pointer-events-auto">
+							{@render composer()}
+						</div>
 					</div>
-				</div>
-			{/if}
+				{/if}
+			{/await}
 		</div>
 	{:else}
 		<div

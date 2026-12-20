@@ -122,14 +122,11 @@ for (const locale of ['fa-IR', 'en-US'] as const) {
 		expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		await expect(page.locator('#sidebar [role="group"][aria-label]').filter({ hasText: 'English' })).toHaveCount(0);
 
-		// History buckets and row times follow the language.
+		// History buckets follow the language; rows carry no time of their own.
 		const nav = page.locator('#sidebar');
 		await expect(nav).toContainText(s.week);
 		await expect(nav).toContainText(s.month);
-		if (locale === 'fa-IR') {
-			await expect(nav).toContainText('۹ دقیقه');
-			await expect(nav).not.toContainText(/\b9m\b/);
-		}
+		if (locale === 'fa-IR') await expect(nav).not.toContainText(/\b9m\b/);
 		await page.screenshot({ path: `/e2e/specs/screenshots/newchat-sidebar-${locale}.png` });
 
 		// Language: one menu away, in the profile menu.

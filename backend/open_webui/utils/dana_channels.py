@@ -346,7 +346,7 @@ async def delete(app, user, id: str) -> dict:
     from open_webui.internal.db import get_async_db_context
     from open_webui.models.chats import Chats
     from open_webui.models.dana import DanaChannel
-    from open_webui.tasks import stop_item_tasks
+    from open_webui.runs import stop_item_runs
     from open_webui.utils.dana_agent import ensure_primary
 
     row = await DanaChannels.get(user.id, id)
@@ -362,7 +362,7 @@ async def delete(app, user, id: str) -> dict:
         )
 
     try:
-        await stop_item_tasks(getattr(app.state, 'redis', None), row.chat_id)
+        await stop_item_runs(getattr(app.state, 'redis', None), row.chat_id)
     except Exception:
         log.debug('Could not stop the channel conversation tasks', exc_info=True)
 

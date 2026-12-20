@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 /**
  * The agent's channels: named conversations with the same agent, for ongoing topics. Loaded from
  * the server and again when it says they changed. The helpers below are pure.
@@ -60,7 +61,7 @@ let loadNumber = 0;
 export const loadChannels = async (token?: string): Promise<DanaChannel[] | null> => {
 	const request = ++loadNumber;
 	try {
-		const channels = await listChannels(token ?? localStorage.token);
+		const channels = await listChannels(token ?? danaToken());
 		if (request === loadNumber) danaChannels.set(channels);
 		return channels;
 	} catch {

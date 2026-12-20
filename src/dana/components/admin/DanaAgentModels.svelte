@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// Admin: which models a person may pick as the base of their own Dana agent.
 	import { getContext, onMount } from 'svelte';
 	import type { Writable } from 'svelte/store';
@@ -36,7 +37,7 @@
 		loading = true;
 		loadError = '';
 		try {
-			fill(await getAgentAdminConfig(localStorage.token));
+			fill(await getAgentAdminConfig(danaToken()));
 		} catch (e) {
 			loadError = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -68,7 +69,7 @@
 		error = '';
 		try {
 			const ids = config.candidates.filter((item) => selected.has(item.id)).map((item) => item.id);
-			fill(await setAgentAdminConfig(localStorage.token, { allowed_models: ids }));
+			fill(await setAgentAdminConfig(danaToken(), { allowed_models: ids }));
 			saved = true;
 			clearTimeout(savedTimer);
 			savedTimer = setTimeout(() => (saved = false), 2500);

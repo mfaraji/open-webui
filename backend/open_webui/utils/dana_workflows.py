@@ -327,7 +327,7 @@ async def views(rows, tz: Optional[str] = None) -> list[dict]:
                 'failing': bool(last and last.status == 'error'),
                 'schedule': meta.get('schedule'),
                 'schedule_text': schedule_text(meta.get('schedule')),
-                'rrule': (row.data or {}).get('rrule') or '',
+                'rrule': schedule_of(row.data),
                 'next_run_at': _seconds(row.next_run_at) if row.is_active else None,
                 'next_run_local': _local_iso(row.next_run_at, tz) if row.is_active else None,
                 'tools': meta.get('tools') or [],
@@ -373,6 +373,23 @@ def build_prompt(name: str, objective: str, instructions: str) -> str:
     )
 
 
+def schedule_of(data: Optional[dict]) -> str:
+    """The repeat rule of a stored automation: its first schedule trigger (v0.14 keeps triggers beside the action)."""
+    for trigger in (data or {}).get('triggers') or []:
+        if trigger.get('type') == 'schedule' and trigger.get('rrule'):
+            return trigger['rrule']
+    return ''
+
+
+def _automation_data(prompt: str, rrule: str):
+    from open_webui.models.automations import AutomationData
+
+    return AutomationData(
+        triggers=[{'type': 'schedule', 'rrule': rrule}] if rrule else [],
+        action={'type': 'prompt', 'prompt': prompt, 'model_id': DANA_MODEL_ID},
+    )
+
+
 def _strip_dtstart(rrule: str) -> str:
     return '\n'.join(part for part in (rrule or '').split('\n') if not part.upper().startswith('DTSTART'))
 
@@ -383,7 +400,7 @@ async def find_duplicate(user_id: str, name: str, objective: str, rrule: str, ex
             continue
         if _norm(row.name) == _norm(name):
             return row
-        same_schedule = _strip_dtstart((row.data or {}).get('rrule')) == _strip_dtstart(rrule)
+        same_schedule = _strip_dtstart(schedule_of(row.data)) == _strip_dtstart(rrule)
         similar = difflib.SequenceMatcher(None, _norm(workflow_meta(row).get('objective')), _norm(objective)).ratio()
         if same_schedule and similar >= 0.8:
             return row
@@ -468,7 +485,7 @@ async def create(
     }
     form = AutomationForm(
         name=name,
-        data=AutomationData(prompt=build_prompt(name, objective, instructions), model_id=DANA_MODEL_ID, rrule=rrule),
+        data=_automation_data(build_prompt(name, objective, instructions), rrule),
         meta=meta,
         is_active=True,
     )
@@ -498,17 +515,14 @@ async def _save(automation, *, name=None, prompt=None, rrule=None, meta=None, is
     from open_webui.models.automations import AutomationData, AutomationForm, Automations
     from open_webui.utils.automations import schedule_next_run
 
-    data = dict(automation.data or {})
-    if prompt is not None:
-        data['prompt'] = prompt
-    if rrule is not None:
-        data['rrule'] = rrule
-    data['model_id'] = DANA_MODEL_ID
+    stored = dict(automation.data or {})
+    old_prompt = (stored.get('action') or {}).get('prompt') or ''
+    data = _automation_data(prompt if prompt is not None else old_prompt, rrule if rrule is not None else schedule_of(stored))
     active = automation.is_active if is_active is None else is_active
     form = AutomationForm(
         name=name or automation.name,
         folder_id=automation.folder_id,
-        data=AutomationData(**data),
+        data=data,
         meta=meta if meta is not None else automation.meta,
         is_active=active,
     )
@@ -580,7 +594,7 @@ async def resume(user_id: str, id: str) -> dict:
     automation = await _require(user_id, id)
     user = await _user(user_id)
     if status_of(automation) != 'active':
-        rrule = (automation.data or {}).get('rrule')
+        rrule = schedule_of(automation.data)
         if rrule:
             try:
                 await validate_rrule(rrule, tz=user.timezone)
@@ -1265,13 +1279,13 @@ async def _run_reply(chat_id: Optional[str]) -> str:
 
 async def _wait_for_quiet(app, chat_id: str) -> None:
     """Do not slip a card into the conversation while a reply is being written there."""
-    from open_webui.tasks import has_active_tasks
+    from open_webui.runs import has_active_runs
 
     redis = getattr(getattr(app, 'state', None), 'redis', None)
     deadline = time.monotonic() + PRIMARY_WAIT_SECONDS
     while time.monotonic() < deadline:
         try:
-            if not await has_active_tasks(redis, chat_id):
+            if not await has_active_runs(redis, chat_id):
                 return
         except Exception:
             return

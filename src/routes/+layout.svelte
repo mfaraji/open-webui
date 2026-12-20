@@ -1,20 +1,30 @@
 <script>
+	import { danaSignedIn } from '$dana/lib/auth';
+	import {
+		getAccessToken,
+		hasSession,
+		sessionRevision,
+		clearAccessToken,
+		expiresSoon,
+		notifySignIn,
+		renewBrowserSession,
+		watchBrowserActivity,
+		watchSession
+	} from '$lib/stores/session';
 	import { setTheme } from '$lib/utils/theme';
 	import {
 		playNotificationSound,
 		setNotificationSoundEnabled,
 		unlockNotificationAudio
 	} from '$lib/utils/audio';
+	import Modal from '$lib/components/common/Modal.svelte';
+	import ConfirmIdentity from '$lib/components/auth/ConfirmIdentity.svelte';
+	import { confirmation } from '$lib/apis/auths/reauth';
 	import CommentsHost from '$lib/components/comments/CommentsHost.svelte';
 	import { io } from 'socket.io-client';
-	import { spring } from 'svelte/motion';
 	import { createPyodideWorker } from '$lib/pyodide/createPyodideWorker';
 	import { toast } from 'svelte-sonner';
 	import Toaster from '$lib/components/common/Toaster.svelte';
-
-	let loadingProgress = spring(0, {
-		stiffness: 0.05
-	});
 
 	import { onMount, tick, setContext, onDestroy } from 'svelte';
 	import {
@@ -43,7 +53,7 @@
 		desktopEvent
 	} from '$lib/stores';
 	import { refreshChatList, setChatTitle } from '$lib/stores/chatList';
-	import { cachedChats, pendingChatRequest } from '$lib/stores/chatCache';
+	import { cachedChats, pendingChatRequest, requestChat } from '$lib/stores/chatCache';
 	import { clearFolderStates } from '$lib/stores/folderStates';
 	import { getFileContentById } from '$lib/apis/files';
 	import { goto } from '$app/navigation';
@@ -112,6 +122,14 @@
 		}
 	});
 
+	// a lazily loaded chunk from the old build is gone after an update (https://vite.dev/guide/build#load-error-handling)
+	window.addEventListener('vite:preloadError', async () => {
+		if (!mfaManagement && (await updated.check())) {
+			await unregisterServiceWorkers();
+			location.reload();
+		}
+	});
+
 	setContext('i18n', i18n);
 	/** @type {import('$lib/components/auth/MfaManagement.svelte').MfaManagementFlow | null} */
 	let mfaManagement = null;
@@ -141,6 +159,8 @@
 
 	let loaded = false;
 	let stopTether = () => {};
+	let stopSession = () => {};
+	let stopActivity = () => {};
 	let tokenTimer = null;
 	let isAuthRedirectInProgress = false;
 
@@ -186,7 +206,12 @@
 		disconnectToastTimer = setTimeout(() => {
 			disconnectToastTimer = null;
 
-			if ($socket?.connected || !pageIsVisible || isLikelyResumeDisconnect(disconnectReason)) {
+			if (
+				!$socket?.active ||
+				$socket.connected ||
+				!pageIsVisible ||
+				isLikelyResumeDisconnect(disconnectReason)
+			) {
 				return;
 			}
 
@@ -198,18 +223,20 @@
 	// dana-hook: skip socket.io's backoff when the page returns or the network comes back;
 	// mobile browsers often resume with a dead socket mid-reply.
 	const reconnectNow = () => {
-		if ($socket && !$socket.connected && localStorage.token) $socket.connect();
+		if ($socket && !$socket.connected && danaSignedIn()) $socket.connect();
 	};
 
 	const setupSocket = async (enableWebsocket) => {
 		const _socket = io(`${WEBUI_BASE_URL}` || undefined, {
+			autoConnect: false,
 			reconnection: true,
 			reconnectionDelay: 1000,
 			reconnectionDelayMax: 5000,
 			randomizationFactor: 0.5,
 			path: '/ws/socket.io',
-			transports: enableWebsocket ? ['websocket'] : ['polling', 'websocket'],
-			auth: (cb) => cb({ token: localStorage.token })
+			transports: enableWebsocket ? ['websocket', 'polling'] : ['polling', 'websocket'],
+			extraHeaders: { 'X-WebUI-Client': 'browser' },
+			auth: (cb) => cb(getAccessToken() ? { token: getAccessToken() } : {})
 		});
 		await socket.set(_socket);
 
@@ -217,6 +244,18 @@
 			console.log('connect_error', err);
 			socketLost.set(true);
 		});
+
+		if (enableWebsocket) {
+			// Start the next attempt with the other transport; polling upgrades back to WebSocket when it can
+			_socket.on('connect_error', () => {
+				_socket.io.opts.transports.reverse();
+			});
+
+			// Polling needs sticky sessions, so every new connection tries WebSocket first
+			_socket.io.on('close', () => {
+				_socket.io.opts.transports = ['websocket', 'polling'];
+			});
+		}
 
 		_socket.on('connect', async () => {
 			console.log('connected', _socket.id);
@@ -232,7 +271,7 @@
 			disconnectWarningShown = false;
 			disconnectReason = null;
 
-			const res = await getVersion(localStorage.token);
+			const res = await getVersion(getAccessToken());
 
 			const deploymentId = res?.deployment_id ?? null;
 			const version = res?.version ?? null;
@@ -249,6 +288,7 @@
 				}
 			}
 
+			clearInterval(heartbeatInterval);
 			heartbeatInterval = setInterval(
 				() => {
 					if (_socket.connected) {
@@ -269,13 +309,6 @@
 			}
 
 			console.log('version', version);
-
-			if (localStorage.getItem('token')) {
-				// Emit user-join event with auth token
-				_socket.emit('user-join', { auth: { token: localStorage.token } });
-			} else {
-				console.warn('No token found in localStorage, user-join event not emitted');
-			}
 		});
 
 		_socket.on('reconnect_attempt', (attempt) => {
@@ -304,8 +337,11 @@
 				heartbeatInterval = null;
 			}
 
-			if (reason === 'io server disconnect') {
-				_socket.connect();
+			if (reason === 'io server disconnect' && hasSession()) {
+				checkTokenExpiry().finally(() => {
+					// Reconnecting while signing out reloads the open page without access.
+					if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
+				});
 			}
 
 			if (details) {
@@ -476,7 +512,13 @@
 		if (window.tether) return;
 		if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
 		if (!userId) return;
-		const notification = new Notification(title, options);
+		let notification;
+		try {
+			notification = new Notification(title, options);
+		} catch {
+			// Chrome on Android throws here; it only allows notifications from a service worker.
+			return;
+		}
 		notification.onclick = async () => {
 			notification.close();
 			if ($user?.id !== userId) return;
@@ -501,19 +543,6 @@
 			return;
 		}
 
-		let isInBackground = document.visibilityState !== 'visible';
-		if (window.tether?.isFocused) {
-			isInBackground = !(await window.tether.isFocused().catch(() => false));
-		} else if (window.electronAPI) {
-			const res = await window.electronAPI.send({
-				type: 'window:isFocused'
-			});
-			if (res) {
-				isInBackground = !res.isFocused;
-			}
-		}
-
-		await tick();
 		const type = event?.data?.type ?? null;
 		const data = event?.data?.data ?? null;
 
@@ -565,18 +594,52 @@
 				executePythonAsWorker(data.id, data.code, cb, data.files || []);
 				return;
 			}
+			if (type === 'canvas:screenshot') {
+				const board = document.querySelector(`[data-canvas-id="${CSS.escape(data.id)}"]`);
+				// Without a picture the server draws one. A page in the background lays nothing out.
+				if (document.visibilityState === 'visible' && board?.checkVisibility()) {
+					board.dispatchEvent(
+						new CustomEvent('screenshot', { detail: { ids: data.ids, answer: cb } })
+					);
+				} else {
+					cb(null);
+				}
+				return;
+			}
 		}
 
+		// Only these events act below. Stream chunks return here, before the
+		// focus check and checkVisibility(), which forces a style recalculation.
+		if (
+			event?.internal ||
+			!((type === 'chat:completion' && data?.done) || type === 'chat:title' || type === 'chat:tags')
+		) {
+			return;
+		}
+
+		let isInBackground = document.visibilityState !== 'visible';
+		if (window.tether?.isFocused) {
+			isInBackground = !(await window.tether.isFocused().catch(() => false));
+		} else if (window.electronAPI) {
+			const res = await window.electronAPI.send({
+				type: 'window:isFocused'
+			});
+			if (typeof res?.isFocused === 'boolean') {
+				isInBackground = !res.isFocused;
+			}
+		}
+
+		await tick();
 		const isVisible = !!document
 			.querySelector(`[data-chat-id="${CSS.escape(event.chat_id)}"]`)
 			?.checkVisibility();
-		if (!event?.internal && ((!isVisible && !$temporaryChat) || isInBackground)) {
+		if ((!isVisible && !$temporaryChat) || isInBackground) {
 			if (type === 'chat:completion') {
 				const { done, content, output, title, has_upcoming_reply } = data;
 				const displayTitle = title || $i18n.t('New Chat');
 				const contentPreview = cleanText(removeAllDetails(getOutputText(output) || content || ''));
 
-				// Another reply follows, e.g. once a sub-agent reports back.
+				// Another reply follows, e.g. once a subagent reports back.
 				if (done && !has_upcoming_reply) {
 					if (
 						($settings?.notificationSound ?? true) &&
@@ -617,9 +680,9 @@
 				}
 			} else if (type === 'chat:title') {
 				setChatTitle(event.chat_id, data);
-				await refreshChatList(localStorage.token);
+				await refreshChatList(getAccessToken());
 			} else if (type === 'chat:tags') {
-				tags.set(await getAllTags(localStorage.token));
+				tags.set(await getAllTags(getAccessToken()));
 			}
 		}
 	};
@@ -636,13 +699,13 @@
 			);
 			return;
 		}
-		if (event.data?.type === 'typing') {
+		if (event.data?.type === 'typing' || event.data?.type === 'message:response:completion') {
 			return;
 		}
 
 		// handle channel created event
 		if (event.data?.type === 'channel:created') {
-			const res = await getChannels(localStorage.token).catch(async (error) => {
+			const res = await getChannels(getAccessToken()).catch(async (error) => {
 				return null;
 			});
 
@@ -668,7 +731,7 @@
 			const res = await window.electronAPI.send({
 				type: 'window:isFocused'
 			});
-			if (res) {
+			if (typeof res?.isFocused === 'boolean') {
 				isInBackground = !res.isFocused;
 			}
 		}
@@ -695,7 +758,7 @@
 						})
 					);
 				} else {
-					const res = await getChannels(localStorage.token).catch(async (error) => {
+					const res = await getChannels(getAccessToken()).catch(async (error) => {
 						return null;
 					});
 
@@ -714,7 +777,7 @@
 			if (type === 'message') {
 				const preference =
 					$channels?.find((item) => item.id === event.channel_id) ??
-					(await getChannelById(localStorage.token, event.channel_id).catch(() => null));
+					(await getChannelById(getAccessToken(), event.channel_id).catch(() => null));
 				if (
 					!preference ||
 					!shouldNotifyChannelMessage(
@@ -764,7 +827,6 @@
 		}
 	};
 
-	const TOKEN_EXPIRY_BUFFER = 60; // seconds
 	const resolveFetchUrl = (input) => {
 		if (input instanceof Request) {
 			return new URL(input.url, window.location.origin);
@@ -779,19 +841,20 @@
 		}
 
 		if (input instanceof Request) {
-			return input.headers;
+			return new Headers(input.headers);
 		}
 
 		return new Headers();
 	};
 
-	const isAuthenticatedBackendFetch = (input, init) => {
+	const isBackendFetch = (input) => {
 		try {
-			const requestUrl = resolveFetchUrl(input);
-			const backendOrigin = new URL(WEBUI_BASE_URL || '/', window.location.origin).origin;
-
+			const url = resolveFetchUrl(input);
 			return (
-				requestUrl.origin === backendOrigin && resolveFetchHeaders(input, init).has('authorization')
+				url.origin === location.origin &&
+				/^\/(api|ollama|openai)\//.test(url.pathname) &&
+				!url.pathname.startsWith('/api/v1/auths/sessions/refresh') &&
+				!url.pathname.endsWith('/auths/signout')
 			);
 		} catch {
 			return false;
@@ -812,45 +875,39 @@
 		await userSignOut().catch((error) => {
 			console.error('Error signing out expired session:', error);
 		});
-		user.set(null);
-		localStorage.removeItem('token');
-		// Clear the OAuth token cookie so /auth doesn't auto-login and redirect-loop
-		document.cookie = 'token=; Max-Age=0; path=/';
+		user.set(undefined);
 		toast.error($i18n.t('Session expired. Please sign in again.'));
 		isAuthRedirectInProgress = false;
 	};
 
+	/** @param {typeof fetch} originalFetch */
 	const isCurrentSessionUnauthorized = async (originalFetch) => {
+		const token = getAccessToken();
 		return originalFetch(`${WEBUI_API_BASE_URL}/auths/`, {
-			method: 'GET',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${localStorage.token}`
-			},
-			credentials: 'include'
+			headers: token ? { Authorization: `Bearer ${token}` } : {},
+			credentials: token ? 'omit' : 'same-origin'
 		})
 			.then((res) => res.status === 401)
 			.catch(() => false);
 	};
 
-	const checkTokenExpiry = async () => {
-		const exp = $user?.expires_at; // token expiry time in unix timestamp
-		const now = Math.floor(Date.now() / 1000); // current time in unix timestamp
-
-		if (!exp) {
-			// If no expiry time is set, do nothing
-			return;
+	/** @param {typeof fetch} originalFetch */
+	const renewSession = async (originalFetch, force = false) => {
+		if (getAccessToken()) return renewTetherSession(force);
+		const session = await renewBrowserSession(originalFetch, $socket);
+		if (!session) return false;
+		if ($user) {
+			user.update((current) => current && { ...current, ...session });
 		}
+		return true;
+	};
 
-		if (now >= exp - Math.max(TOKEN_EXPIRY_BUFFER, window.tether ? 90 : 0)) {
-			if (window.tether) {
-				try {
-					if (await renewTetherSession()) return;
-				} catch {
-					return;
-				}
-			}
-			clearExpiredSession();
+	const checkTokenExpiry = async () => {
+		if (!expiresSoon() || isAuthRedirectInProgress) return;
+		try {
+			if (!(await renewSession(window.fetch))) await clearExpiredSession();
+		} catch {
+			// A temporary network failure is not a sign-out. The next timer tick retries.
 		}
 	};
 
@@ -874,15 +931,15 @@
 			return;
 		}
 		if (event.type === 'models:refresh') {
-			const token = localStorage.token;
-			if (token) {
+			const token = getAccessToken();
+			if (hasSession()) {
 				models.set(await getModels(token));
 			}
 			return;
 		}
 
-		const token = localStorage.token;
-		if (!token) return;
+		const token = getAccessToken();
+		if (!hasSession()) return;
 
 		// Only admins can modify system-level connections
 		if ($user?.role !== 'admin') return;
@@ -927,26 +984,65 @@
 
 	onMount(async () => {
 		const originalFetch = window.fetch.bind(window);
+		stopSession = watchSession();
 		stopTether = await initializeTether(originalFetch);
-		window.fetch = async (input, init) => {
-			const response = await originalFetch(input, init);
-
-			if (
-				response.status === 401 &&
-				localStorage.token &&
-				isAuthenticatedBackendFetch(input, init) &&
-				(await isCurrentSessionUnauthorized(originalFetch))
-			) {
-				if (window.tether) {
-					try {
-						if (await renewTetherSession(true)) return response;
-					} catch {
-						return response;
-					}
-				}
-				clearExpiredSession();
+		const params = new URLSearchParams(location.search);
+		const fromOAuth = location.pathname === '/auth' && params.get('oauth') === '1';
+		const signingOut =
+			location.pathname === '/auth' &&
+			(params.get('state') === 'logout' || params.has('mfa') || params.has('pending'));
+		if (!signingOut && !hasSession()) {
+			try {
+				const restored = await renewBrowserSession(originalFetch);
+				if (restored && fromOAuth) notifySignIn();
+			} catch (error) {
+				console.error('Could not restore session', error);
 			}
+		}
 
+		window.fetch = async (input, init) => {
+			if (!hasSession() || !isBackendFetch(input)) return originalFetch(input, init);
+			const headers = resolveFetchHeaders(input, init);
+			const authorization = headers.get('authorization');
+			// Leave explicitly supplied provider credentials and API keys alone.
+			if (authorization && authorization !== `Bearer ${getAccessToken()}`)
+				return originalFetch(input, init);
+			if (expiresSoon()) await checkTokenExpiry();
+			if (!hasSession()) return new Response(null, { status: 401 });
+			const send = () => {
+				const token = getAccessToken();
+				if (!token) return originalFetch(input, init);
+				headers.set('Authorization', `Bearer ${token}`);
+				// Tether uses a bearer for identity. Only confirmation requests
+				// and the protected actions also need the HttpOnly step-up cookie.
+				const confirmationRequest =
+					init?.credentials === 'same-origin' &&
+					/^\/api\/v1\/(auths\/(reauth(\/options)?|api_key|admin\/config|sessions\/[^/]+\/(authorize|login))|users\/[^/]+\/api_key\/rotate)$/.test(
+						resolveFetchUrl(input).pathname
+					);
+				return originalFetch(input, {
+					...init,
+					headers,
+					credentials: confirmationRequest ? 'same-origin' : 'omit'
+				});
+			};
+			const sent = sessionRevision();
+			const response = await send();
+			if (response.status !== 401 || !hasSession()) return response;
+			if (sent === sessionRevision() && (await isCurrentSessionUnauthorized(originalFetch))) {
+				try {
+					if (sent === sessionRevision() && !(await renewSession(originalFetch, true))) {
+						await clearExpiredSession();
+					}
+				} catch {
+					return response;
+				}
+			}
+			// Never replay a mutation or a consumed request body.
+			const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+			if (hasSession() && sent !== sessionRevision() && ['GET', 'HEAD'].includes(method)) {
+				return send();
+			}
 			return response;
 		};
 
@@ -959,9 +1055,20 @@
 			return nav && (el === nav || nav.contains(el));
 		}
 
+		const detachNavTouchListeners = () => {
+			document.removeEventListener('touchmove', touchmoveHandler);
+			document.removeEventListener('touchend', touchendHandler);
+			document.removeEventListener('touchcancel', touchendHandler);
+		};
+
 		const touchstartHandler = (e) => {
-			if (!isNavOrDescendant(e.target)) return;
+			if (showRefresh) showRefresh = false;
+			detachNavTouchListeners();
+			if (e.touches.length !== 1 || !isNavOrDescendant(e.target)) return;
 			touchstartY = e.touches[0].clientY;
+			document.addEventListener('touchmove', touchmoveHandler, { passive: false });
+			document.addEventListener('touchend', touchendHandler);
+			document.addEventListener('touchcancel', touchendHandler);
 		};
 
 		const touchmoveHandler = (e) => {
@@ -975,16 +1082,14 @@
 		};
 
 		const touchendHandler = (e) => {
-			if (!isNavOrDescendant(e.target)) return;
+			detachNavTouchListeners();
 			if (showRefresh) {
 				showRefresh = false;
-				location.reload();
+				if (e.type === 'touchend') location.reload();
 			}
 		};
 
-		document.addEventListener('touchstart', touchstartHandler);
-		document.addEventListener('touchmove', touchmoveHandler, { passive: false });
-		document.addEventListener('touchend', touchendHandler);
+		document.addEventListener('touchstart', touchstartHandler, { passive: true });
 
 		if (typeof window !== 'undefined') {
 			if (window.applyTheme) {
@@ -1082,6 +1187,7 @@
 				clearFolderStates();
 				cachedChats.clear();
 				pendingChatRequest.set(null);
+				userSettingsRequest = null;
 				channelRequestQueues.set({});
 				queueUserId = value?.id;
 			}
@@ -1092,12 +1198,15 @@
 				$socket?.on('events', chatEventHandler);
 				$socket?.on('events:channel', channelEventHandler);
 
+				if (!$socket?.active) $socket?.connect();
+
 				// Set up the token expiry check
 				if (tokenTimer) {
 					clearInterval(tokenTimer);
 				}
 				tokenTimer = setInterval(checkTokenExpiry, 15000);
 			} else {
+				$socket?.disconnect();
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('events:channel', channelEventHandler);
 			}
@@ -1112,22 +1221,30 @@
 		};
 		window.addEventListener('beforeunload', beforeUnloadHandler);
 
-		const token = localStorage.token;
-		const sessionUserRequest = token ? getSessionUser(token) : null;
+		const token = getAccessToken();
+		const sessionUserRequest = hasSession() ? getSessionUser(token) : null;
 		// The app is drawn once settings are in, so they load beside the config and translations.
 		sessionUserRequest
 			?.then((sessionUser) => {
-				if ($page.route.id?.startsWith('/(app)') && ['user', 'admin'].includes(sessionUser?.role)) {
+				if (
+					hasSession() &&
+					$page.route.id?.startsWith('/(app)') &&
+					['user', 'admin'].includes(sessionUser?.role)
+				) {
+					// These belong to this user, so setting the user below keeps them.
+					queueUserId = sessionUser.id;
 					const request = getUserSettings(token);
 					request.catch(() => {});
 					userSettingsRequest = { token, request };
+					if ($page.route.id === '/(app)/c/[id]' && $page.params.id)
+						void requestChat($page.params.id);
 				}
 			})
 			.catch(() => {});
 
 		let backendConfig = null;
 		try {
-			backendConfig = await getBackendConfig(localStorage.token);
+			backendConfig = await getBackendConfig(getAccessToken());
 			console.log('Backend config:', backendConfig);
 		} catch (error) {
 			if (error?.authRedirect) {
@@ -1154,6 +1271,7 @@
 			await WEBUI_NAME.set(backendConfig.name);
 
 			if ($config) {
+				stopActivity = watchBrowserActivity($config.features?.browser_session_idle_timeout ?? -1);
 				await setupSocket($config.features?.enable_websocket ?? true);
 
 				if (sessionUserRequest) {
@@ -1169,21 +1287,11 @@
 						// Keep user timezone in sync on every app load/refresh
 						const timezone = getUserTimezone();
 						if (timezone) {
-							updateUserTimezone(localStorage.token, timezone);
-						}
-
-						// Relay auth token to desktop app for API access
-						if (window.electronAPI?.send) {
-							window.electronAPI
-								.send({
-									type: 'token:update',
-									token: localStorage.token
-								})
-								.catch(() => {});
+							updateUserTimezone(getAccessToken(), timezone);
 						}
 					} else {
-						localStorage.removeItem('token');
-						await user.set(null);
+						clearAccessToken(false);
+						await user.set(undefined);
 					}
 				}
 			}
@@ -1194,35 +1302,8 @@
 
 		await tick();
 
-		if (
-			document.documentElement.classList.contains('her') &&
-			document.getElementById('progress-bar')
-		) {
-			loadingProgress.subscribe((value) => {
-				const progressBar = document.getElementById('progress-bar');
-
-				if (progressBar) {
-					progressBar.style.width = `${value}%`;
-				}
-			});
-
-			await loadingProgress.set(100);
-
-			document.getElementById('splash-screen')?.remove();
-
-			const audio = new Audio(`/audio/greeting.mp3`);
-			const playAudio = () => {
-				audio.play();
-				document.removeEventListener('click', playAudio);
-			};
-
-			document.addEventListener('click', playAudio);
-
-			loaded = true;
-		} else {
-			document.getElementById('splash-screen')?.remove();
-			loaded = true;
-		}
+		document.getElementById('splash-screen')?.remove();
+		loaded = true;
 
 		// Auto-show SyncStatsModal when opened with ?sync=true (from community)
 		if (
@@ -1237,8 +1318,7 @@
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('message', windowMessageEventHandler);
 			document.removeEventListener('touchstart', touchstartHandler);
-			document.removeEventListener('touchmove', touchmoveHandler);
-			document.removeEventListener('touchend', touchendHandler);
+			detachNavTouchListeners();
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			window.removeEventListener('pagehide', handlePageHidden);
 			window.removeEventListener('pageshow', handlePageVisible);
@@ -1272,6 +1352,8 @@
 
 	onDestroy(() => {
 		stopTether();
+		stopSession();
+		stopActivity();
 		bc.close();
 	});
 </script>
@@ -1299,7 +1381,7 @@
 
 <a
 	href="#main-content"
-	class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[9999] focus:rounded-lg focus:bg-base-0 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-base-900 focus:shadow-lg dark:focus:bg-base-800 dark:focus:text-base-100"
+	class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-[9999] focus:rounded-lg focus:bg-base-0 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-base-900 focus:shadow-lg dark:focus:bg-base-800 dark:focus:text-base-100"
 >
 	{$i18n.t('Skip to main content')}
 </a>
@@ -1320,6 +1402,18 @@
 			{/if}
 		</div>
 		<CommentsHost />
+		{#if $confirmation?.action === 'key' || $confirmation?.action === 'settings'}
+			<Modal
+				size="sm"
+				className="bg-base-0 dark:bg-base-900 rounded-2xl sm:max-w-[22rem]"
+				onRequestClose={() => $confirmation?.finish(false)}
+				ariaLabel={$i18n.t('Confirm your identity')}
+			>
+				<div class="p-4">
+					<ConfirmIdentity />
+				</div>
+			</Modal>
+		{/if}
 	</div>
 {/if}
 
@@ -1330,6 +1424,8 @@
 {#if $config?.features.enable_community_sharing}
 	<SyncStatsModal bind:show={showSyncStatsModal} eventData={syncStatsEventData} />
 {/if}
+
+<div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
 <div aria-live="polite">
 	<Toaster />

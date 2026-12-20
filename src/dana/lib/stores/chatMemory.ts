@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 /**
  * Which chats have memory switched off, keyed by chat id. A chat that was never loaded is absent
  * (memory on). Loaded when a chat opens, set by the chat menu, and kept current by the
@@ -23,7 +24,7 @@ export const recordChatMemory = (chatId: string, off: boolean) =>
 /** Reads the switch for a saved chat from the server; a failed read keeps what is known. */
 export const loadChatMemory = async (chatId: string, token?: string): Promise<boolean> => {
 	try {
-		const result = await getChatMemory(token ?? localStorage.token, chatId);
+		const result = await getChatMemory(token ?? danaToken(), chatId);
 		recordChatMemory(chatId, result.off);
 		return result.off;
 	} catch {
@@ -33,7 +34,7 @@ export const loadChatMemory = async (chatId: string, token?: string): Promise<bo
 
 /** Switches memory off or on for a chat. Throws when the server refuses. */
 export const switchChatMemory = async (chatId: string, off: boolean, token?: string) => {
-	const result = await setChatMemory(token ?? localStorage.token, chatId, off);
+	const result = await setChatMemory(token ?? danaToken(), chatId, off);
 	recordChatMemory(chatId, result.off);
 	return result.off;
 };

@@ -535,7 +535,7 @@ class _Validator:
         allowed = self.policy.get('components')
         if allowed is not None and type_ not in allowed:
             return False
-        return type_ != 'form' or self.policy['actions'].get('forms', True)
+        return type_ not in ('form', 'questions') or self.policy['actions'].get('forms', True)
 
     def node(self, value, path: str, depth: int):
         if not isinstance(value, dict) or not isinstance(value.get('type'), str):

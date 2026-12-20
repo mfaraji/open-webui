@@ -91,6 +91,18 @@ export const projectSpec = (spec: GenUISpec, ctx: BindingContext, locale = 'en-U
 					lines.push(`${indent}- ${item.time ? `${str(item.time)} — ` : ''}${str(item.title)}${item.description ? `: ${str(item.description)}` : ''}`);
 				}
 				break;
+			case 'causes':
+				(p.items ?? []).forEach((item: Record<string, unknown>, index: number) => {
+					lines.push(`${indent}${index + 1}. **${str(item.title)}** — ${str(item.detail)}`);
+					if (item.sign) lines.push(`${indent}   ${str(item.sign)}`);
+				});
+				break;
+			case 'questions':
+				for (const item of p.items ?? []) {
+					const options = (item.options ?? []).map((option: { label: unknown }) => str(option.label));
+					lines.push(`${indent}- ${str(item.label)}${options.length ? ` (${options.join(' / ')})` : ''}`);
+				}
+				break;
 			case 'calendar':
 				for (const event of p.events ?? []) {
 					lines.push(`${indent}- ${formatValue(event.date, 'date', locale)}${event.time ? ` ${str(event.time)}` : ''}: ${str(event.title)}`);

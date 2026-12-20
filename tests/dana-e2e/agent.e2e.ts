@@ -26,7 +26,7 @@ test.describe('desktop sidebar', () => {
 		const mock = await open(page, '/');
 		const shortcut = page.locator('#dana-agent-shortcut a');
 		await expect(shortcut).toBeVisible();
-		await expect(shortcut).toContainText('Dana');
+		await expect(shortcut).toContainText('Assistant');
 		await shortcut.click();
 		await expect(page).toHaveURL(new RegExp(`/c/${PRIMARY}$`));
 		expect(mock.calls.filter((c) => c === 'POST /dana/agent/primary')).toHaveLength(1);

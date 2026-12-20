@@ -110,13 +110,14 @@
 					<img
 						src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${item.model.id}${hasConfiguredName(item.model) ? `&lang=${$i18n.language}` : ''}&v=${item.model.info?.updated_at}`}
 						alt={$i18n.t('{{modelName}} profile image', { modelName: item.label })}
-						class="flex size-4 items-center rounded-full"
+						class="flex size-4 items-center rounded"
 						loading="lazy"
 						on:error={(e) => {
 							// LICENSE covers this Open WebUI fallback logo.
 							// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 							// https://docs.openwebui.com/license.
-							e.currentTarget.src = '/favicon.png';
+							if (!e.currentTarget.src.endsWith('/favicon.png'))
+								e.currentTarget.src = '/favicon.png';
 						}}
 					/>
 				</Tooltip>
@@ -191,7 +192,7 @@
 							<div class=" flex items-center">
 								<span class="relative flex size-1.5">
 									<span
-										class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"
+										class="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"
 									/>
 									<span class="relative inline-flex size-1.5 rounded-full bg-green-500" />
 								</span>

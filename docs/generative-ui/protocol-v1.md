@@ -78,6 +78,7 @@ Shared value sets:
 | `progress` | no | `value`*: number<br>`max`: number<br>`label`: text<br>`tone`: tone<br>`showValue`: boolean<br>`format`: format | progress bar |
 | `gauge` | no | `value`*: number<br>`min`: number<br>`max`: number<br>`label`: text<br>`unit`: text<br>`format`: format<br>`thresholds`: list of {value*: number, tone*: tone} | semicircle gauge |
 | `table` | no | `columns`*: list of {label*: text, align: start \| center \| end, format: format, highlight: boolean}<br>`rows`*: rows<br>`caption`: text<br>`sortable`: boolean<br>`maxRows`: number | sortable table; good for comparisons (true/false cells show as check/cross) |
+| `causes` | no | `items`*: list (≤8) of {title*: text, detail*: text, sign: text, image: image, alt: text} | ranked likely causes of a problem, most likely first. Each row shows a small thumbnail at the inline start (right in Persian) when `image` is an allowed https picture that loads; otherwise the text takes the full width. Direction follows the items' own words. |
 | `timeline` | no | `items`*: list of {time: text, title*: text, description: text, tone: tone, icon: icon} | ordered events |
 | `calendar` | no | `month`: date<br>`events`: list of {date*: date, title*: text, time: text, tone: tone}<br>`bind`: key<br>`on`: events {change: actionName} | month calendar with events |
 | `kv` | no | `items`*: list of {label*: text, value*: text, icon: icon}<br>`cols`: number | key/value details list |
@@ -107,6 +108,7 @@ Shared value sets:
 | `date` | no | `label`: text<br>`bind`*: key<br>`mode`: date \| time \| datetime<br>`min`: date<br>`max`: date<br>`on`: events {change: actionName} | date/time picker bound to a state key |
 | `input` | no | `label`: text<br>`bind`*: key<br>`placeholder`: text<br>`multiline`: boolean<br>`inputType`: text \| number<br>`maxLength`: number | text input bound to a state key |
 | `form` | yes | `submitLabel`: text<br>`on`*: events {submit: actionName} | groups inputs; submit runs a registered action (use {{key}} in its prompt) |
+| `questions` | no | `items`*: list (≤8) of {id*: key, label*: text, kind: text \| choice, options: options, placeholder: text}<br>`submitLabel`: text | follow-up questionnaire. One button sends every answered question as **one user message** (`- label: answer` per line, option labels rather than values) through the chat's normal send path, without a confirmation dialog: the text is only what the user typed or picked. The answers stay in place if sending fails or a reply is still being written, and the button is locked while a send is pending and after it succeeds. A choice without options becomes a text question; duplicate ids keep the first. Hidden when forms are disabled. |
 | `segmented` | no | `label`: text<br>`bind`*: key<br>`options`*: options<br>`on`: events {change: actionName} | segmented toggle bound to a state key |
 
 ### Actions
@@ -243,15 +245,17 @@ See [ADR 0011](adr/0011-server-backed-interactions.md).
 
 1. **Parse** (`parse.ts`). Enforces the size limit and `JSON.parse`, then rebuilds the value
    into fresh objects, rejecting `__proto__`, `constructor` and `prototype` keys. Any failure
-   shows a card with "This view couldn't be displayed" and a Details disclosure with the reason
-   and the source.
+   shows a card with "This view couldn't be displayed" and a Details disclosure with the reason.
+   The block's source is never shown.
 2. **Validate** (`validate.ts`). Produces a normalised spec, warnings and errors.
    - Unknown props are dropped.
    - Invalid optional props are dropped.
    - A node that is unknown, disabled by policy, or missing a required prop is replaced by a
      `stack` of its valid children, or by a `text` node built from its `text`, `value`,
      `label` or `title`; otherwise it is removed.
-   - Only a missing or unsupported `v`, or an unusable root, fails the whole block.
+   - Only a missing or unsupported `v`, or an unusable root, fails the whole block. Such a block
+     that still parses as an object with a `root` renders as its text projection, ordinary
+     Markdown, instead of the error card (`GenUIBlock.svelte` `recover`).
    - Recovery for slips seen in evaluation (both validators): when a finished block (ending in
      `}` or `]`) fails to parse, its trailing closing brackets are rebuilt from the bracket
      stack once; a truncated block is never completed. Physical alignment words map to logical

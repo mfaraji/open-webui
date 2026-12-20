@@ -92,15 +92,21 @@
 	export let topPadding = false;
 	export let allowEmbeds = false;
 	export let allowToolApproval = false;
+	/** @type {number | null} */
+	export let responseStartedAt = null;
+	/** @type {number | null} */
+	export let responseEndedAt = null;
 
 	export let onSave = (e) => {};
 	export let onSourceClick = (e) => {};
 	export let onTaskClick = (e) => {};
 	export let onToolCallResolved = (e) => {};
 	export let onSetInputText = (text) => {};
-	/** Opens the chat's artifacts; null where messages render outside a chat. */
+	/** Opens the chat's preview; null where messages render outside a chat. */
 	/** @type {((code?: string) => void) | null} */
-	export let onOpenArtifacts = null;
+	export let onOpenPreview = null;
+	/** @type {((path: string) => void) | null} */
+	export let onOpenPath = null;
 
 	// Generative UI (src/lib/genui): ```genui blocks bind to this message's tool results and
 	// may run actions only in an interactive (non read-only, non preview) message.
@@ -153,7 +159,7 @@
 	// The final code fence can render after the response is marked done.
 	let hasStreamed = !done;
 	$: if (!done) hasStreamed = true;
-	const seenArtifactIds = new Set();
+	const seenPreviewIds = new Set();
 	/** @type {ReturnType<typeof selectedComment>} */
 	let commentSelection = null;
 
@@ -166,16 +172,16 @@
 		) => {
 			const { lang = '', raw = '', text: code = '' } = token;
 			const normalizedLang = lang.toLowerCase();
-			const isArtifact =
+			const isPreview =
 				['html', 'svg'].includes(normalizedLang) ||
 				(normalizedLang === 'xml' && code.toLowerCase().includes('<svg'));
-			const artifactId = codeBlockId || `${normalizedLang}:${raw}`;
-			if (!isArtifact || !hasClosingCodeFence(raw) || seenArtifactIds.has(artifactId)) return;
+			const previewId = codeBlockId || `${normalizedLang}:${raw}`;
+			if (!isPreview || !hasClosingCodeFence(raw) || seenPreviewIds.has(previewId)) return;
 			// Restored blocks are seen too, so continuing a response cannot reopen them.
-			seenArtifactIds.add(artifactId);
+			seenPreviewIds.add(previewId);
 
 			if (
-				onOpenArtifacts &&
+				onOpenPreview &&
 				hasStreamed &&
 				(content !== initialContent || getOutputText(output) !== initialOutputText) &&
 				($settings?.detectArtifacts ?? true) &&
@@ -183,7 +189,7 @@
 				!$mobile
 			) {
 				await tick();
-				onOpenArtifacts();
+				onOpenPreview();
 			}
 		}
 	);
@@ -191,7 +197,7 @@
 	const previewHandler = /** @type {any} */ (
 		async (/** @type {string} */ value) => {
 			showEmbeds.set(false);
-			onOpenArtifacts?.(value);
+			onOpenPreview?.(value);
 		}
 	);
 
@@ -242,6 +248,7 @@
 	};
 
 	const keydownHandler = (e) => {
+		if (e.isComposing || e.keyCode === 229) return;
 		if (e.key === 'Escape') {
 			closeFloatingButtons();
 		}
@@ -297,6 +304,8 @@
 			{done}
 			{allowEmbeds}
 			{allowToolApproval}
+			{responseStartedAt}
+			{responseEndedAt}
 			{editCodeBlock}
 			{topPadding}
 			{sourceIds}
@@ -308,6 +317,7 @@
 			{onSave}
 			onUpdate={markdownUpdateHandler}
 			onPreview={previewHandler}
+			{onOpenPath}
 		/>
 	{:else if $settings?.renderMarkdownInAssistantMessages ?? true}
 		<div
@@ -318,7 +328,7 @@
 				target_type: 'chat_message',
 				target_id: messageId,
 				surface_id: 'content',
-				content_hash: contentHash(content ?? ''),
+				content_hash: () => contentHash(content ?? ''),
 				enabled: done && !compactPreview && !!chatId,
 				toolbar_id: floatingButtons ? `floating-buttons-${id}` : undefined
 			}}
@@ -328,6 +338,7 @@
 				{chatId}
 				{messageId}
 				content={formatMessageContent(content)}
+				{onOpenPath}
 				{model}
 				{save}
 				{preview}
@@ -374,7 +385,7 @@
 					target_type: 'chat_message',
 					target_id: messageId,
 					surface_id: 'content',
-					content_hash: contentHash(content ?? ''),
+					content_hash: () => contentHash(content ?? ''),
 					enabled: done && !compactPreview && !!chatId,
 					toolbar_id: floatingButtons ? `floating-buttons-${id}` : undefined
 				}}

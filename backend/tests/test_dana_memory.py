@@ -62,7 +62,7 @@ def vectors(monkeypatch):
         return None
 
     monkeypatch.setattr(memories_router, 'ASYNC_VECTOR_DB_CLIENT', fake)
-    monkeypatch.setattr(builtin, 'ASYNC_VECTOR_DB_CLIENT', fake)
+    monkeypatch.setattr(builtin, 'ASYNC_VECTOR_DB_CLIENT', fake, raising=False)
     monkeypatch.setattr(memories_router, 'publish_event', nothing)
     monkeypatch.setattr(memories_router, 'check_memories_permission', nothing)
     monkeypatch.setattr(dana_actions, 'emit', nothing)
@@ -213,10 +213,10 @@ def test_tools_follow_the_scope(vectors):
                 await builtin.search_memories(query='surprise', __request__=fake_request(), __user__=user_dict)
             )
             assert found == []
-            refused = json.loads(await builtin.delete_memory(private.id, __request__=fake_request(), __user__=user_dict))
-            assert 'error' in refused
+            refused = json.loads(await builtin.update_memory([{'action': 'remove', 'id': private.id}], __request__=fake_request(), __user__=user_dict))
+            assert 'error' in refused  # the agent's private memory is invisible to Chat
             refused = json.loads(
-                await builtin.add_memory('secret', visibility='agent_only', __request__=fake_request(), __user__=user_dict)
+                await builtin.update_memory([{'action': 'add', 'content': 'secret', 'visibility': 'agent_only'}], __request__=fake_request(), __user__=user_dict)
             )
             assert 'error' in refused
 
@@ -224,14 +224,14 @@ def test_tools_follow_the_scope(vectors):
             listed = json.loads(await builtin.list_memories(__request__=fake_request(), __user__=user_dict))
             assert 'planning a surprise' in {m['content'] for m in listed}
             added = json.loads(
-                await builtin.add_memory('keep quiet', visibility='agent_only', __request__=fake_request(), __user__=user_dict)
+                await builtin.update_memory([{'action': 'add', 'content': 'keep quiet', 'visibility': 'agent_only'}], __request__=fake_request(), __user__=user_dict)
             )
-            assert added['status'] == 'success'
-            plain = json.loads(await builtin.add_memory('likes rain', __request__=fake_request(), __user__=user_dict))
+            assert added[0]['status'] == 'created'
+            plain = json.loads(await builtin.update_memory([{'action': 'add', 'content': 'likes rain'}], __request__=fake_request(), __user__=user_dict))
 
         with dana_memory.using(OWNER):
-            assert dana_memory.visibility_of(await Memories.get_memory_by_id(added['id'])) == 'agent_only'
-            assert dana_memory.visibility_of(await Memories.get_memory_by_id(plain['id'])) == 'shared'
+            assert dana_memory.visibility_of(await Memories.get_memory_by_id(added[0]['memory']['id'])) == 'agent_only'
+            assert dana_memory.visibility_of(await Memories.get_memory_by_id(plain[0]['memory']['id'])) == 'shared'
 
     run(go())
 

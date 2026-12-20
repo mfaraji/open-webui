@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// One ongoing workflow: what it is, its state and schedule, the next run, its recent results,
 	// and the controls. Changes are made by talking to the agent, so there is no editor here.
 	import { createEventDispatcher, getContext } from 'svelte';
@@ -48,7 +49,7 @@
 		recentLoading = true;
 		recentError = '';
 		try {
-			recent = await listWorkflowRuns(localStorage.token, workflow.id, 10);
+			recent = await listWorkflowRuns(danaToken(), workflow.id, 10);
 		} catch (error) {
 			recentError = error instanceof Error ? error.message : String(error);
 		} finally {

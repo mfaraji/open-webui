@@ -148,6 +148,10 @@ export const mockApp = async (page: Page, options: Options = {}): Promise<Mock> 
 	await page.route('**/api/version/updates', (route) =>
 		json(route, { current: '0.13.5', latest: '0.13.5' })
 	);
+	// v0.14 browser sessions: the shell renews its session before it draws.
+	await page.route('**/api/v1/auths/sessions/refresh/browser', (route) =>
+		json(route, { expires_at: Math.floor(Date.now() / 1000) + 3600 })
+	);
 	await page.route('**/api/v1/auths/', (route) =>
 		json(route, {
 			id: 'u1',

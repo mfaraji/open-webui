@@ -190,3 +190,49 @@
 	overflow-wrap: anywhere;
 }
 .genui-source:hover { color: var(--g-accent, currentColor); }
+
+/* Likely causes: compact rows, the picture at the inline start (right in Persian). Text reads at
+   the message's own size so the list feels like part of the answer, not a widget. */
+.genui-causes .genui-cause + .genui-cause { border-block-start: 1px solid var(--g-border); }
+.genui-cause-image {
+	width: 4.5rem;
+	height: 4.5rem;
+}
+@container (min-width: 32rem) {
+	.genui-cause-image { width: 5.5rem; height: 5.5rem; }
+}
+.genui-cause-title { font-size: 1rem; font-weight: 600; line-height: 1.6; }
+.genui-cause-detail { font-size: 0.9375rem; line-height: 1.75; }
+.genui-cause-sign { font-size: 0.875rem; line-height: 1.7; color: var(--g-muted); }
+
+/* Follow-up questions: labels in the content's direction, single-choice answers as chips. */
+.genui-questions {
+	padding: 1rem;
+	border: 1px solid var(--g-border);
+	border-radius: var(--g-radius);
+	background: var(--g-surface);
+}
+.genui-question-label { display: block; font-size: 0.9375rem; font-weight: 600; line-height: 1.6; }
+.genui-questions .genui-field { min-height: 2.75rem; font-size: 1rem; }
+.genui-choice {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.5rem;
+	padding: 0.375rem 0.875rem;
+	border-radius: 999px;
+	border: 1px solid var(--g-border);
+	background: var(--g-surface);
+	font-size: 0.9375rem;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+.genui-choice:hover { background: var(--g-elevated); }
+.genui-choice:has(input:focus-visible) { outline: 2px solid var(--g-focus); outline-offset: 2px; }
+.genui-choice-on,
+.genui-choice-on:hover {
+	border-color: var(--g-accent);
+	background: color-mix(in srgb, var(--g-accent) 12%, var(--g-surface));
+	font-weight: 500;
+}
+fieldset:disabled .genui-choice { cursor: default; opacity: 0.7; }
+.genui-questions .genui-button { min-height: 2.75rem; font-size: 1rem; }

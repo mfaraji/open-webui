@@ -99,11 +99,11 @@ def test_only_the_agent_creates_its_workflows_and_they_are_confirmed_from_what_w
 
         made = await make_workflow(user, tools=['tasks'])
         stored = await Automations.get_by_id(made['id'])
-        assert stored.meta['dana_scope'] == 'agent' and stored.data['model_id'] == 'dana'
-        assert stored.data['rrule'].endswith('RRULE:FREQ=DAILY') and 'T080000' in stored.data['rrule']
+        assert stored.meta['dana_scope'] == 'agent' and stored.data['action']['model_id'] == 'dana'
+        assert (rule := stored.data['triggers'][0]['rrule']).endswith('RRULE:FREQ=DAILY') and 'T080000' in rule
         assert made['status'] == 'active' and made['schedule_text'] == 'every day at 08:00'
         assert made['timezone'] == 'Asia/Tehran' and made['next_runs_local'][0].endswith('08:00+03:30')
-        assert made['tools'] == ['tasks'] and 'Send a short news digest' in stored.data['prompt']
+        assert made['tools'] == ['tasks'] and 'Send a short news digest' in stored.data['action']['prompt']
         assert made['deliver'] == 'conversation'
         # Tools the account may not use (web search is off here) are refused, with what is available.
         with pytest.raises(WorkflowError) as e:
@@ -226,13 +226,13 @@ def test_the_generic_automation_routes_are_closed_to_agent_workflows():
                 await router.get_accessible_automation(made['id'], user, permission, None)
             assert e.value.status_code == 404
 
-        chat_form = AutomationForm(name='c', data=AutomationData(prompt='p', model_id='gemini'))
+        chat_form = AutomationForm(name='c', data=AutomationData(action={'type': 'prompt', 'prompt': 'p', 'model_id': 'gemini'}))
         from open_webui.utils import dana_scope
 
         dana_scope.check_create(chat_form)  # a Chat automation is fine
         for form in (
-            AutomationForm(name='c', data=AutomationData(prompt='p', model_id='dana')),
-            AutomationForm(name='c', data=AutomationData(prompt='p', model_id='gemini'), meta={'dana_scope': 'agent'}),
+            AutomationForm(name='c', data=AutomationData(action={'type': 'prompt', 'prompt': 'p', 'model_id': 'dana'})),
+            AutomationForm(name='c', data=AutomationData(action={'type': 'prompt', 'prompt': 'p', 'model_id': 'gemini'}), meta={'dana_scope': 'agent'}),
         ):
             with pytest.raises(HTTPException) as e:
                 dana_scope.check_create(form)
@@ -309,7 +309,7 @@ def test_results_come_back_to_the_agents_conversation_once():
         assert listed['failing'] is True and listed['last_run']['summary'] == 'Search is down'
 
         # A Chat automation gets no card and no delivery row.
-        chat_automation = await Automations.insert(user.id, AutomationForm(name='c', data=AutomationData(prompt='p', model_id='gemini')), None)
+        chat_automation = await Automations.insert(user.id, AutomationForm(name='c', data=AutomationData(action={'type': 'prompt', 'prompt': 'p', 'model_id': 'gemini'})), None)
         chat_run = await AutomationRuns.insert(chat_automation.id, 'success')
         await dana_workflows.after_run(fake_request().app, chat_automation.id, chat_run)
         await settle()
@@ -325,7 +325,7 @@ def test_renaming_the_agent_or_changing_its_model_keeps_the_workflows():
         await DanaAgents.get_or_create(user.id)
         await DanaAgents.update(user.id, {'name': 'Nilufar', 'base_model_id': 'gpt-6.2-astra'})
         rows = await dana_workflows.list_rows(user.id)
-        assert [r.id for r in rows] == [made['id']] and rows[0].data['model_id'] == 'dana'
+        assert [r.id for r in rows] == [made['id']] and rows[0].data['action']['model_id'] == 'dana'
 
     run(go())
 

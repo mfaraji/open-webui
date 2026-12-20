@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaToken } from '$dana/lib/auth';
 	// Ongoing work: what the agent keeps doing for the person on a schedule. Work is created and
 	// changed by talking to the agent; this screen shows it, runs it and pauses or stops it.
 	import { getContext, onDestroy, onMount } from 'svelte';
@@ -57,7 +58,7 @@
 	const load = async (quiet = false) => {
 		const request = ++requestNumber;
 		try {
-			const result = await listAgentWorkflows(localStorage.token, 'all');
+			const result = await listAgentWorkflows(danaToken(), 'all');
 			if (request !== requestNumber) return;
 			items = result;
 			loadError = '';
@@ -99,7 +100,7 @@
 		busy = { ...busy, [item.id]: action };
 		try {
 			const key = action === 'run' ? (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`) : undefined;
-			const updated = await actOnWorkflow(localStorage.token, item.id, action, key);
+			const updated = await actOnWorkflow(danaToken(), item.id, action, key);
 			items = replaceWorkflow(items, { ...updated, running: updated.running || !!updated.run_started });
 			if (action === 'run' && updated.already_running)
 				toast.info($i18n.t('“{{workflow}}” is already running.', { workflow: item.name }));

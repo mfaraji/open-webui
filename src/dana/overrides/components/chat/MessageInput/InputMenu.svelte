@@ -1,8 +1,18 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 
-	import { config, user, tools as _tools, mobile, knowledge, visibleControls } from '$lib/stores';
+	import {
+		canUseArtifacts,
+		canUseCanvas,
+		canUseNotes,
+		config,
+		user,
+		tools as _tools,
+		mobile,
+		knowledge,
+		visibleControls
+	} from '$lib/stores';
 	import { getKnowledgeBases } from '$lib/apis/knowledge';
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -20,15 +30,15 @@
 	import Database from '$lib/components/icons/Database.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
-	import PageEdit from '$lib/components/icons/PageEdit.svelte';
 	import Chats from '$lib/components/chat/MessageInput/InputMenu/Chats.svelte';
 	import Files from '$lib/components/chat/MessageInput/InputMenu/Files.svelte';
-	import Notes from '$lib/components/chat/MessageInput/InputMenu/Notes.svelte';
+	import Library from '$lib/components/chat/MessageInput/InputMenu/Library.svelte';
 	import Knowledge from '$lib/components/chat/MessageInput/InputMenu/Knowledge.svelte';
 	import AttachWebpageModal from '$lib/components/chat/MessageInput/AttachWebpageModal.svelte';
 	import GoogleDriveModal from '$dana/components/chat/MessageInput/GoogleDriveModal.svelte';
 	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
 	import Mic from '$lib/components/icons/Mic.svelte';
+	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import CursorArrowRays from '$lib/components/icons/CursorArrowRays.svelte';
 
 	const i18n: any = getContext('i18n');
@@ -67,7 +77,7 @@
 		'image',
 		'video',
 		'files',
-		'notes',
+		'library',
 		'knowledge',
 		'chats',
 		'terminal',
@@ -82,8 +92,7 @@
 	$: showAddContext =
 		$visibleControls['chat.attach_webpage'] ||
 		$visibleControls['chat.attach_files'] ||
-		(($config?.features?.enable_notes ?? false) &&
-			($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)) &&
+		(($canUseNotes || $canUseCanvas || $canUseArtifacts) &&
 			$visibleControls['chat.attach_notes']) ||
 		$visibleControls['chat.attach_knowledge'] ||
 		$visibleControls['chat.reference_chats'] ||
@@ -140,6 +149,28 @@
 			inputFilesHandler(inputFiles);
 		}
 	};
+
+	let menuElement: HTMLElement;
+	let previousTab = '';
+	let triggerIndex = 0;
+	const tabTriggers: Record<string, { parentTab: string; index: number }> = {};
+
+	const getMenuItems = () =>
+		[...menuElement.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])')].filter(
+			(item) => item.getClientRects().length > 0
+		);
+
+	const focusTabItem = async (fromTab: string) => {
+		const isBack = tabTriggers[fromTab]?.parentTab === tab;
+		if (!isBack) tabTriggers[tab] = { parentTab: fromTab, index: triggerIndex };
+		await tick();
+		getMenuItems()[isBack ? tabTriggers[fromTab].index : 0]?.focus();
+	};
+
+	$: if (tab !== previousTab) {
+		if (show && menuElement.contains(document.activeElement)) focusTabItem(previousTab);
+		previousTab = tab;
+	}
 
 	const onSelect = (item) => {
 		if (files.find((f) => f.id === item.id)) {
@@ -202,7 +233,22 @@
 		<slot />
 	</Tooltip>
 
-	<div slot="content" class="flex min-h-0 flex-col">
+	<!-- svelte-ignore a11y-no-static-element-interactions -->
+	<div
+		slot="content"
+		bind:this={menuElement}
+		class="flex min-h-0 flex-col"
+		on:click|capture={(event) => {
+			// Safari does not focus a clicked button.
+			triggerIndex = getMenuItems().findIndex((item) => item.contains(event.target as Node));
+		}}
+		on:keydown={(event) => {
+			if (event.key === 'Escape' && tab !== '') {
+				event.stopPropagation();
+				getMenuItems()[0]?.click();
+			}
+		}}
+	>
 		<DropdownMenu
 			className="w-70 min-h-0 transition {hasInternalList
 				? 'flex flex-col overflow-hidden'
@@ -285,8 +331,6 @@
 					{/if}
 				</div>
 			{/if}
-
-			<slot name="terminal" />
 
 			{#if tab === ''}
 				<div in:fly={{ x: -20, duration: 150 }}>
@@ -462,6 +506,41 @@
 						</Tooltip>
 					{/if}
 
+					{#if ($canUseNotes || $canUseCanvas || $canUseArtifacts) && $visibleControls['chat.attach_notes']}
+						<Tooltip
+							content={fileUploadCapableModels.length !== selectedModels.length
+								? $i18n.t('Model(s) do not support file upload')
+								: !fileUploadEnabled
+									? $i18n.t('You do not have permission to upload files.')
+									: ''}
+							className="w-full"
+						>
+							<button
+								role="menuitem"
+								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
+									? 'opacity-50'
+									: ''}"
+								on:click={() => {
+									if (fileUploadEnabled) {
+										tab = 'library';
+									}
+								}}
+							>
+								<NotesIcon className="size-3.5" />
+
+								<div class="flex items-center w-full justify-between">
+									<div class=" line-clamp-1">
+										{$i18n.t('Attach from Library')}
+									</div>
+
+									<div class="text-base-500">
+										<ChevronRight />
+									</div>
+								</div>
+							</button>
+						</Tooltip>
+					{/if}
+
 					{#if $visibleControls['chat.attach_files']}
 						<Tooltip
 							content={fileUploadCapableModels.length !== selectedModels.length
@@ -487,41 +566,6 @@
 								<div class="flex items-center w-full justify-between">
 									<div class="line-clamp-1">
 										{$i18n.t('Attach Files')}
-									</div>
-
-									<div class="text-base-500">
-										<ChevronRight />
-									</div>
-								</div>
-							</button>
-						</Tooltip>
-					{/if}
-
-					{#if ($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)) && $visibleControls['chat.attach_notes']}
-						<Tooltip
-							content={fileUploadCapableModels.length !== selectedModels.length
-								? $i18n.t('Model(s) do not support file upload')
-								: !fileUploadEnabled
-									? $i18n.t('You do not have permission to upload files.')
-									: ''}
-							className="w-full"
-						>
-							<button
-								role="menuitem"
-								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
-									? 'opacity-50'
-									: ''}"
-								on:click={() => {
-									if (fileUploadEnabled) {
-										tab = 'notes';
-									}
-								}}
-							>
-								<PageEdit />
-
-								<div class="flex items-center w-full justify-between">
-									<div class=" line-clamp-1">
-										{$i18n.t('Attach Notes')}
 									</div>
 
 									<div class="text-base-500">
@@ -832,7 +876,7 @@
 
 					<Knowledge {onSelect} />
 				</div>
-			{:else if tab === 'notes'}
+			{:else if tab === 'library'}
 				<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
 					<button
 						role="menuitem"
@@ -845,12 +889,12 @@
 
 						<div class="flex items-center w-full justify-between">
 							<div>
-								{$i18n.t('Notes')}
+								{$i18n.t('Library')}
 							</div>
 						</div>
 					</button>
 
-					<Notes {onSelect} />
+					<Library {onSelect} />
 				</div>
 			{:else if tab === 'files'}
 				<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
@@ -943,6 +987,7 @@
 					{/if}
 				</div>
 			{/if}
+			<slot name="terminal" />
 			<slot name="integrations" />
 		</DropdownMenu>
 	</div>

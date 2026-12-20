@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { modelPickerName } from '$dana/lib/utils/modelNames';
 	import { danaAgentName } from '$dana/lib/stores/agent';
+	import { getAccessToken } from '$lib/stores/session';
 	import { mobile, pinnedModels, settings, user } from '$lib/stores';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -51,7 +52,7 @@
 			return;
 		}
 		settings.set({ ...$settings, models: selectedModels });
-		await updateUserSettings(localStorage.token, { ui: { models: selectedModels } });
+		await updateUserSettings(getAccessToken(), { ui: { models: selectedModels } });
 
 		toast.success($i18n.t('Default model updated'));
 	};
@@ -63,7 +64,7 @@
 				? $pinnedModels.filter((id) => id !== modelId)
 				: [...$pinnedModels, modelId]
 		});
-		await updateUserSettings(localStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
+		await updateUserSettings(getAccessToken(), { ui: { pinnedModels: $settings.pinnedModels } });
 	};
 
 	$: if (selectedModels.length > 0 && ($models ?? []).length > 0) {

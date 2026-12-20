@@ -439,7 +439,7 @@ class Validator {
 		const type = value.type.trim();
 		const def = catalog.components[type];
 		const allowed =
-			!!def && componentAllowed(this.policy, type) && (type !== 'form' || this.policy.actions.forms);
+			!!def && componentAllowed(this.policy, type) && ((type !== 'form' && type !== 'questions') || this.policy.actions.forms);
 		if (!allowed) {
 			this.warn(path, def ? `Component "${type}" is disabled` : `Unknown component "${type}"`);
 			return this.degrade(value, path, depth);

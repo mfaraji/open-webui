@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { danaSignedIn } from '$dana/lib/auth';
 	// First launch of the installed app: offer phone notifications once, with a reason, before the phone asks.
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
@@ -21,7 +22,7 @@
 	};
 
 	const check = async () => {
-		if (checked || !localStorage.token || !isInstalledApp()) return;
+		if (checked || !danaSignedIn() || !isInstalledApp()) return;
 		checked = true;
 		if (localStorage.getItem(WELCOME_KEY)) return;
 		const status = await getStatus().catch(() => null);

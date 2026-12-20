@@ -1,3 +1,4 @@
+import { danaToken } from '$dana/lib/auth';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 export interface GenUISettings {
@@ -37,7 +38,7 @@ const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
 		...init,
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${localStorage.token ?? ''}`,
+			Authorization: `Bearer ${danaToken()}`,
 			...(init.headers ?? {})
 		}
 	});

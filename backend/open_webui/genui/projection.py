@@ -195,6 +195,16 @@ def project_spec(spec: dict, locale: str = 'en', max_length: int = MAX_PROJECTIO
                 time = f'{_str(item["time"])} — ' if item.get('time') else ''
                 description = f': {_str(item["description"])}' if item.get('description') else ''
                 lines.append(f'{indent}- {time}{_str(item.get("title"))}{description}')
+        elif kind == 'causes':
+            for index, item in enumerate(p.get('items') or [], start=1):
+                lines.append(f'{indent}{index}. **{_str(item.get("title"))}** — {_str(item.get("detail"))}')
+                if item.get('sign'):
+                    lines.append(f'{indent}   {_str(item["sign"])}')
+        elif kind == 'questions':
+            for item in p.get('items') or []:
+                options = [_str(option.get('label')) for option in item.get('options') or []]
+                choices = f' ({" / ".join(options)})' if options else ''
+                lines.append(f'{indent}- {_str(item.get("label"))}{choices}')
         elif kind == 'calendar':
             for event in p.get('events') or []:
                 time = f' {_str(event["time"])}' if event.get('time') else ''

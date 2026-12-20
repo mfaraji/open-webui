@@ -452,6 +452,45 @@
 				"options": { "type": "options", "required": true },
 				"on": { "type": "events", "values": ["change"] }
 			}
+		},
+		"causes": {
+			"category": "data",
+			"desc": "ranked likely causes of a problem",
+			"children": false,
+			"props": {
+				"items": {
+					"type": "list",
+					"required": true,
+					"maxItems": 8,
+					"fields": {
+						"title": { "type": "text", "required": true },
+						"detail": { "type": "text", "required": true },
+						"sign": { "type": "text", "desc": "the symptom that tells this cause apart" },
+						"image": { "type": "image" },
+						"alt": { "type": "text" }
+					}
+				}
+			}
+		},
+		"questions": {
+			"category": "input",
+			"desc": "follow-up questions; its button sends all answers",
+			"children": false,
+			"props": {
+				"items": {
+					"type": "list",
+					"required": true,
+					"maxItems": 8,
+					"fields": {
+						"id": { "type": "key", "required": true },
+						"label": { "type": "text", "required": true },
+						"kind": { "type": "enum", "values": ["text", "choice"] },
+						"options": { "type": "options" },
+						"placeholder": { "type": "text" }
+					}
+				},
+				"submitLabel": { "type": "text" }
+			}
 		}
 	},
 	"brief": {
