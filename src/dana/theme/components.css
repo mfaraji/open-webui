@@ -86,7 +86,7 @@ html:not(.dark) #sidebar {
 	border-top-color: var(--ds-border-subtle);
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 767px) {
 	#sidebar-chat-item {
 		min-height: max(var(--ds-touch-target), calc(32px * var(--app-text-scale, 1)));
 	}
@@ -625,9 +625,7 @@ body > .dana-sheet-scrim {
 /* ---------- Messages ---------- */
 /* Answer actions are touch targets on phones; the row scrolls sideways when more actions exist. */
 @media (pointer: coarse), (max-width: 767px) {
-	#response-content-container ~ div .buttons button,
-	.buttons button.copy-response-button,
-	.buttons button.regenerate-response-button {
+	.buttons button {
 		min-width: var(--ds-touch-target);
 		min-height: var(--ds-touch-target);
 	}
@@ -778,4 +776,22 @@ body > .dana-sheet-scrim {
 	padding-inline: 0.125rem;
 	border: 1px solid var(--dana-border);
 	border-radius: 0.875rem;
+}
+
+/* ---------- 44px hit areas ---------- */
+/* The icon stays small; the button around it (or an invisible area over it) is 44px on phones and touch screens. */
+@media (pointer: coarse), (max-width: 767px) {
+	/* The machine chip's clear button above the composer. */
+	.dana-chip-clear::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		inset-inline-start: 50%;
+		width: var(--ds-touch-target);
+		height: var(--ds-touch-target);
+		transform: translate(-50%, -50%);
+	}
+	[dir='rtl'] .dana-chip-clear::after {
+		transform: translate(50%, -50%);
+	}
 }

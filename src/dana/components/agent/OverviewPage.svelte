@@ -26,7 +26,16 @@
 	import { executionStatus, formatWhen } from '$dana/lib/agentWork';
 	import { listenDanaEvents } from '$dana/lib/danaEvents';
 	import { getActiveLocale } from '$dana/lib/i18n/locale';
-	import { greeting, recentItems, runningNow, upcomingItems } from '$dana/lib/overview';
+	import {
+		greeting,
+		quickActions,
+		recentItems,
+		runningNow,
+		upcomingItems,
+		type QuickAction,
+		type RecentState
+	} from '$dana/lib/overview';
+	import { getConnections, type ConnectionApp } from '$dana/lib/apis/danaConnections';
 	import { openPrimaryConversation } from '$dana/lib/openPrimary';
 	import {
 		danaAgent,
@@ -52,6 +61,7 @@
 	let sending = false;
 	let tasks: DanaTask[] = [];
 	let applied: DanaProposal[] = [];
+	let apps: ConnectionApp[] | null = null;
 	let extrasLoaded = false;
 	let extrasError = '';
 	let extrasNumber = 0;
@@ -88,14 +98,68 @@
 	$: upcoming = upcomingItems(workflows, tasks, now, 5);
 	$: recent = recentItems(workflows, tasks, applied, 5);
 
+	$: allQuiet =
+		loaded &&
+		extrasLoaded &&
+		!errors.proposals &&
+		!errors.workflows &&
+		!extrasError &&
+		!approvals.length &&
+		!failedItems.length &&
+		!noticeCount &&
+		!running.length &&
+		!waiting.length &&
+		!upcoming.length;
+	$: actions = quickActions(apps);
+
+	const runAction = async (action: QuickAction) => {
+		if (sending) return;
+		sending = true;
+		try {
+			// A reminder is left open for the person to finish, so it ends with a space to type after.
+			const text = tr(action.text);
+			await openPrimaryConversation({ prefill: action.send ? text : `${text} `, send: action.send });
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : String(error));
+		} finally {
+			sending = false;
+		}
+	};
+
+	const stateIcon: Record<RecentState, 'check' | 'close' | 'clock' | 'alert'> = {
+		completed: 'check',
+		approved: 'check',
+		rejected: 'close',
+		expired: 'clock',
+		failed: 'alert'
+	};
+	const stateTone: Record<RecentState, string> = {
+		completed: 'text-(--dana-success)',
+		approved: 'text-(--dana-success)',
+		rejected: 'text-muted',
+		expired: 'text-muted',
+		failed: 'text-danger'
+	};
+	$: stateLabel = (state: RecentState) =>
+		({
+			completed: tr('Completed'),
+			approved: tr('Approved'),
+			rejected: tr('Rejected'),
+			expired: tr('Expired'),
+			failed: tr('Failed')
+		})[state];
+
 	const loadExtras = async () => {
 		const number = ++extrasNumber;
 		const token = danaToken();
-		const [taskResult, appliedResult] = await Promise.allSettled([
+		const [taskResult, appliedResult, connectionsResult] = await Promise.allSettled([
 			getDanaTasks(token),
-			listDanaProposals(token, 'applied')
+			listDanaProposals(token, 'applied'),
+			getConnections(token)
 		]);
 		if (number !== extrasNumber) return;
+		// Not being able to read the connections only means fewer suggestions, not an error to show.
+		apps = connectionsResult.status === 'fulfilled' ? connectionsResult.value.apps : null;
 		if (taskResult.status === 'fulfilled') tasks = taskResult.value;
 		if (appliedResult.status === 'fulfilled') applied = appliedResult.value;
 		extrasError =
@@ -161,9 +225,9 @@
 
 	const headingClass = 'px-1 text-xs font-semibold text-muted';
 	const rowClass =
-		'flex min-w-0 items-start gap-3 rounded-lg px-2 py-2 transition hover:bg-black/[0.035] dark:hover:bg-white/[0.045] pointer-coarse:min-h-11 focus-ring';
+		'flex min-w-0 items-start gap-3 rounded-lg px-2 py-2 transition hover:bg-black/[0.035] dark:hover:bg-white/[0.045] touch:min-h-11 focus-ring';
 	const linkClass =
-		'inline-flex min-h-8 items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline pointer-coarse:min-h-11 focus-ring';
+		'inline-flex min-h-8 items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline touch:min-h-11 focus-ring';
 </script>
 
 <AgentPageShell title={tr('Today')} width="max-w-3xl">
@@ -196,7 +260,7 @@
 					dir="auto"
 					rows="2"
 					maxlength="8000"
-					placeholder={tr('Ask {{name}} to do something or keep an eye on something…', { name })}
+					placeholder={tr('Give {{name}} a task…', { name })}
 					aria-label={tr('Give {{name}} something to do', { name })}
 					disabled={sending}
 					bind:value={request}
@@ -204,7 +268,7 @@
 				></textarea>
 				<button
 					type="submit"
-					class="flex size-9 shrink-0 items-center justify-center rounded-full bg-(--dana-primary) text-(--dana-on-primary) transition hover:opacity-90 disabled:opacity-40 pointer-coarse:size-11 focus-ring"
+					class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-(--dana-primary) text-(--dana-on-primary) transition hover:opacity-90 disabled:opacity-40 touch:size-11 focus-ring"
 					disabled={sending || !request.trim()}
 					aria-label={tr('Send to {{name}}', { name })}
 					title={tr('Send to {{name}}', { name })}
@@ -216,17 +280,45 @@
 						/>{/if}
 				</button>
 			</form>
-			<p class="px-1 text-xs text-muted">
-				{tr('It opens your conversation with {{name}} and sends this there.', { name })}
-			</p>
 		</header>
 
+		{#if allQuiet}
+			<!-- Nothing needs me, nothing runs, nothing is scheduled: one calm message, not three empty sections. -->
+			<section
+				class="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-4"
+				aria-labelledby="overview-quiet"
+				data-empty="all"
+			>
+				<div class="flex items-start gap-3">
+					<span class="mt-0.5 text-(--dana-success)"><Icon name="check" size={20} strokeWidth={2} /></span>
+					<div class="min-w-0">
+						<h2 id="overview-quiet" class="text-sm font-semibold">{tr("You're all caught up")}</h2>
+						<p class="text-sm text-muted">{tr('Nothing needs your attention right now.')}</p>
+					</div>
+				</div>
+				<ul class="flex flex-wrap gap-2" aria-label={tr('Suggestions')}>
+					{#each actions as action (action.id)}
+						<li>
+							<button
+								type="button"
+								class="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-sm transition hover:bg-black/[0.035] disabled:opacity-50 dark:hover:bg-white/[0.045] touch:min-h-11 focus-ring"
+								data-quick-action={action.id}
+								disabled={sending}
+								on:click={() => runAction(action)}
+							>
+								{tr(action.label)}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{:else}
 		<!-- 1. What needs me -->
 		<section class="flex flex-col gap-2" aria-labelledby="overview-attention">
 			<div class="flex items-baseline justify-between gap-3">
 				<h2 id="overview-attention" class={headingClass}>{tr('Needs your attention')}</h2>
 				<a href="/agent/attention" class={linkClass}>
-					{tr('Open Needs attention')}
+					{tr('View all')}
 					<Icon name="chevron-right" size={14} strokeWidth={2} directional />
 				</a>
 			</div>
@@ -270,9 +362,9 @@
 		<!-- 2. What is the assistant working on -->
 		<section class="flex flex-col gap-1" aria-labelledby="overview-working">
 			<div class="flex items-baseline justify-between gap-3">
-				<h2 id="overview-working" class={headingClass}>{tr('{{name}} is working on', { name })}</h2>
+				<h2 id="overview-working" class={headingClass}>{tr('In progress')}</h2>
 				<a href="/agent/work" class={linkClass}>
-					{tr('Open Ongoing work')}
+					{tr('View all')}
 					<Icon name="chevron-right" size={14} strokeWidth={2} directional />
 				</a>
 			</div>
@@ -367,9 +459,12 @@
 			{/if}
 		</section>
 
+		{/if}
+
+		{#if !allQuiet || recent.length}
 		<!-- 3. What finished -->
 		<section class="flex flex-col gap-1" aria-labelledby="overview-recent">
-			<h2 id="overview-recent" class={headingClass}>{tr('Recently completed')}</h2>
+			<h2 id="overview-recent" class={headingClass}>{tr('Recent activity')}</h2>
 			{#if !loaded || !extrasLoaded}
 				<div class="flex justify-center py-4 text-muted" role="status" aria-label={tr('Loading')}>
 					<Spinner className="size-4" />
@@ -383,8 +478,8 @@
 					{#each recent as item (item.kind + item.id)}
 						<li>
 							<a href={item.href} class={rowClass}>
-								<span class="mt-0.5 text-(--dana-success)"
-									><Icon name="check" size={16} strokeWidth={2} /></span
+								<span class="mt-0.5 {stateTone[item.state]}" data-state={item.state}
+									><Icon name={stateIcon[item.state]} size={16} strokeWidth={2} /></span
 								>
 								<span class="min-w-0 flex-1">
 									<bdi dir="auto" class="line-clamp-1 text-sm">{item.title}</bdi>
@@ -393,7 +488,9 @@
 											>{item.summary}</span
 										>
 									{/if}
-									<span class="block text-xs text-muted"><bdi>{when(item.at)}</bdi></span>
+									<span class="block text-xs text-muted"
+										>{stateLabel(item.state)} · <bdi>{when(item.at)}</bdi></span
+									>
 								</span>
 							</a>
 						</li>
@@ -401,5 +498,6 @@
 				</ul>
 			{/if}
 		</section>
+		{/if}
 	{/if}
 </AgentPageShell>

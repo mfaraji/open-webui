@@ -165,9 +165,9 @@
 	};
 
 	const linkClass =
-		'inline-flex min-h-8 items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline pointer-coarse:min-h-11 focus-ring';
+		'inline-flex min-h-8 items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline touch:min-h-11 focus-ring';
 	const buttonClass =
-		'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] pointer-coarse:min-h-11 focus-ring';
+		'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] touch:min-h-11 focus-ring';
 	const headingClass = 'px-1 text-xs font-semibold text-muted';
 </script>
 

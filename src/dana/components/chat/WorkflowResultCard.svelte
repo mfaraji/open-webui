@@ -36,7 +36,7 @@
 	<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 		<button
 			type="button"
-			class="inline-flex min-w-0 items-center gap-1 rounded-md text-start font-semibold text-content focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-11"
+			class="inline-flex min-w-0 items-center gap-1 rounded-md text-start font-semibold text-content focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-11"
 			aria-expanded={expanded}
 			title={expanded ? $i18n.t('Hide result') : $i18n.t('Show result')}
 			on:click={() => dispatch('toggle')}
@@ -57,7 +57,7 @@
 		{#if result.run_chat_id}
 			<a
 				href={`/c/${result.run_chat_id}`}
-				class="ms-auto inline-flex min-h-6 items-center gap-1 font-medium text-content underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-11"
+				class="ms-auto inline-flex min-h-6 items-center gap-1 font-medium text-content underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-11"
 			>
 				{$i18n.t('Open full result')}
 				<Icon name="chevron-right" size={14} strokeWidth={2} directional />

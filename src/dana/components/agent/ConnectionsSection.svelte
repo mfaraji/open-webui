@@ -41,9 +41,9 @@
 	let busy = '';
 
 	const selectClass =
-		'min-h-9 rounded-lg border border-border bg-surface px-2 text-xs focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-11';
+		'min-h-9 rounded-lg border border-border bg-surface px-2 text-xs focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-11';
 	const buttonClass =
-		'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] pointer-coarse:min-h-11 focus-ring';
+		'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] touch:min-h-11 focus-ring';
 
 	const load = async () => {
 		loading = true;

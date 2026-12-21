@@ -226,21 +226,21 @@
 			<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 				<button
 					type="button"
-					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 					disabled={!!busy}
 					on:click={() => (step = 'compose')}>{tr('Back')}</button
 				>
 				{#if !draftFailed}
 					<button
 						type="button"
-						class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+						class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 						disabled={!!busy}
 						on:click={() => send(pendingMode, null)}>{tr('Skip the summary')}</button
 					>
 				{/if}
 				<button
 					type="button"
-					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 					disabled={!!busy}
 					on:click={confirm}
 				>
@@ -301,7 +301,7 @@
 				{#each SUGGESTIONS as suggestion}
 					<button
 						type="button"
-						class="rounded-full border border-border px-3 py-1.5 text-xs transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-10"
+						class="rounded-full border border-border px-3 py-1.5 text-xs transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-10"
 						disabled={!!busy}
 						on:click={() => fill(tr(suggestion))}>{tr(suggestion)}</button
 					>
@@ -315,7 +315,7 @@
 						id="send-to-dana-channel"
 						bind:value={channelId}
 						dir="auto"
-						class="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-(--dana-focus)"
+						class="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm touch:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-(--dana-focus)"
 						disabled={!!busy}
 					>
 						<option value="">{tr('No channel')}</option>
@@ -326,7 +326,7 @@
 				</label>
 			{/if}
 
-			<label class="flex cursor-pointer items-start gap-2.5 text-sm pointer-coarse:min-h-11">
+			<label class="flex cursor-pointer items-start gap-2.5 text-sm touch:min-h-11">
 				<input
 					type="checkbox"
 					class="mt-1 size-4 accent-(--dana-primary)"
@@ -353,7 +353,7 @@
 			<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 				<button
 					type="button"
-					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 					disabled={!!busy || drafting}
 					on:click={() => submit(conversation ? 'send' : 'continue')}
 				>
@@ -366,7 +366,7 @@
 				</button>
 				<button
 					type="submit"
-					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 					disabled={!!busy}
 				>
 					{#if busy === primaryMode || (drafting && pendingMode === primaryMode)}<Spinner

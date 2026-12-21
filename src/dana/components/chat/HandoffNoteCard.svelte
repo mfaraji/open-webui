@@ -37,14 +37,14 @@
 	{#if note.source_chat_id && note.source_title}
 		<a
 			href={`/c/${note.source_chat_id}`}
-			class="inline-flex min-w-0 items-center gap-1 text-muted underline-offset-2 hover:underline pointer-coarse:min-h-11"
+			class="inline-flex min-w-0 items-center gap-1 text-muted underline-offset-2 hover:underline touch:min-h-11"
 			>{$i18n.t('From')} <bdi dir="auto" class="truncate">“{note.source_title}”</bdi></a
 		>
 	{/if}
 	{#if note.dana_chat_id}
 		<a
 			href={`/c/${note.dana_chat_id}`}
-			class="ms-auto inline-flex min-h-6 items-center gap-1 font-medium text-content underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-11"
+			class="ms-auto inline-flex min-h-6 items-center gap-1 font-medium text-content underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-11"
 		>
 			{$i18n.t('Open the work')}
 			<Icon name="chevron-right" size={14} strokeWidth={2} directional />

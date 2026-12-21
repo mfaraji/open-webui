@@ -110,7 +110,7 @@
 			<p class="mt-0.5 break-words text-xs text-muted" dir="auto">{loadError}</p>
 			<button
 				type="button"
-				class="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated pointer-coarse:min-h-11"
+				class="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated touch:min-h-11"
 				on:click={load}>{$i18n.t('Retry')}</button
 			>
 		</div>
@@ -125,7 +125,7 @@
 						{#each config.candidates as item (item.id)}
 							<li>
 								<label
-									class="flex items-start gap-3 px-3 py-2.5 pointer-coarse:min-h-12 {item.compatible
+									class="flex items-start gap-3 px-3 py-2.5 touch:min-h-12 {item.compatible
 										? 'cursor-pointer hover:bg-elevated'
 										: 'cursor-not-allowed opacity-60'}"
 								>
@@ -186,7 +186,7 @@
 				</span>
 				<button
 					type="submit"
-					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 					disabled={saving || !dirty}
 				>
 					{#if saving}<Spinner className="size-4" />{/if}

@@ -4,9 +4,16 @@ import type { AgentWorkflow, DanaProposal, DanaTask } from '$dana/lib/apis/dana'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+/** "moe" → "Moe". Only a lowercase Latin first letter changes; Persian and other scripts are left alone. */
+export const capitalizeLatin = (word: string): string => {
+	const first = Array.from(word)[0] ?? '';
+	if (!first || !/^\p{Script=Latin}$/u.test(first) || first === first.toUpperCase()) return word;
+	return first.toUpperCase() + word.slice(first.length);
+};
+
 /** A greeting for the hour of the day; with the person's first name when known. */
 export const greeting = (hour: number, name: string | null | undefined, t: Translate): string => {
-	const who = (name ?? '').trim().split(/\s+/)[0] ?? '';
+	const who = capitalizeLatin((name ?? '').trim().split(/\s+/)[0] ?? '');
 	if (hour >= 5 && hour < 12)
 		return who ? t('Good morning, {{name}}', { name: who }) : t('Good morning');
 	if (hour >= 12 && hour < 18)
@@ -54,14 +61,28 @@ export const upcomingItems = (
 export const runningNow = (workflows: AgentWorkflow[]): AgentWorkflow[] =>
 	workflows.filter((workflow) => workflow.running);
 
+/** How a finished item ended. A green check is for `completed` and `approved` only. */
+export type RecentState = 'completed' | 'approved' | 'rejected' | 'expired' | 'failed';
+
 export type RecentItem =
-	| { kind: 'workflow'; id: string; title: string; summary: string; at: Date; href: string }
-	| { kind: 'task'; id: string; title: string; summary: ''; at: Date; href: string }
-	| { kind: 'proposal'; id: string; title: string; summary: ''; at: Date; href: string };
+	| { kind: 'workflow'; id: string; title: string; summary: string; at: Date; href: string; state: RecentState }
+	| { kind: 'task'; id: string; title: string; summary: ''; at: Date; href: string; state: RecentState }
+	| { kind: 'proposal'; id: string; title: string; summary: ''; at: Date; href: string; state: RecentState };
+
+const OUTCOME_STATE: Record<string, RecentState | null> = {
+	approved: 'approved',
+	rejected: 'rejected',
+	expired: 'expired',
+	failed: 'failed',
+	awaiting_approval: null
+};
 
 /**
- * What finished lately, newest first: workflow runs that succeeded (with the result's summary),
- * tasks that were done, and proposals that were applied. Failures are in Needs attention, not here.
+ * What ended lately, newest first. The state of each item comes from the CURRENT state of what it asked
+ * for (the server's `outcome` on the run, the proposal's status), never from the summary text written
+ * when the run finished: a run whose approval is still waiting is not listed (it is in Needs attention),
+ * and one whose approval was rejected or expired says so instead of showing a green check.
+ * Plain failed runs are in Needs attention, not here.
  */
 export const recentItems = (
 	workflows: AgentWorkflow[],
@@ -70,17 +91,24 @@ export const recentItems = (
 	limit = 6
 ): RecentItem[] => {
 	const items: RecentItem[] = [];
+	const covered = new Set<string>();
 	for (const workflow of workflows) {
 		const run = workflow.last_run;
-		if (run && run.status === 'success')
-			items.push({
-				kind: 'workflow',
-				id: `${workflow.id}:${run.id}`,
-				title: workflow.name,
-				summary: run.summary ?? '',
-				at: secondsToDate(run.created_at),
-				href: run.chat_id ? `/c/${run.chat_id}` : '/agent/work'
-			});
+		if (!run || run.status !== 'success' || (workflow.approvals_waiting ?? 0) > 0) continue;
+		let state: RecentState | null = 'completed';
+		if (run.outcome) state = OUTCOME_STATE[run.outcome] ?? null;
+		if (!state) continue;
+		if (run.chat_id) covered.add(run.chat_id);
+		items.push({
+			kind: 'workflow',
+			id: `${workflow.id}:${run.id}`,
+			title: workflow.name,
+			// Only a run that asked for nothing has a summary that is still true.
+			summary: run.outcome ? '' : (run.summary ?? ''),
+			at: secondsToDate(run.created_at),
+			href: run.chat_id ? `/c/${run.chat_id}` : '/agent/work',
+			state
+		});
 	}
 	for (const task of tasks)
 		if (task.status === 'done')
@@ -90,17 +118,60 @@ export const recentItems = (
 				title: task.title,
 				summary: '',
 				at: nsToDate(task.completed_at ?? task.updated_at),
-				href: '/tasks'
+				href: '/tasks',
+				state: 'completed'
 			});
 	for (const proposal of applied)
-		if (proposal.status === 'applied')
+		if (proposal.status === 'applied' && !(proposal.chat_id && covered.has(proposal.chat_id)))
 			items.push({
 				kind: 'proposal',
 				id: proposal.id,
 				title: proposal.title,
 				summary: '',
 				at: nsToDate(proposal.updated_at ?? proposal.created_at ?? 0),
-				href: proposal.chat_id ? `/c/${proposal.chat_id}` : '/agent'
+				href: proposal.chat_id ? `/c/${proposal.chat_id}` : '/agent',
+				state: 'approved'
 			});
 	return items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
+};
+
+export type QuickAction = {
+	id: 'plan_day' | 'review_inbox' | 'create_reminder';
+	/** English source text (translated where shown). */
+	label: string;
+	/** What goes to the assistant. */
+	text: string;
+	/** Send it now, or leave it in the composer for the person to finish. */
+	send: boolean;
+};
+
+type AppLike = { id?: string; name?: string; connected?: boolean; read?: string };
+
+const usable = (app: AppLike, pattern: RegExp) =>
+	Boolean(app.connected) && app.read !== 'never' && pattern.test(`${app.id ?? ''} ${app.name ?? ''}`);
+
+/**
+ * The first things to offer when nothing is going on. Only what can actually work: reminders are
+ * built in; the day plan needs a connected calendar; the inbox review needs a connected mailbox.
+ * `apps` is null when connections could not be read (then only the built-in one is offered).
+ */
+export const quickActions = (apps: AppLike[] | null | undefined): QuickAction[] => {
+	const list = apps ?? [];
+	const actions: QuickAction[] = [];
+	if (list.some((app) => usable(app, /calendar/i)))
+		actions.push({
+			id: 'plan_day',
+			label: 'Plan my day',
+			text: 'Plan my day: look at my calendar and tasks and suggest an order for today.',
+			send: true
+		});
+	if (list.some((app) => usable(app, /mail|gmail|outlook|inbox/i)))
+		actions.push({
+			id: 'review_inbox',
+			label: 'Review my inbox',
+			text: 'Review my inbox and tell me what needs a reply.',
+			send: true
+		});
+	actions.push({ id: 'create_reminder', label: 'Create a reminder', text: 'Remind me to', send: false });
+	return actions;
 };

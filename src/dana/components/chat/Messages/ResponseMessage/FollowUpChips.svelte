@@ -22,7 +22,7 @@
 		{#each chips as followUp, idx (idx)}
 			<button
 				type="button"
-				class="max-w-full rounded-full border border-border px-3 py-1.5 text-start text-sm text-content transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-10"
+				class="max-w-full rounded-full border border-border px-3 py-1.5 text-start text-sm text-content transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) touch:min-h-10"
 				title={followUp}
 				aria-label={$i18n.t('Follow up: {{question}}', { question: followUp })}
 				on:click={() => onClick(followUp)}

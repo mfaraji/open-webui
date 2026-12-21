@@ -208,7 +208,7 @@
 						while one of their menus is open. -->
 					<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 					<div
-						class="flex shrink-0 items-center opacity-0 transition-opacity duration-100 group-hover/heading:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100"
+						class="flex shrink-0 items-center opacity-0 transition-opacity duration-100 group-hover/heading:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100"
 						on:click={(e) => e.stopPropagation()}
 					>
 						<slot name="action" />

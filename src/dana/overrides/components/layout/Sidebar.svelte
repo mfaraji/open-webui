@@ -1948,7 +1948,7 @@
 					{#if !agentMode}<Destinations {agentAvailable} />{/if}
 					<a
 						id="sidebar-new-chat-button"
-						class="group flex h-9 items-center gap-2 rounded-lg px-2.5 font-semibold bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition focus-ring pointer-coarse:min-h-11"
+						class="group flex h-9 items-center gap-2 rounded-lg px-2.5 font-semibold bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition focus-ring touch:min-h-11"
 						href="/"
 						draggable="false"
 						on:click={newChatHandler}
@@ -1967,7 +1967,7 @@
 
 					<button
 						id="sidebar-search-button"
-						class="group flex h-8 items-center gap-2 rounded-lg px-2.5 text-start text-base-600 dark:text-base-400 hover:bg-base-100 dark:hover:bg-base-900 transition focus-ring pointer-coarse:min-h-11"
+						class="group flex h-8 items-center gap-2 rounded-lg px-2.5 text-start text-base-600 dark:text-base-400 hover:bg-base-100 dark:hover:bg-base-900 transition focus-ring touch:min-h-11"
 						on:click={() => {
 							showSearch.set(true);
 						}}
@@ -2148,7 +2148,7 @@
 													<a
 														href="/artifacts/{artifact.id}"
 														draggable="false"
-														class="flex h-8 w-full items-center rounded-lg px-2 transition focus-ring hover:bg-base-100 dark:hover:bg-base-900 {$page.url.pathname ===
+														class="flex h-8 w-full items-center touch:min-h-11 rounded-lg px-2 transition focus-ring hover:bg-base-100 dark:hover:bg-base-900 {$page.url.pathname ===
 														`/artifacts/${artifact.id}`
 															? 'bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
 															: ''}"
@@ -2167,7 +2167,7 @@
 											<a
 												href="/library/artifacts"
 												draggable="false"
-												class="flex h-8 w-full items-center rounded-lg px-2 text-xs text-base-500 transition hover:bg-base-100 hover:text-base-700 focus-ring dark:text-base-400 dark:hover:bg-base-900 dark:hover:text-base-200"
+												class="flex h-8 w-full items-center touch:min-h-11 rounded-lg px-2 text-xs text-base-500 transition hover:bg-base-100 hover:text-base-700 focus-ring dark:text-base-400 dark:hover:bg-base-900 dark:hover:text-base-200"
 												on:click={itemClickHandler}>{$i18n.t('See all')}</a
 											>
 										</div>
@@ -2688,7 +2688,7 @@
 								<a
 									id="sidebar-{itemId}-button"
 									data-id={itemId}
-									class="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition focus-ring pointer-coarse:min-h-12 {itemId ===
+									class="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition focus-ring touch:min-h-12 {itemId ===
 									activeMenuItemId
 										? 'dana-tool-active bg-(--dana-accent-soft) text-(--dana-accent)'
 										: 'text-base-600 hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-900'}"

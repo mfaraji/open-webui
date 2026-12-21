@@ -40,7 +40,7 @@
 	};
 
 	const buttonClass =
-		'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] pointer-coarse:min-h-11 focus-ring';
+		'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] touch:min-h-11 focus-ring';
 </script>
 
 <div class="flex flex-col gap-1.5 {flush ? '' : 'px-1'}" data-actions>
@@ -54,7 +54,7 @@
 		{/if}
 		<button
 			type="button"
-			class="inline-flex min-h-8 items-center text-xs font-medium text-muted underline-offset-2 hover:text-content hover:underline pointer-coarse:min-h-11 focus-ring"
+			class="inline-flex min-h-8 items-center text-xs font-medium text-muted underline-offset-2 hover:text-content hover:underline touch:min-h-11 focus-ring"
 			aria-expanded={showWhy}
 			on:click={() => (showWhy = !showWhy)}
 		>

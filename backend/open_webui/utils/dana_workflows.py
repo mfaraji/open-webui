@@ -331,6 +331,40 @@ async def _approvals_waiting(rows) -> dict[str, list[str]]:
     return waiting
 
 
+def run_outcome(statuses: list[str]) -> Optional[str]:
+    """What became of the approvals a run asked for, from the proposals' CURRENT statuses (never from the
+    summary text, which was written when the run finished): awaiting_approval, failed, rejected, expired,
+    approved, or None when the run asked for nothing. The most pressing state wins."""
+    states = set(statuses)
+    if not states:
+        return None
+    if states & {'pending', 'applying'}:
+        return 'awaiting_approval'
+    if 'partial' in states or 'failed' in states:
+        return 'failed'
+    if 'expired' in states:
+        return 'expired'
+    if 'rejected' in states:
+        return 'rejected'
+    return 'approved'
+
+
+async def _attach_outcomes(user_id: str, run_views: list[dict]) -> None:
+    """Gives each run view an `outcome`. The stored summary of a run that asked for approval describes the
+    moment it was written ("waiting for approval"), so it is dropped once the proposals say otherwise."""
+    from open_webui.models.dana import DanaProposals
+
+    for view_ in run_views:
+        chat_id = view_.get('chat_id')
+        view_['outcome'] = None
+        if not chat_id or chat_id.startswith('channel:'):
+            continue
+        proposals = await DanaProposals.get_by_chat(user_id, chat_id)
+        view_['outcome'] = run_outcome([p.status for p in proposals])
+        if view_['outcome'] and view_.get('status') == 'success':
+            view_['summary'] = ''
+
+
 async def views(rows, tz: Optional[str] = None) -> list[dict]:
     from open_webui.models.automations import AutomationRuns
 
@@ -340,7 +374,10 @@ async def views(rows, tz: Optional[str] = None) -> list[dict]:
     latest = await AutomationRuns.get_latest_batch([row.id for row in rows])
     channel_names = await _channel_names(rows[0].user_id) if rows else {}
     running = {row.id: await DanaWorkflowExecutions.get_running(row.id) for row in rows}
-    run_by_id = {run.id: view for run, view in zip(latest.values(), await _run_views(list(latest.values())))}
+    latest_views = await _run_views(list(latest.values()))
+    if rows:
+        await _attach_outcomes(rows[0].user_id, latest_views)
+    run_by_id = {run.id: view for run, view in zip(latest.values(), latest_views)}
     out = []
     for row in rows:
         meta = workflow_meta(row)

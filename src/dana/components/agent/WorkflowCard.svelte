@@ -90,7 +90,7 @@
 		notification: 'Notification only'
 	};
 	const buttonClass =
-		'inline-flex min-h-9 pointer-coarse:min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] dark:hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-60';
+		'inline-flex min-h-9 touch:min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] dark:hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-60';
 </script>
 
 <li
@@ -168,7 +168,7 @@
 	{#if waitingApprovals > 0}
 		<a
 			href={`/agent/attention?proposal=${encodeURIComponent(workflow.approval_proposal_ids?.[0] ?? '')}`}
-			class="flex items-center justify-between gap-2 rounded-xl bg-(--dana-accent-soft) px-3 py-2 text-xs font-medium text-(--dana-accent) focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-11"
+			class="flex items-center justify-between gap-2 rounded-xl bg-(--dana-accent-soft) px-3 py-2 text-xs font-medium text-(--dana-accent) focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-11"
 			data-awaiting-approval
 		>
 			<span dir="auto"
@@ -225,7 +225,7 @@
 						{#if run.chat_id}
 							<a
 								href={`/c/${run.chat_id}`}
-								class="inline-flex min-h-6 w-fit items-center gap-1 font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-11"
+								class="inline-flex min-h-6 w-fit items-center gap-1 font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-11"
 							>
 								{$i18n.t('Open full result')}
 								<Icon name="chevron-right" size={14} strokeWidth={2} directional />
@@ -244,7 +244,7 @@
 			{/if}
 			<button
 				type="button"
-				class="w-fit text-xs font-medium text-muted underline-offset-2 hover:text-content hover:underline pointer-coarse:min-h-11"
+				class="w-fit text-xs font-medium text-muted underline-offset-2 hover:text-content hover:underline touch:min-h-11"
 				aria-expanded={recentOpen}
 				on:click={() => (recentOpen = !recentOpen)}
 			>

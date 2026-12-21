@@ -40,8 +40,8 @@ describe('the agent plus menu', () => {
 
 	it('asks the agent by its own name, or Dana', () => {
 		const tr = (key: string, o?: Record<string, unknown>) => (o?.name ? `${key}|${o.name}` : key);
-		expect(agentPlaceholder('Sam', tr)).toBe('Ask {{name}} anything or delegate work…|Sam');
-		expect(agentPlaceholder(null, tr)).toBe('Ask {{name}} anything or delegate work…|Dana');
+		expect(agentPlaceholder('Sam', tr)).toBe('Ask {{name}}…|Sam');
+		expect(agentPlaceholder(null, tr)).toBe('Ask {{name}}…|Dana');
 	});
 
 	it('hides the Chat-only composer controls in the agent and keeps them in Chat', () => {

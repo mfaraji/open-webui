@@ -120,7 +120,7 @@
 			href={chatHref}
 			id={inAgent ? 'dana-back-to-chat' : 'dana-chat-destination'}
 			draggable="false"
-			class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] font-medium leading-5 transition pointer-coarse:min-h-10 focus-ring {inAgent
+			class="flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-center text-[0.8125rem] font-medium leading-5 transition touch:min-h-10 focus-ring {inAgent
 				? 'text-base-600 hover:bg-black/[0.04] dark:text-base-400 dark:hover:bg-white/[0.05]'
 				: 'bg-[var(--dana-surface)] text-(--dana-primary) ring-1 ring-inset ring-[var(--dana-border)]'}"
 			aria-current={inAgent ? undefined : 'page'}

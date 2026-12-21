@@ -8,11 +8,11 @@
 	import { toast } from 'svelte-sonner';
 
 	import { goto } from '$app/navigation';
-	import { WEBUI_NAME, mobile, showSidebar, socket, onSocketRestored } from '$lib/stores';
+	import { WEBUI_NAME, showSidebar, socket, onSocketRestored } from '$lib/stores';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
-	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
+	import AgentHeader from '$dana/components/agent/AgentHeader.svelte';
 	import { deleteMemoryById, updateMemoryById } from '$lib/apis/memories';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import {
@@ -266,9 +266,9 @@
 	};
 
 	const buttonClass =
-		'inline-flex min-h-8 pointer-coarse:min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] dark:hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-60';
+		'inline-flex min-h-8 touch:min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] dark:hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-60';
 	const primaryButtonClass =
-		'inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-xl bg-(--dana-primary) px-3.5 text-sm font-medium text-(--dana-on-primary) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-60';
+		'inline-flex min-h-9 touch:min-h-11 items-center gap-2 rounded-xl bg-(--dana-primary) px-3.5 text-sm font-medium text-(--dana-on-primary) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-60';
 	const fieldClass =
 		'w-full resize-y rounded-xl border border-border bg-transparent px-3 py-2 text-sm leading-6 focus-visible:outline-2 focus-visible:outline-(--dana-focus)';
 </script>
@@ -280,20 +280,7 @@
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''}"
 >
-	<nav class="flex shrink-0 items-center gap-1 px-1.5 pb-2 md:px-3 select-none">
-		{#if $mobile}
-			<button
-				id="sidebar-toggle-button"
-				type="button"
-				class="flex cursor-pointer rounded-lg transition hover:bg-base-100 dark:hover:bg-base-850"
-				aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-				on:click={() => showSidebar.set(!$showSidebar)}
-			>
-				<span class="self-center p-1.5"><SidebarIcon className="size-4" /></span>
-			</button>
-		{/if}
-		<h1 class="px-1 text-sm font-medium">{$i18n.t('Memory')}</h1>
-	</nav>
+	<AgentHeader title={$i18n.t('Memory')} />
 
 	<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 md:px-4">
 		<div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -347,7 +334,7 @@
 										type="button"
 										role="radio"
 										aria-checked={active}
-										class="min-h-7 pointer-coarse:min-h-10 rounded-[0.6rem] px-2.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-(--dana-focus) {active
+										class="min-h-7 touch:min-h-10 rounded-[0.6rem] px-2.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-(--dana-focus) {active
 											? 'bg-(--dana-primary) text-(--dana-on-primary)'
 											: 'text-muted hover:text-content'}"
 										on:click={() =>
@@ -393,7 +380,7 @@
 									aria-selected={active}
 									aria-controls="dana-memory-list"
 									tabindex={active ? 0 : -1}
-									class="inline-flex min-h-8 items-center gap-1.5 rounded-[0.6rem] px-2.5 text-[0.8125rem] font-medium transition pointer-coarse:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--dana-focus) {active
+									class="inline-flex min-h-8 items-center gap-1.5 rounded-[0.6rem] px-2.5 text-[0.8125rem] font-medium transition touch:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--dana-focus) {active
 										? 'bg-(--dana-primary) text-(--dana-on-primary) shadow-sm'
 										: 'text-muted hover:text-content'}"
 									on:click={() => (filter = tab.id)}
@@ -506,7 +493,7 @@
 										<div class="flex flex-wrap items-center gap-2">
 											<button
 												type="button"
-												class="inline-flex min-h-6 pointer-coarse:min-h-9 items-center rounded-full border px-2.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-60 {visibility ===
+												class="inline-flex min-h-6 touch:min-h-9 items-center rounded-full border px-2.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-(--dana-focus) disabled:opacity-60 {visibility ===
 												'shared'
 													? 'border-border text-muted hover:text-content'
 													: 'border-(--dana-primary) text-(--dana-primary)'}"

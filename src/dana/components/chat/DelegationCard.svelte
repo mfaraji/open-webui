@@ -99,7 +99,7 @@
 			{/if}
 			<button
 				type="button"
-				class="mt-2 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+				class="mt-2 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 				disabled={retrying}
 				on:click={retry}
 			>

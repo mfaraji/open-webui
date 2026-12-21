@@ -7,11 +7,11 @@
 	import type { i18n as i18nType } from 'i18next';
 	import { toast } from 'svelte-sonner';
 
-	import { WEBUI_NAME, mobile, onSocketRestored, showSidebar, socket } from '$lib/stores';
+	import { WEBUI_NAME, onSocketRestored, showSidebar, socket } from '$lib/stores';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
+	import AgentHeader from '$dana/components/agent/AgentHeader.svelte';
 	import Icon from '$dana/components/ui/Icon.svelte';
 	import WorkflowCard from '$dana/components/agent/WorkflowCard.svelte';
 	import {
@@ -142,7 +142,7 @@
 		openAgent($i18n.t('Change "{{name}}": ', { name: item.name }) as string);
 
 	const segmentClass = (active: boolean) =>
-		`flex min-h-9 pointer-coarse:min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.6rem] px-3 text-[0.8125rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--dana-focus) ${
+		`flex min-h-9 touch:min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.6rem] px-3 text-[0.8125rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--dana-focus) ${
 			active
 				? 'bg-(--dana-primary) text-(--dana-on-primary) shadow-sm'
 				: 'text-muted hover:text-content'
@@ -170,20 +170,7 @@
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''}"
 >
-	<nav class="flex shrink-0 items-center gap-1 px-1.5 pb-2 md:px-3 select-none">
-		{#if $mobile}
-			<button
-				id="sidebar-toggle-button"
-				type="button"
-				class="flex cursor-pointer rounded-lg transition hover:bg-base-100 dark:hover:bg-base-850"
-				aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-				on:click={() => showSidebar.set(!$showSidebar)}
-			>
-				<span class="self-center p-1.5"><SidebarIcon className="size-4" /></span>
-			</button>
-		{/if}
-		<h1 class="px-1 text-sm font-medium">{$i18n.t('Ongoing work')}</h1>
-	</nav>
+	<AgentHeader title={$i18n.t('Ongoing work')} />
 
 	<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 md:px-4">
 		<div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -202,7 +189,7 @@
 					<button
 						type="button"
 						id="dana-delegate-work"
-						class="inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-2 rounded-xl bg-(--dana-primary) px-4 text-sm font-medium text-(--dana-on-primary) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-60"
+						class="inline-flex min-h-10 touch:min-h-11 items-center gap-2 rounded-xl bg-(--dana-primary) px-4 text-sm font-medium text-(--dana-on-primary) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-60"
 						disabled={asking}
 						on:click={() => openAgent()}
 					>
@@ -235,7 +222,7 @@
 				{#if awaitingCount > 0}
 					<a
 						href="/agent/attention"
-						class="flex items-center justify-between gap-2 rounded-xl bg-(--dana-accent-soft) px-3 py-2 text-xs font-medium text-(--dana-accent) pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-(--dana-focus)"
+						class="flex items-center justify-between gap-2 rounded-xl bg-(--dana-accent-soft) px-3 py-2 text-xs font-medium text-(--dana-accent) touch:min-h-11 focus-visible:outline-2 focus-visible:outline-(--dana-focus)"
 						data-awaiting-summary
 					>
 						<span dir="auto"
@@ -260,7 +247,7 @@
 						</p>
 						<button
 							type="button"
-							class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated pointer-coarse:min-h-11"
+							class="rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated touch:min-h-11"
 							on:click={() => load()}>{$i18n.t('Retry')}</button
 						>
 					</div>
@@ -278,7 +265,7 @@
 						</p>
 						<button
 							type="button"
-							class="inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-xl bg-(--dana-primary) px-3.5 text-sm font-medium text-(--dana-on-primary) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-60"
+							class="inline-flex min-h-9 touch:min-h-11 items-center gap-2 rounded-xl bg-(--dana-primary) px-3.5 text-sm font-medium text-(--dana-on-primary) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-60"
 							disabled={asking}
 							on:click={() => openAgent()}
 						>

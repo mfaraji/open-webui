@@ -201,7 +201,7 @@
 			{#if loadError}<p class="mt-0.5 text-muted" dir="auto">{loadError}</p>{/if}
 			<button
 				type="button"
-				class="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated pointer-coarse:min-h-11"
+				class="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated touch:min-h-11"
 				on:click={() => load()}>{tr('Retry')}</button
 			>
 		</div>
@@ -237,7 +237,7 @@
 			<div class="px-3 pb-1">
 				<button
 					type="button"
-					class="rounded-md py-1 text-xs text-muted underline-offset-2 transition hover:text-content hover:underline disabled:opacity-50 pointer-coarse:min-h-9"
+					class="rounded-md py-1 text-xs text-muted underline-offset-2 transition hover:text-content hover:underline disabled:opacity-50 touch:min-h-9"
 					disabled={!!busy}
 					on:click={toggleAll}
 				>
@@ -419,7 +419,7 @@
 				{#if pending}
 					<button
 						type="button"
-						class="inline-flex min-h-9 grow items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11 sm:grow-0"
+						class="inline-flex min-h-9 grow items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11 sm:grow-0"
 						disabled={!!busy || count === 0}
 						on:click={approve}
 					>
@@ -428,7 +428,7 @@
 					</button>
 					<button
 						type="button"
-						class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+						class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium transition hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 						disabled={!!busy}
 						on:click={reject}
 					>
@@ -438,7 +438,7 @@
 				{:else}
 					<button
 						type="button"
-						class="inline-flex min-h-9 grow items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11 sm:grow-0"
+						class="inline-flex min-h-9 grow items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11 sm:grow-0"
 						disabled={!!busy}
 						on:click={retry}
 					>

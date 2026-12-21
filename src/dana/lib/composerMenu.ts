@@ -42,4 +42,4 @@ export const agentMenuItems = (available: AgentMenuAvailability, t: Translate): 
 
 /** The composer's placeholder in the agent: asks the agent by name. */
 export const agentPlaceholder = (name: string | null | undefined, t: (key: string, o?: Record<string, unknown>) => string) =>
-	t('Ask {{name}} anything or delegate work…', { name: name?.trim() || t('Dana') });
+	t('Ask {{name}}…', { name: name?.trim() || t('Dana') });

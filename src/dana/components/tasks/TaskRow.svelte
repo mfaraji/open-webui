@@ -81,7 +81,7 @@
 		role="checkbox"
 		aria-checked={task.status === 'done'}
 		aria-label={finished ? $i18n.t('Mark as not done') : $i18n.t('Mark as done')}
-		class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:size-6 {finished
+		class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:size-6 {finished
 			? 'border-primary bg-primary text-(--dana-on-primary)'
 			: 'border-(--dana-outline) hover:border-primary'}"
 		{disabled}
@@ -134,20 +134,20 @@
 					{#if task.due_at}
 						<button
 							type="button"
-							class="rounded text-xs text-muted underline underline-offset-2 hover:text-content pointer-coarse:min-h-9"
+							class="rounded text-xs text-muted underline underline-offset-2 hover:text-content touch:min-h-9"
 							on:click={() => setDue('')}>{$i18n.t('Remove due date')}</button
 						>
 					{/if}
 					<button
 						type="button"
-						class="rounded text-xs text-muted underline underline-offset-2 hover:text-content pointer-coarse:min-h-9"
+						class="rounded text-xs text-muted underline underline-offset-2 hover:text-content touch:min-h-9"
 						on:click={() => (editing = null)}>{$i18n.t('Cancel')}</button
 					>
 				</span>
 			{:else}
 				<button
 					type="button"
-					class="inline-flex items-center gap-1 rounded text-xs transition hover:text-content focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-9 {overdue
+					class="inline-flex items-center gap-1 rounded text-xs transition hover:text-content focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-9 {overdue
 						? 'font-medium text-danger'
 						: 'text-muted'}"
 					{disabled}
@@ -175,7 +175,7 @@
 			{#if task.source_chat_id}
 				<a
 					href={`/c/${encodeURIComponent(task.source_chat_id)}`}
-					class="inline-flex items-center gap-1 rounded text-muted underline-offset-2 hover:text-content hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-9"
+					class="inline-flex items-center gap-1 rounded text-muted underline-offset-2 hover:text-content hover:underline focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-9"
 				>
 					<Icon name="chat-dotted" size={14} />
 					{$i18n.t('From chat')}
@@ -189,7 +189,7 @@
 		tone="danger"
 		label={$i18n.t('Delete task')}
 		{disabled}
-		className="pointer-coarse:size-9"
+		className="touch:size-9"
 		on:click={() => dispatch('delete')}
 	>
 		<Icon name="trash" size={16} />

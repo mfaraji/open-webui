@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from open_webui.models.auths import Auths
 from open_webui.models.automations import AutomationData, AutomationForm, AutomationRuns, Automations
 from open_webui.models.chats import ChatForm, Chats
-from open_webui.models.dana import DanaAgents, DanaWorkflowDeliveries
+from open_webui.models.dana import DanaAgents, DanaProposals, DanaWorkflowDeliveries
 from open_webui.models.users import Users
 from open_webui.utils import dana_actions, dana_agent, dana_delegation, dana_workflows
 from open_webui.utils.dana_context import AGENT, CHAT, acting_as
@@ -355,5 +355,45 @@ def test_the_ongoing_work_routes(monkeypatch):
         with pytest.raises(HTTPException):
             await dana_router.list_workflow_runs(made['id'], request, 10, other)
         assert await dana_router.list_workflow_runs(made['id'], request, 10, user) == []
+
+    run(go())
+
+
+def test_run_outcome_comes_from_the_proposals_current_state_not_the_stored_summary():
+    assert dana_workflows.run_outcome([]) is None
+    assert dana_workflows.run_outcome(['applied', 'pending']) == 'awaiting_approval'
+    assert dana_workflows.run_outcome(['applied', 'partial']) == 'failed'
+    assert dana_workflows.run_outcome(['rejected', 'applied']) == 'rejected'
+    assert dana_workflows.run_outcome(['expired']) == 'expired'
+    assert dana_workflows.run_outcome(['applied']) == 'approved'
+
+
+def test_a_finished_run_that_asked_for_approval_never_keeps_its_stale_summary():
+    async def go():
+        user = await new_user()
+        made = await make_workflow(user)
+        automation = await Automations.get_by_id(made['id'])
+        run_chat = await run_chat_for(user)
+        ran = await AutomationRuns.insert(automation.id, 'success', chat_id=run_chat.id)
+        await dana_workflows.after_run(fake_request().app, automation.id, ran)
+        await settle()
+        before = (await dana_workflows.views([await Automations.get_by_id(automation.id)]))[0]
+        assert before['last_run']['outcome'] is None and before['last_run']['summary']  # the stored text, nothing pending
+        proposal = await DanaProposals.create(user.id, 'Send Telegram message', [{'id': 'a', 'kind': 'integration_call', 'status': 'proposed'}], chat_id=run_chat.id)
+
+        async def last():
+            return (await dana_workflows.views([await Automations.get_by_id(automation.id)]))[0]
+
+        waiting = await last()
+        assert waiting['approvals_waiting'] == 1
+        assert waiting['last_run']['outcome'] == 'awaiting_approval' and waiting['last_run']['summary'] == ''
+
+        await DanaProposals.save(proposal.id, user.id, items=[{'id': 'a', 'kind': 'integration_call', 'status': 'skipped'}], status='rejected')
+        rejected = await last()
+        assert rejected['approvals_waiting'] == 0
+        assert rejected['last_run']['outcome'] == 'rejected' and rejected['last_run']['summary'] == ''
+
+        await DanaProposals.save(proposal.id, user.id, items=[{'id': 'a', 'kind': 'integration_call', 'status': 'done'}], status='applied')
+        assert (await last())['last_run']['outcome'] == 'approved'
 
     run(go())

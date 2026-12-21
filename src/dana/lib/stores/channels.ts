@@ -8,11 +8,30 @@ import type { Socket } from 'socket.io-client';
 
 import { ensureDefaultChannel, listChannels, type DanaChannel } from '$dana/lib/apis/dana';
 import { listenDanaEvents } from '$dana/lib/danaEvents';
+import i18next from 'i18next';
 
 /** localStorage key for the sidebar's Channels section (`'true'` / `'false'`). */
 export const CHANNELS_OPEN_KEY = 'dana-channels-open';
 /** The longest name the server accepts. */
 export const CHANNEL_NAME_MAX = 60;
+
+/**
+ * What the default channel was called before it became "General". The name is stored with the channel
+ * (in the person's language at the time it was made), so existing ones keep the old name in the database
+ * and are only shown as "General": no migration of live rows.
+ */
+const LEGACY_DEFAULT_NAMES = new Set(['everything', 'everything (dana)', 'همه چیز', 'همه\u200cچیز']);
+
+/** The channels as they are shown: the default channel under its old stored name reads "General". */
+export const withDisplayNames = (
+	channels: DanaChannel[],
+	general: string
+): DanaChannel[] =>
+	channels.map((channel) =>
+		channel.default && LEGACY_DEFAULT_NAMES.has(channel.name.trim().toLowerCase())
+			? { ...channel, name: general }
+			: channel
+	);
 
 /** `null` until the first successful load. */
 export const danaChannels = writable<DanaChannel[] | null>(null);
@@ -64,8 +83,9 @@ export const loadChannels = async (token?: string): Promise<DanaChannel[] | null
 	const request = ++loadNumber;
 	try {
 		const channels = await listChannels(token ?? danaToken());
-		if (request === loadNumber) danaChannels.set(channels);
-		return channels;
+		const shown = withDisplayNames(channels, i18next.t('General') as string);
+		if (request === loadNumber) danaChannels.set(shown);
+		return shown;
 	} catch {
 		return null;
 	}
@@ -74,7 +94,7 @@ export const loadChannels = async (token?: string): Promise<DanaChannel[] | null
 let ensuring: Promise<void> | null = null;
 
 /**
- * Makes sure the person has their "Everything" channel: the server makes it the first time and
+ * Makes sure the person has their default ("General") channel: the server makes it the first time and
  * returns the same one every time after, so asking again (another tab, a reload) is harmless. Runs
  * only when the channel list was read and has none, and never twice at once.
  */

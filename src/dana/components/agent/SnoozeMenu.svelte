@@ -50,7 +50,7 @@
 	};
 
 	const buttonClass =
-		'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] pointer-coarse:min-h-11 focus-ring';
+		'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] touch:min-h-11 focus-ring';
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

@@ -227,10 +227,10 @@
 		stopAttention();
 		stopAttention = watchAttention($socket);
 	}
-	// The person's "Everything" channel is made the first time the list is read without one.
+	// The person's default ("General") channel is made the first time the list is read without one.
 	const loadAndEnsure = async () => {
 		const channels = await loadChannels();
-		if ($danaAgent?.available) void ensureEverythingChannel(channels, tr('Everything'));
+		if ($danaAgent?.available) void ensureEverythingChannel(channels, tr('General'));
 	};
 	onMount(() => {
 		void loadAndEnsure();
@@ -242,13 +242,13 @@
 	});
 
 	const rowClass = (current: boolean) =>
-		`group flex min-w-0 grow items-center gap-2 rounded-lg px-2.5 py-1.5 text-start transition pointer-coarse:min-h-11 focus-ring ${
+		`group flex min-w-0 grow items-center gap-2 rounded-lg px-2.5 py-1.5 text-start transition touch:min-h-11 focus-ring ${
 			current
 				? 'dana-nav-active bg-black/[0.06] dark:bg-white/[0.08]'
 				: 'hover:bg-gray-100 dark:hover:bg-gray-900'
 		}`;
 	const iconButton =
-		'flex size-7 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-gray-100 hover:text-content pointer-coarse:size-11 dark:hover:bg-gray-900 focus-ring';
+		'flex size-7 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-gray-100 hover:text-content touch:size-11 dark:hover:bg-gray-900 focus-ring';
 </script>
 
 <nav
@@ -377,12 +377,12 @@
 							<div class="flex justify-end gap-1">
 								<button
 									type="button"
-									class="rounded-lg px-2.5 py-1 text-xs transition hover:bg-gray-100 dark:hover:bg-gray-900 pointer-coarse:min-h-11 focus-ring"
+									class="rounded-lg px-2.5 py-1 text-xs transition hover:bg-gray-100 dark:hover:bg-gray-900 touch:min-h-11 focus-ring"
 									on:click={() => (adding = false)}>{tr('Cancel')}</button
 								>
 								<button
 									type="submit"
-									class="rounded-lg bg-[var(--dana-primary)] px-2.5 py-1 text-xs font-medium text-[var(--dana-on-primary)] transition hover:bg-[var(--dana-primary-hover)] disabled:opacity-50 pointer-coarse:min-h-11 focus-ring"
+									class="rounded-lg bg-[var(--dana-primary)] px-2.5 py-1 text-xs font-medium text-[var(--dana-on-primary)] transition hover:bg-[var(--dana-primary-hover)] disabled:opacity-50 touch:min-h-11 focus-ring"
 									disabled={saving || !newName.trim() || !!addProblem}
 									>{saving ? tr('Creating…') : tr('Create')}</button
 								>
@@ -479,7 +479,7 @@
 					<li>
 						<button
 							type="button"
-							class="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-xs text-muted transition hover:text-content focus-ring pointer-coarse:min-h-11"
+							class="flex w-full items-center gap-1 rounded-lg px-3 py-1 text-xs text-muted transition hover:text-content focus-ring touch:min-h-11"
 							aria-expanded={showArchived}
 							on:click={() => (showArchived = !showArchived)}
 						>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AgentWorkflow, DanaProposal, DanaTask } from '$dana/lib/apis/dana';
-import { greeting, recentItems, runningNow, upcomingItems } from '$dana/lib/overview';
+import { capitalizeLatin, greeting, quickActions, recentItems, runningNow, upcomingItems } from '$dana/lib/overview';
 
 const t = (key: string, options: Record<string, unknown> = {}) =>
 	key.replace(/\{\{(\w+)\}\}/g, (_, name) => String(options[name]));
@@ -50,6 +50,13 @@ describe('greeting', () => {
 		expect(greeting(21, ' Moe ', t)).toBe('Good evening, Moe');
 		expect(greeting(2, 'Moe', t)).toBe('Good evening, Moe');
 	});
+	it('capitalises Latin names and leaves other scripts alone', () => {
+		expect(greeting(21, 'moe', t)).toBe('Good evening, Moe');
+		expect(capitalizeLatin('élodie')).toBe('Élodie');
+		expect(capitalizeLatin('موسی')).toBe('موسی');
+		expect(capitalizeLatin('123')).toBe('123');
+		expect(capitalizeLatin('')).toBe('');
+	});
 	it('works without a name', () => {
 		expect(greeting(9, '', t)).toBe('Good morning');
 		expect(greeting(9, null, t)).toBe('Good morning');
@@ -97,8 +104,53 @@ describe('recentItems', () => {
 	});
 });
 
+describe('recentItems status accuracy', () => {
+	const waitingRun = { ...ok('r', 5), summary: 'Telegram message is waiting for approval' };
+	it('never lists a run whose approval is still waiting, whatever its stored summary says', () => {
+		const stale = wf({ id: 'a', approvals_waiting: 1, last_run: waitingRun });
+		const byOutcome = wf({ id: 'b', last_run: { ...waitingRun, outcome: 'awaiting_approval' } });
+		expect(recentItems([stale, byOutcome], [], [])).toEqual([]);
+	});
+	it('labels resolved approvals by their current state and drops the stale summary', () => {
+		const items = recentItems(
+			(['rejected', 'expired', 'failed', 'approved'] as const).map((outcome, index) =>
+				wf({ id: outcome, last_run: { ...waitingRun, id: outcome, created_at: 10 + index, outcome } })
+			),
+			[],
+			[]
+		);
+		expect(items.map((item) => [item.id.split(':')[0], item.state, item.summary])).toEqual([
+			['approved', 'approved', ''],
+			['failed', 'failed', ''],
+			['expired', 'expired', ''],
+			['rejected', 'rejected', '']
+		]);
+	});
+	it('marks plain successes as completed and does not list an approved run twice', () => {
+		const proposal = { id: 'p', title: 'Send', status: 'applied', chat_id: 'rc', updated_at: 3e9, items: [] } as unknown as DanaProposal;
+		const items = recentItems([wf({ id: 'a', last_run: { ...ok('r1', 5), outcome: 'approved' } }), wf({ id: 'c', last_run: ok('r3', 1, 'other') })], [], [proposal]);
+		expect(items.map((item) => [item.id, item.state])).toEqual([['a:r1', 'approved'], ['c:r3', 'completed']]);
+	});
+});
+
 describe('runningNow', () => {
 	it('keeps the workflows that are running', () => {
 		expect(runningNow([wf({ id: 'a', running: true }), wf({ id: 'b' })]).map((w) => w.id)).toEqual(['a']);
+	});
+});
+
+describe('quickActions', () => {
+	const app = (id: string, over = {}) => ({ id, name: id, connected: true, read: 'allow', ...over });
+	it('offers only the reminder when nothing is connected or connections are unknown', () => {
+		expect(quickActions(null).map((a) => a.id)).toEqual(['create_reminder']);
+		expect(quickActions([app('google_calendar', { connected: false })]).map((a) => a.id)).toEqual(['create_reminder']);
+	});
+	it('adds the plan and the inbox review for a connected calendar and mailbox', () => {
+		expect(quickActions([app('google_calendar'), app('gmail')]).map((a) => a.id)).toEqual(['plan_day', 'review_inbox', 'create_reminder']);
+	});
+	it('skips an app whose reading is turned off, and the reminder is left to finish', () => {
+		const actions = quickActions([app('gmail', { read: 'never' })]);
+		expect(actions.map((a) => a.id)).toEqual(['create_reminder']);
+		expect(actions[0].send).toBe(false);
 	});
 });

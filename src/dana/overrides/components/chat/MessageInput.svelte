@@ -144,7 +144,7 @@
 	import TodoList from '$lib/components/chat/Messages/ResponseMessage/TodoList.svelte';
 	import StatusDetails from '$lib/components/chat/StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
-	import { machineIdOf } from '$lib/utils/machines';
+	import { machineIdOf, selectMachine } from '$lib/utils/machines';
 
 	const { models, temporary, getCurrentDirectory } = getChatContext();
 
@@ -936,9 +936,9 @@
 		$config?.features?.enable_tool_servers &&
 		(($machines ?? []).some((t) => t.id) || canCreateMachine || !!$selectedMachineId);
 	// Otherwise admins still find Machine in the + menu, which explains how to set one up.
-	$: showMachineMenuItem = showMachineSelector
-		? machineControlsInMenu
-		: $config?.features?.enable_tool_servers && $_user?.role === 'admin';
+	// dana-hook: always in the menu (under Advanced), never as a permanent control above the input.
+	$: showMachineMenuItem =
+		showMachineSelector || ($config?.features?.enable_tool_servers && $_user?.role === 'admin');
 
 	let canCreateSkill: boolean = false;
 	$: canCreateSkill = selectedModelIds.every(
@@ -2775,7 +2775,7 @@
 										<button
 											type="button"
 											id="input-menu-button"
-											class="bg-transparent hover:bg-base-100/40 text-base-700 dark:text-base-0 dark:hover:bg-base-800/40 rounded-full size-[1.875rem] max-md:size-11 pointer-coarse:size-11 flex justify-center items-center focus-ring shrink-0"
+											class="bg-transparent hover:bg-base-100/40 text-base-700 dark:text-base-0 dark:hover:bg-base-800/40 rounded-full size-[1.875rem] max-md:size-11 touch:size-11 flex justify-center items-center focus-ring shrink-0"
 											aria-label={$i18n.t('More')}
 											title={$i18n.t('More')}
 										>
@@ -2786,6 +2786,11 @@
 											{#if showMachineMenuItem && $experienceCapabilities.machinePicker}
 												{#if inputMenuTab === ''}
 													<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
+													<div
+														class="px-2 pt-1 pb-0.5 text-[0.625rem] font-normal uppercase tracking-wider text-base-400 dark:text-base-500"
+													>
+														{$i18n.t('Advanced')}
+													</div>
 												{/if}
 												<MachineMenu
 													{selectedMachineId}
@@ -3087,17 +3092,32 @@
 											</Tooltip>
 										{/if}
 
-										<!-- Keep this instance mounted to measure the full labels even while the controls are in the menu. -->
-										{#if showMachineSelector && $experienceCapabilities.machinePicker}
-											<div data-machine-controls class="flex items-center gap-1.5 shrink-0">
-												<MachineMenu
-													{selectedMachineId}
-													modelId={selectedModels[0] ?? null}
-													bind:show={showMachineMenu}
-													{chatId}
-													bind:machineContext
-													locked={isActive || !machineSelectionEnabled}
-												/>
+										<!-- dana-hook: the machine and its folder live under Advanced in the + menu; only an explicit pick shows here, with a way to clear it. -->
+										{#if showMachineSelector && $experienceCapabilities.machinePicker && $selectedMachineId}
+											<div
+												data-machine-indicator
+												class="dana-machine-chip flex min-w-0 max-w-full shrink items-center gap-1 rounded-full bg-base-50 ps-2.5 pe-0.5 text-[0.75rem] text-base-600 dark:bg-base-800/60 dark:text-base-300"
+											>
+												<span class="min-w-0 truncate" dir="auto">
+													{$machines?.find((m) => m.id === $selectedMachineId)?.name ||
+														$i18n.t('Machine')}{machineContext?.machineId === $selectedMachineId &&
+													machineContext?.currentDirectory
+														? ` · ${machineContext.currentDirectory.replace(/\/+$/, '').split('/').pop() || '/'}`
+														: ''}
+												</span>
+												<button
+													type="button"
+													class="dana-chip-clear relative flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-base-100 dark:hover:bg-base-700 focus-ring disabled:opacity-40"
+													aria-label={$i18n.t('Clear')}
+													title={$i18n.t('Clear')}
+													disabled={isActive || !machineSelectionEnabled}
+													on:click|preventDefault={() => {
+														selectMachine(selectedMachineId, null, chatId);
+														machineContext = null;
+													}}
+												>
+													<XMark className="size-3" strokeWidth="2" />
+												</button>
 											</div>
 										{/if}
 
@@ -3156,7 +3176,7 @@
 													id="stop-response-button"
 													type="button"
 													aria-label={$i18n.t('Stop response')}
-													class="bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 max-md:size-11 pointer-coarse:size-11 flex items-center justify-center focus-ring"
+													class="bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 max-md:size-11 touch:size-11 flex items-center justify-center focus-ring"
 													on:click={(e) => {
 														stopResponse();
 														if (e.detail === 0) focus();
@@ -3186,7 +3206,7 @@
 														id={inputId === 'chat-input'
 															? 'voice-input-button'
 															: `${inputId}-voice-input-button`}
-														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full size-[2.25rem] max-md:size-11 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
+														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full size-[2.25rem] max-md:size-11 touch:size-11 flex items-center justify-center self-center focus-ring"
 														type="button"
 														on:click={() => {
 															recording = true;
@@ -3206,7 +3226,7 @@
 													content={callActive ? $i18n.t('Call in progress') : $i18n.t('Voice mode')}
 												>
 													<button
-														class=" bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 max-md:size-11 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
+														class=" bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] transition rounded-full size-9 max-md:size-11 touch:size-11 flex items-center justify-center self-center focus-ring"
 														class:call-active={callActive}
 														type="button"
 														on:click={async () => {
@@ -3282,7 +3302,7 @@
 														aria-label={$i18n.t('Send')}
 														class="{!(prompt === '' && files.length === 0)
 															? 'bg-[var(--dana-primary)] text-[var(--dana-on-primary)] hover:bg-[var(--dana-primary-hover)] '
-															: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 cursor-not-allowed disabled'} transition rounded-full size-9 max-md:size-11 pointer-coarse:size-11 flex items-center justify-center self-center focus-ring"
+															: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 cursor-not-allowed disabled'} transition rounded-full size-9 max-md:size-11 touch:size-11 flex items-center justify-center self-center focus-ring"
 														type="submit"
 														disabled={prompt === '' && files.length === 0}
 														on:mousedown|preventDefault

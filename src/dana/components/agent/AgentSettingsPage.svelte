@@ -163,7 +163,7 @@
 	const sectionClass = 'flex flex-col gap-3 border-t border-border py-5';
 	const sectionTitle = 'text-sm font-semibold';
 	const buttonClass =
-		'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] pointer-coarse:min-h-11 focus-ring';
+		'inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium transition hover:bg-black/[0.035] disabled:opacity-60 dark:hover:bg-white/[0.045] touch:min-h-11 focus-ring';
 	const inputClass =
 		'w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm leading-6 placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-(--dana-focus) disabled:opacity-60';
 </script>
@@ -314,7 +314,7 @@
 					</legend>
 					{#each [{ id: 'gregorian', label: 'Gregorian' }, { id: 'persian', label: 'Jalali (Solar Hijri)' }] as choice (choice.id)}
 						<label
-							class="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-11"
+							class="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm touch:min-h-11"
 						>
 							<input
 								type="radio"
@@ -353,7 +353,7 @@
 				</span>
 				<button
 					type="submit"
-					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+					class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 					disabled={saving || !dirty || tooLong}
 				>
 					{#if saving}<Spinner className="size-4" />{/if}
@@ -375,7 +375,7 @@
 			</p>
 			<a
 				href="/agent/attention"
-				class="inline-flex min-h-8 w-fit items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline pointer-coarse:min-h-11 focus-ring"
+				class="inline-flex min-h-8 w-fit items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline touch:min-h-11 focus-ring"
 			>
 				{$i18n.t('Review waiting approvals')}
 				<Icon name="chevron-right" size={14} strokeWidth={2} directional />
@@ -408,7 +408,7 @@
 			</div>
 			<button
 				type="button"
-				class="inline-flex min-h-8 w-fit items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline pointer-coarse:min-h-11 focus-ring"
+				class="inline-flex min-h-8 w-fit items-center gap-1 text-xs font-medium text-content underline-offset-2 hover:underline touch:min-h-11 focus-ring"
 				on:click={() => showSettings.set('notifications')}
 			>
 				{$i18n.t('More notification settings')}

@@ -7,7 +7,8 @@ import {
 	archivedChannels,
 	channelNameProblem,
 	channelOfChat,
-	ensureEverythingChannel
+	ensureEverythingChannel,
+	withDisplayNames
 } from '$dana/lib/stores/channels';
 import { activePhoneTab } from '$dana/lib/stores/phoneNav';
 
@@ -97,5 +98,21 @@ describe('ensureEverythingChannel', () => {
 		await Promise.all([first, second]);
 		ensure.mockRejectedValueOnce(new Error('offline'));
 		await expect(ensureEverythingChannel(list, 'Everything')).resolves.toBeUndefined();
+	});
+});
+
+describe('withDisplayNames', () => {
+	it('shows the default channel under its old stored name as General, leaving the rest alone', () => {
+		const shown = withDisplayNames(
+			[
+				{ ...channel('e', 'Everything'), default: true },
+				{ ...channel('f', 'همه‌چیز'), default: true },
+				{ ...channel('g', 'Everything (Dana)'), default: true },
+				channel('h', 'Everything'), // a person's own channel with that name is not the default
+				{ ...channel('i', 'Trips'), default: true }
+			],
+			'General'
+		);
+		expect(shown.map((c) => c.name)).toEqual(['General', 'General', 'General', 'Everything', 'Trips']);
 	});
 });

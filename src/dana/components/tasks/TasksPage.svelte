@@ -216,7 +216,7 @@
 				/>
 				<button
 					type="submit"
-					class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 pointer-coarse:min-h-11"
+					class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-(--dana-on-primary) transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--dana-focus) disabled:opacity-50 touch:min-h-11"
 					disabled={adding || !cleanTaskTitle(newTitle)}
 				>
 					{#if adding}<Spinner className="size-4" />{:else}<Icon name="plus" size={16} />{/if}
@@ -234,7 +234,7 @@
 					<p class="mt-0.5 text-xs text-muted" dir="auto">{loadError}</p>
 					<button
 						type="button"
-						class="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated pointer-coarse:min-h-11"
+						class="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-elevated touch:min-h-11"
 						on:click={() => load()}>{$i18n.t('Retry')}</button
 					>
 				</div>
@@ -280,7 +280,7 @@
 						<h2 id="tasks-closed-heading" class="mb-1.5 px-1 text-xs font-medium text-muted">
 							<button
 								type="button"
-								class="inline-flex items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-(--dana-focus) pointer-coarse:min-h-9"
+								class="inline-flex items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-(--dana-focus) touch:min-h-9"
 								aria-expanded={showClosed}
 								aria-controls="tasks-closed-list"
 								on:click={() => (showClosed = !showClosed)}

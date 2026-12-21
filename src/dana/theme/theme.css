@@ -1,4 +1,15 @@
 /* Tailwind @theme additions. Pulled in by one hook line in src/tailwind.css. */
+
+/* Touch layouts: a coarse pointer or a phone-width window (`touch:min-h-11`). Hit areas are 44px there. */
+@custom-variant touch {
+	@media (pointer: coarse) {
+		@slot;
+	}
+	@media (max-width: 767px) {
+		@slot;
+	}
+}
+
 @theme {
 	--animate-stream-dot: stream-dot 1.2s ease-in-out infinite;
 

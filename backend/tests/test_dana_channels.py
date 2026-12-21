@@ -464,3 +464,17 @@ def test_the_everything_channel_uses_the_given_name_and_never_clashes_with_a_per
         assert await dana_channels.get(user.id, ours.id) is None
 
     run(go())
+
+
+def test_a_new_default_channel_is_named_general_and_old_names_are_not_rewritten():
+    async def go():
+        user = await new_user()
+        await dana_agent.ensure_primary(fake_request().app, None, user)
+        made = await dana_channels.ensure_default(fake_request().app, None, user)
+        assert made.name == 'General'
+        old = await new_user()
+        await dana_agent.ensure_primary(fake_request().app, None, old)
+        legacy = await dana_channels.ensure_default(fake_request().app, None, old, 'Everything')
+        assert (await dana_channels.get(old.id, legacy.id)).name == 'Everything'  # stored as it was
+
+    run(go())

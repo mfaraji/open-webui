@@ -33,8 +33,8 @@ log = logging.getLogger(__name__)
 NAME_MAX = 60
 MAX_CHANNELS = 50
 MAIN_NAMES = {'main', 'main conversation', 'اصلی', 'گفتگوی اصلی'}
-DEFAULT_NAME = 'Everything'
-DEFAULT_REFUSED = 'The Everything channel stays; you can archive it instead'
+DEFAULT_NAME = 'General'  # channels made before this were named 'Everything'; the app shows those as General
+DEFAULT_REFUSED = 'The General channel stays; you can archive it instead'
 REMOVAL_REFUSED = 'Manage the main conversation and channels from your assistant'
 
 
@@ -237,7 +237,7 @@ async def is_default(row: DanaChannelModel) -> bool:
 
 
 async def ensure_default(app, request, user, name: Optional[str] = None) -> DanaChannelModel:
-    """The person's "Everything" channel: made the first time it is needed, and never twice (a second call, a
+    """The person's default ("General") channel: made the first time it is needed, and never twice (a second call, a
     second tab or a retry returns the one that exists, even if they archived it). Existing channels are never
     changed. It is an ordinary channel apart from being kept (it can be archived, not deleted or renamed)."""
     from open_webui.models.chats import ChatForm, Chats

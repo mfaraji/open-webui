@@ -433,6 +433,8 @@ export type WorkflowRun = {
 	/** Seconds since the epoch. */
 	created_at: number;
 	summary: string;
+	/** What became of the approvals this run asked for, from their current state; null: it asked for none. */
+	outcome?: 'awaiting_approval' | 'approved' | 'rejected' | 'expired' | 'failed' | null;
 	delivery: WorkflowDelivery | null;
 };
 
